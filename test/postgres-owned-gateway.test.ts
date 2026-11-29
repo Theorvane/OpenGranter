@@ -193,7 +193,9 @@ async function fixture() {
     });
     return Response.json({
       ...complete,
-      ...(String(url).includes('openrouter') ? { provider: 'OpenAI' } : {}),
+      ...(String(url).includes('openrouter')
+        ? { provider: 'OpenAI', model: 'openai/gpt-fixture' }
+        : {}),
     });
   };
   let sourceFailure = false;

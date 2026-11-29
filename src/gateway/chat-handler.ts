@@ -185,6 +185,13 @@ export interface OwnedChatRoute {
   readonly reference: object;
 }
 
+export class OwnedRequestUnsupported extends Error {
+  constructor() {
+    super('Unsupported owned request');
+    this.name = 'OwnedRequestUnsupported';
+  }
+}
+
 export interface DelegatedChatRoute {
   readonly kind: 'delegated';
   readonly version: string;
@@ -1338,8 +1345,18 @@ export function createChatHandler<T>(
             signal: request.signal,
           }),
         );
-      } catch {
+      } catch (error) {
         try {
+          if (error instanceof OwnedRequestUnsupported) {
+            await ports.writeAudit({
+              ...attribution,
+              kind: 'request-denied',
+              requestId,
+              reason: 'invalid-request',
+              modelAlias: chat.model,
+            });
+            return errorResponse(400, 'invalid_request', requestId);
+          }
           await ports.writeAudit({
             ...attribution,
             kind: 'route-unavailable',
