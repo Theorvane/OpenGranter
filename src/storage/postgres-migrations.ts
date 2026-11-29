@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 export interface MigrationSource {
   readonly version: string;
   readonly sql: string;
+  /** Exact trusted historical015 SQL, accepted only for already-applied history. */
+  readonly historicalSql?: string;
 }
 
 export interface MigrationTransaction {
@@ -52,7 +54,11 @@ function preparedSources(sources: readonly MigrationSource[]) {
       !/^[0-9]{3}$/u.test(source.version) ||
       Number(source.version) !== index + 1 ||
       typeof source.sql !== 'string' ||
-      source.sql.trim().length === 0
+      source.sql.trim().length === 0 ||
+      (source.historicalSql !== undefined &&
+        (source.version !== '015' ||
+          typeof source.historicalSql !== 'string' ||
+          source.historicalSql.trim().length === 0))
     ) {
       throw new InvalidMigrationSet();
     }
@@ -60,6 +66,10 @@ function preparedSources(sources: readonly MigrationSource[]) {
       version: source.version,
       sql: source.sql,
       checksum: createHash('sha256').update(source.sql, 'utf8').digest('hex'),
+      historicalChecksum:
+        source.historicalSql === undefined
+          ? undefined
+          : createHash('sha256').update(source.historicalSql, 'utf8').digest('hex'),
     };
   });
 }
@@ -105,7 +115,10 @@ export async function applyPostgresMigrations(
   if (history.length > prepared.length) throw new MigrationHistoryMismatch();
   for (const [index, applied] of history.entries()) {
     const source = prepared[index];
-    if (source?.version !== applied.version || source.checksum !== applied.checksum) {
+    if (
+      source?.version !== applied.version ||
+      (source.checksum !== applied.checksum && source.historicalChecksum !== applied.checksum)
+    ) {
       throw new MigrationHistoryMismatch();
     }
   }

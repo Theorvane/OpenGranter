@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,8 @@ const migrationFiles = [
   '013_sso_usage_audit.sql',
   '014_sso_audit_history_access.sql',
   '015_durable_reservations.sql',
+  '015_owned_configuration.sql',
+  '016_owned_storage_bridge.sql',
 ] as const;
 
 export class MigrationSourceUnavailable extends Error {
@@ -45,10 +48,28 @@ export async function loadPostgresMigrationSources(
       throw new MigrationSourceUnavailable();
     }
     const sources: MigrationSource[] = [];
+    let historicalSql: string | undefined;
     for (const name of migrationFiles) {
       const sql = await readFile(join(path, name), 'utf8');
       if (sql.trim().length === 0) throw new MigrationSourceUnavailable();
-      sources.push({ version: name.slice(0, 3), sql });
+      if (name === '015_durable_reservations.sql') {
+        if (
+          createHash('sha256').update(sql).digest('hex') !==
+          '7426bc4403dde6b164e0adde7611ac1982b05aac509e07d2c431e9d59670531c'
+        )
+          throw new MigrationSourceUnavailable();
+        historicalSql = sql;
+      } else if (name === '015_owned_configuration.sql') {
+        if (
+          !historicalSql ||
+          createHash('sha256').update(sql).digest('hex') !==
+            '0fc59dcc29ef42edfdb8965931c881084f32e4ac26a703d8545015d84c1eabed'
+        )
+          throw new MigrationSourceUnavailable();
+        sources.push({ version: '015', sql, historicalSql });
+      } else {
+        sources.push({ version: name.slice(0, 3), sql });
+      }
     }
     return sources;
   } catch {
