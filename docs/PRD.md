@@ -1580,3 +1580,7 @@ The existing common SQL audit append succeeds only after exactly one own result 
 ## Owned reader scope and terminal cancellation (#1006)
 
 Usage SQL reads copy principal/filter/limit and nested cursor coordinates before awaiting SQL so parameters and post-await validation use one owned scope. The canonical audit reader retains its existing scalar snapshot and gains the original mutation regressions. Usage and audit loading cancellation preserve exact retry scope but do not overwrite reentrant disposal or newer work after transport abort. No endpoint, permission, schema, route, accounting policy or activation changes. See [plan](plans/1006-reader-scope-consolidation.md).
+
+## Preserved prerequisite migration histories (#1016 / THE-32)
+
+Upgrading either published015 history must preserve configuration/publication/audit, usage, reservation intents and unresolved monetary holds without rewriting prior migration checksums or silently resetting databases. The complete trusted bundle supports fresh/014 and both exact015 histories through an additive016 bridge, with unknown or conflicting state denied. Migration does not activate routing, provision production policies or release funds. See [plan](plans/1016-migration-history-bridge.md).

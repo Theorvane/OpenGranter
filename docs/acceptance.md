@@ -2126,3 +2126,9 @@ Usage SQL reads copy principal/filter/limit and nested cursor coordinates before
 ### Independent reservation review regressions (#1016)
 
 A clock advanced during principal-lock contention must deny expired admission/start. Recovered post-intent/pre-handoff crashes can settle only after execution fencing and authoritative evidence, writing existing-ledger unknown outcome/null latency and missing provider/count/cost fields first. Active execution cannot be recovered this way. Injected recovery audit failure must roll back the usage append, handoff marker and debit together. Known-outcome/null-latency and unknown-outcome/invented-provider/count/cost combinations reject; JSON/CSV/detail views preserve unknowns rather than zero or success.
+
+## Migration015 preservation and016 bridge (#1016 / THE-32)
+
+- Test fresh, populated014, configuration015 and reservation015 through the complete trusted source loader and migration runner. Keep the exact prior schema_migrations rows/checksums/timestamps and retained IAM/usage/audit, publication and reservation policy/intent/hold data; both table families must exist after016.
+- Reopen storage and repeat migration without writes. Unknown/tampered015 checksums, edited or missing original bundle files, partial/conflicting table families and bridge SQL failure deny upgrade without overwriting data/history. Simulate a lost016 commit acknowledgment and resolve it by history readback without rerunning the bridge; shorter bundles reject upgraded history.
+- Run the shared public cases on disk-backed PGlite and, separately, installed PostgreSQL17 using explicit OPENGRANTER_MIGRATION_TEST_SOCKET on a local fixture. Installed cases create/drop only unique owned temporary schemas and reopen connections; embedded disk reopen and installed process/deployment restart acceptance remain distinct. See [plan](plans/1016-migration-history-bridge.md) and `test/postgres-migration-bridge.test.ts`.

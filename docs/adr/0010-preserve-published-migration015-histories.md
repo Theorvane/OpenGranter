@@ -1,0 +1,3 @@
+# Preserve both published migration015 histories
+
+Configuration and reservations independently published different015 SQL before integration, and accessible local inventory cannot establish that neither was applied elsewhere. Preserve both original SQL bodies and their exact applied history/checksums, use configuration015 for fresh installations, and append one016 bridge that accepts only the explicitly pinned reservation015 alternative and creates the missing table family transactionally. This retains a deliberate historical exception in the trusted bundle instead of renumbering possibly applied SQL or rewriting databases; unknown histories and conflicting/partial schemas fail closed, and rollback retains the complete upgraded bundle and uncertain monetary holds.

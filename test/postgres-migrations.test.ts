@@ -22,7 +22,8 @@ const names = [
   '012_sso_catalog_audit.sql',
   '013_sso_usage_audit.sql',
   '014_sso_audit_history_access.sql',
-  '015_durable_reservations.sql',
+  '015_owned_configuration.sql',
+  '016_owned_storage_bridge.sql',
 ];
 const migrations = await Promise.all(
   names.map(async (name) => ({
@@ -70,6 +71,7 @@ test('apply all migration files once and retain matching checksums', async () =>
       '013',
       '014',
       '015',
+      '016',
     ]);
     const second = await applyPostgresMigrations(connection(db), migrations, () => 2_000);
     assert.deepEqual(second, []);
@@ -94,6 +96,7 @@ test('apply all migration files once and retain matching checksums', async () =>
         '013',
         '014',
         '015',
+        '016',
       ],
     );
     assert.equal(
@@ -123,6 +126,7 @@ test('SSO migration upgrades populated historical storage without backfill or ch
       '013',
       '014',
       '015',
+      '016',
     ]);
     const history = await db.query(
       'SELECT version, checksum, applied_at_ms FROM schema_migrations ORDER BY version',
@@ -242,6 +246,7 @@ test('catalog audit migration preserves populated version-011 history and human 
       '013',
       '014',
       '015',
+      '016',
     ]);
     const after = await db.query('SELECT * FROM schema_migrations ORDER BY version');
     assert.deepEqual(after.rows.slice(0, 11), before.rows);
@@ -268,6 +273,7 @@ test('usage audit migration preserves populated version-012 history and catalog 
       '013',
       '014',
       '015',
+      '016',
     ]);
     assert.deepEqual(
       (await db.query('SELECT * FROM schema_migrations ORDER BY version')).rows.slice(0, 12),
