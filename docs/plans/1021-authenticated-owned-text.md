@@ -44,3 +44,7 @@
 - The new gateway PR remains open for review even when ready. Owner authorization covers preparation, not its merge, deployment, production activation, live probes/inference or paid experiments. THE-20 is not Done.
 - Rollback stops opting into the handler and retains the complete016 bundle, all usage/audit/reservation history and authoritative reconciliation. Never reset databases, replay an uncertain attempt or release unresolved money by TTL.
 - Risks: administrator/runtime/limit/invoice/health sources still need real operational provisioning; local fixture approval is not production authority or live-provider certification. In-memory health restarts unknown. Unsupported rich requests and installed/distributed/operational evidence remain parent work, not silent acceptance.
+
+## Incremental evidence
+
+- Plan93cc36e4 preceded production code. The first real loopback HTTP regression seeds the complete canonical migration bundle, an actual published owned revision, a real issued proxy credential and current IAM attachments. The existing handler returns503 instead of the expected200 without calling either legacy secret/inference port; one test fails for that expected missing-owned-dispatch behavior. Raw RED is retained outside the repository. This establishes only the dispatch gap, not full composed runtime acceptance.
