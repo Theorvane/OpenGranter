@@ -306,6 +306,65 @@ test('policy revocation stops new intent but cannot prevent accounting and autho
   }
 });
 
+test('successful execution completion requires a current lease and committed successful handoff', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const gate = f.service as unknown as {
+      completeActive(handle: ReservationHandle): Promise<void>;
+    };
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    const attempt = await f.service.start(handle, 'a');
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    await f.service.handoff('person', 'r1', { ...usage(attempt), outcome: 'succeeded' });
+    await gate.completeActive(handle);
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    assert.deepEqual((await f.db.query('SELECT owner_token FROM routing_reservations')).rows, [
+      { owner_token: null },
+    ]);
+    assert.deepEqual((await f.db.query('SELECT debit FROM routing_reservation_attempts')).rows, [
+      { debit: null },
+    ]);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('successful completion refreshes lease time after waiting on the committed ledger read', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const attempt = await f.service.start(handle, 'a');
+    await f.service.handoff('person', 'r1', { ...usage(attempt), outcome: 'succeeded' });
+    const service = createDurableReservations({
+      ...f.ports,
+      connection: {
+        transaction: (callback) =>
+          f.ports.connection.transaction((tx) =>
+            callback({
+              exec: tx.exec,
+              query: async (sql, params) => {
+                const result = await tx.query(sql, params);
+                if (sql.includes('JOIN usage_records')) f.setNow(600);
+                return result;
+              },
+            }),
+          ),
+      },
+    });
+    const gate = service as unknown as { completeActive(handle: ReservationHandle): Promise<void> };
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    assert.notEqual(
+      (await f.db.query<{ owner_token: unknown }>('SELECT owner_token FROM routing_reservations'))
+        .rows[0]?.owner_token,
+      null,
+    );
+    assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+  } finally {
+    await f.db.close();
+  }
+});
+
 test('summed complete candidate liability and concurrent monetary admission are enforced', async () => {
   const f = await setup();
   try {

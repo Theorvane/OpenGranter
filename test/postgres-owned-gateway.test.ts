@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay, setImmediate as immediate } from 'node:timers/promises';
+import OpenAI from 'openai';
 import { createNodeRequestServer } from '../src/gateway/node-request-server.ts';
 import {
   createPostgresOwnedChatHandler,
@@ -29,7 +30,7 @@ const complete = {
   ],
   usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 },
 };
-async function fixture() {
+async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } = {}) {
   const db = await openMigrationTestDatabase();
   let now = 1000,
     request = 0,
@@ -199,11 +200,11 @@ async function fixture() {
     });
   };
   let sourceFailure = false;
-  const bindingKey = Buffer.alloc(32, 42);
+  const bindingKey = Buffer.alloc(32, options.keyByte ?? 42);
   const handler = createPostgresOwnedChatHandler({
     connection: client,
     now: () => now,
-    newRequestId: () => `request-${++request}`,
+    newRequestId: () => (options.fixedRequestId ? 'request-1' : `request-${++request}`),
     loadRuntimeApproval: async () => {
       sources++;
       if (sourceFailure) throw new Error('PRIVATE SOURCE FAILURE');
@@ -231,6 +232,20 @@ async function fixture() {
     });
   return {
     db,
+    origin: `http://127.0.0.1:${address.port}`,
+    configuration,
+    publish: async (value: unknown) => {
+      const result = await client.query(
+        `INSERT INTO owned_configuration_revisions(schema_version,configuration,registry_version,created_at_ms,principal_id,policy_versions)
+        VALUES(1,$1::jsonb,'registry-v1',1000,'administrator','[]') RETURNING revision_id`,
+        [JSON.stringify(value)],
+      );
+      const revision = (result.rows[0] as { revision_id: unknown }).revision_id;
+      await client.query(
+        'UPDATE owned_configuration_publication SET revision_id=$1,generation=generation+1 WHERE singleton=true',
+        [revision],
+      );
+    },
     client,
     contacts,
     secrets,
@@ -282,6 +297,204 @@ const firstEntry = (value: Record<string, unknown>) => {
   assert.ok(entry);
   return entry;
 };
+
+test('pinned OpenAI SDK reaches both owned bases and discovery without implicit retry or budget admission', async () => {
+  const f = await fixture();
+  try {
+    for (const base of ['/v1', '/api/v1']) {
+      const sdk = new OpenAI({
+        apiKey: f.issued.token,
+        baseURL: `${f.origin}${base}`,
+        maxRetries: 0,
+        organization: null,
+        project: null,
+      });
+      assert.equal((await sdk.models.list()).data[0]?.id, 'chat');
+      const result = await sdk.chat.completions.create({
+        model: 'chat',
+        messages: [{ role: 'user', content: 'PRIVATE SDK PROMPT' }],
+      });
+      assert.equal(result.model, 'chat');
+      assert.equal(result.choices[0]?.message.content, 'PRIVATE RESPONSE');
+    }
+    assert.equal(f.contacts.length, 2);
+    assert.ok(f.contacts.every((c) => c.body.max_tokens === 16));
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 2);
+  } finally {
+    await f.close();
+  }
+});
+
+test('server binding depends on bounded request and private key while caller key-buffer mutation has no effect', async () => {
+  const bindings: string[] = [];
+  for (const mode of ['original', 'caller-mutation', 'different-key', 'different-request']) {
+    const f = await fixture({ keyByte: mode === 'different-key' ? 43 : 42 });
+    try {
+      if (mode === 'caller-mutation') f.bindingKey.fill(99);
+      const body = requestBody();
+      if (mode === 'different-request')
+        body.messages[0] = { role: 'user', content: 'DIFFERENT PRIVATE PROMPT' };
+      assert.equal((await f.call('/v1/chat/completions', body)).status, 200);
+      const row = (await f.db.query('SELECT binding FROM routing_reservations')).rows[0] as {
+        binding: { requestBinding: string };
+      };
+      bindings.push(row.binding.requestBinding);
+    } finally {
+      await f.close();
+    }
+  }
+  assert.equal(bindings[0], bindings[1]);
+  assert.notEqual(bindings[0], bindings[2]);
+  assert.notEqual(bindings[0], bindings[3]);
+});
+
+test('an existing server request identity never obtains another execution token', async () => {
+  const f = await fixture({ fixedRequestId: true });
+  try {
+    assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 200);
+    assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+    assert.equal(
+      (await f.call('/v1/chat/completions', { ...requestBody(), max_tokens: 9 })).status,
+      503,
+    );
+    assert.equal(f.contacts.length, 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test('same-version runtime changes during secret resolution cannot redirect an admitted request', async () => {
+  const f = await fixture();
+  try {
+    f.setSecret(async () => {
+      f.updateApproval((a) => {
+        firstEntry(a).liability = '9';
+      });
+      return 'PRIVATE PROVIDER SECRET';
+    });
+    assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+    assert.deepEqual(f.contacts, []);
+  } finally {
+    await f.close();
+  }
+});
+
+test('observed upstream status and safe retry hint retain both-base protocol without replay', async () => {
+  const f = await fixture();
+  try {
+    f.setFetcher(async (url) => {
+      f.contacts.push({ url: String(url), body: {} });
+      return new Response('PRIVATE UPSTREAM ERROR', {
+        status: 429,
+        headers: { 'retry-after': '7' },
+      });
+    });
+    for (const [path, status] of [
+      ['/v1/chat/completions', 502],
+      ['/api/v1/chat/completions', 429],
+    ] as const) {
+      const response = await f.call(path, requestBody());
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get('retry-after'), '7');
+      assert.equal((await response.text()).includes('PRIVATE'), false);
+    }
+    assert.equal(f.contacts.length, 2);
+  } finally {
+    await f.close();
+  }
+});
+
+test('missing server credential is private infrastructure failure before provider contact', async () => {
+  const f = await fixture();
+  try {
+    f.setSecret(async () => undefined);
+    const response = await f.call('/v1/chat/completions', requestBody());
+    assert.equal(response.status, 503);
+    assert.equal((await response.text()).includes('PRIVATE'), false);
+    assert.deepEqual(f.contacts, []);
+  } finally {
+    await f.close();
+  }
+});
+
+for (const action of ['admitted', 'intent']) {
+  test(`required ${action} commit failure prevents even provider secret resolution`, async () => {
+    const f = await fixture();
+    try {
+      f.failAudit(undefined, action);
+      assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+      assert.deepEqual(f.secrets, []);
+      assert.deepEqual(f.contacts, []);
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 0);
+      if (action === 'admitted')
+        assert.equal(
+          (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+          0,
+        );
+      else
+        assert.ok(
+          (await f.db.query('SELECT attempt_id FROM routing_reservation_attempts')).rows.every(
+            (row) => (row as { attempt_id: unknown }).attempt_id === null,
+          ),
+        );
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+test('late lease expiry or limit revocation cannot turn cleanup acknowledgement into successful execution', async () => {
+  for (const mode of ['expiry', 'policy']) {
+    const f = await fixture();
+    try {
+      f.setFetcher(async (url, init) => {
+        f.contacts.push({
+          url: String(url),
+          body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+        });
+        if (mode === 'expiry') f.setNow(7000);
+        else await f.db.exec("UPDATE reservation_principals SET version='limit-v2',blocked=true");
+        return Response.json(complete);
+      });
+      assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503, mode);
+      assert.equal(f.contacts.length, 1);
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+      assert.ok(
+        (
+          await f.db.query(
+            'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+          )
+        ).rows.length > 0,
+      );
+    } finally {
+      await f.close();
+    }
+  }
+});
+
+test('a wrong OpenRouter response identity is unknown and cannot fall back to a different provider', async () => {
+  const f = await fixture();
+  try {
+    const published = structuredClone(f.configuration);
+    published.routes[0]?.candidates.forEach((c) => {
+      c.priority = c.transportProviderId === 'router' ? 0 : 1;
+    });
+    await f.publish(published);
+    f.setFetcher(async (url) => {
+      f.contacts.push({ url: String(url), body: {} });
+      return Response.json({ ...complete, model: 'wrong-model', provider: 'OpenAI' });
+    });
+    assert.equal((await f.call('/api/v1/chat/completions', requestBody())).status, 502);
+    assert.equal(f.contacts.length, 1);
+    assert.equal(f.contacts[0]?.url, 'https://openrouter.ai/api/v1/chat/completions');
+    const row = (await f.db.query('SELECT record FROM usage_records')).rows[0] as {
+      record: { outcome: string };
+    };
+    assert.equal(row.record.outcome, 'unknown');
+  } finally {
+    await f.close();
+  }
+});
 
 test('owned HTTP both bases use real publication, IAM, approval, intent, usage/audit and private binding', async () => {
   const f = await fixture();
@@ -384,6 +597,24 @@ test('fresh credential and complete model/transport/final IAM denial precede pro
 });
 
 for (const [name, change] of [
+  [
+    'wrong final provider',
+    (a: Record<string, unknown>) => {
+      firstEntry(a).providerId = 'other-provider';
+    },
+  ],
+  [
+    'wrong upstream model',
+    (a: Record<string, unknown>) => {
+      firstEntry(a).upstreamModelId = 'other-model';
+    },
+  ],
+  [
+    'unknown capability',
+    (a: Record<string, unknown>) => {
+      firstEntry(a).capability = 'unknown-profile';
+    },
+  ],
   [
     'missing entry',
     (a: Record<string, unknown>) => {
