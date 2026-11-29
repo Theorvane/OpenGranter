@@ -309,6 +309,7 @@ test('a conflicting preexisting missing-family table denies the bridge without r
 for (const mutation of [
   'edited-canonical015',
   'edited-historical015',
+  'edited-published016',
   'missing-historical015',
   'extra-sql',
 ] as const) {
@@ -326,6 +327,10 @@ for (const mutation of [
           join(directory, '015_durable_reservations.sql'),
           `${originalReservations}\n-- changed`,
         );
+      if (mutation === 'edited-published016') {
+        const path = join(directory, '016_owned_storage_bridge.sql');
+        await writeFile(path, `${await readFile(path, 'utf8')}\n-- edited published bridge`);
+      }
       if (mutation === 'missing-historical015')
         await rm(join(directory, '015_durable_reservations.sql'));
       if (mutation === 'extra-sql') await writeFile(join(directory, '017_unknown.sql'), 'SELECT 1');
@@ -334,6 +339,199 @@ for (const mutation of [
       });
     } finally {
       await rm(directory, { recursive: true, force: true });
+    }
+  });
+}
+
+const incompatibleSchemas = [
+  [
+    'configuration015',
+    originalConfiguration,
+    'missing configuration column',
+    'ALTER TABLE owned_configuration_revisions DROP COLUMN configuration',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'missing liability column',
+    'ALTER TABLE routing_reservation_attempts DROP COLUMN liability',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'wrong required type',
+    'ALTER TABLE owned_configuration_revisions ALTER COLUMN registry_version TYPE varchar(128)',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'wrong required type',
+    'ALTER TABLE routing_reservations ALTER COLUMN policy_version TYPE varchar(128)',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'weakened NULL requirement',
+    'ALTER TABLE owned_configuration_revisions ALTER COLUMN registry_version DROP NOT NULL',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'weakened NULL requirement',
+    'ALTER TABLE routing_reservations ALTER COLUMN policy_version DROP NOT NULL',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'missing primary key',
+    'ALTER TABLE owned_configuration_audit DROP CONSTRAINT owned_configuration_audit_pkey',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'missing primary key',
+    'ALTER TABLE routing_reservation_attempts DROP CONSTRAINT routing_reservation_attempts_pkey',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'missing foreign key',
+    'ALTER TABLE owned_configuration_publication DROP CONSTRAINT owned_configuration_publication_revision_id_fkey',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'missing foreign key',
+    'ALTER TABLE routing_reservations DROP CONSTRAINT routing_reservations_principal_id_fkey',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'missing required check',
+    'ALTER TABLE owned_configuration_revisions DROP CONSTRAINT owned_configuration_revisions_schema_version_check',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'missing required check',
+    'ALTER TABLE routing_reservation_attempts DROP CONSTRAINT routing_reservation_attempts_liability_check',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'missing generated identity',
+    'ALTER TABLE owned_configuration_revisions ALTER COLUMN revision_id DROP IDENTITY',
+  ],
+  [
+    'configuration015',
+    originalConfiguration,
+    'conflicting default',
+    'ALTER TABLE owned_configuration_publication ALTER COLUMN singleton SET DEFAULT false',
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    'conflicting default',
+    'ALTER TABLE reservation_principals ALTER COLUMN blocked SET DEFAULT true',
+  ],
+] as const;
+
+for (const [lineage, sql, defect, mutation] of incompatibleSchemas) {
+  test(`${lineage} ${defect} denies016 with history/data unchanged`, async () => {
+    const db = await openMigrationTestDatabase();
+    try {
+      const sources = await loadPostgresMigrationSources();
+      await applyPostgresMigrations(
+        db,
+        [...sources.slice(0, 14), { version: '015', sql }],
+        () => 100,
+      );
+      await seedBase(db);
+      await db.exec(mutation);
+      const before = (await history(db)).rows;
+      const tables = [
+        ...baseTables,
+        ...(lineage === 'configuration015' ? configurationTables : reservationTables),
+      ];
+      const data = await snapshot(db, tables);
+      await assert.rejects(
+        applyPostgresMigrations(db, sources, () => 200),
+        { name: 'MigrationUnavailable' },
+      );
+      assert.deepEqual((await history(db)).rows, before);
+      assert.deepEqual(await snapshot(db, tables), data);
+      const absent =
+        lineage === 'configuration015' ? 'reservation_principals' : 'owned_configuration_revisions';
+      assert.deepEqual((await db.query(`SELECT to_regclass('${absent}')::text AS name`)).rows, [
+        { name: null },
+      ]);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+for (const [table, column] of [
+  ['owned_configuration_revisions', 'configuration'],
+  ['routing_reservation_attempts', 'liability'],
+] as const) {
+  test(`already016 reopen rejects missing ${table}.${column} without editing applied history`, async () => {
+    const db = await openMigrationTestDatabase();
+    try {
+      const sources = await loadPostgresMigrationSources();
+      await applyPostgresMigrations(db, sources, () => 100);
+      await db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+      const before = (await history(db)).rows;
+      await assert.rejects(
+        applyPostgresMigrations(db, sources, () => 200),
+        { name: 'MigrationUnavailable' },
+      );
+      assert.deepEqual((await history(db)).rows, before);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+for (const [lineage, sql, equivalent] of [
+  [
+    'configuration015',
+    originalConfiguration,
+    `
+    ALTER TABLE owned_configuration_revisions RENAME CONSTRAINT owned_configuration_revisions_pkey TO equivalent_primary;
+    ALTER TABLE owned_configuration_revisions DROP CONSTRAINT owned_configuration_revisions_revision_id_check;
+    ALTER TABLE owned_configuration_revisions ADD CONSTRAINT equivalent_bounds CHECK ('1'::bigint <= revision_id AND revision_id <= '9007199254740991'::bigint);
+    ALTER TABLE owned_configuration_audit DROP CONSTRAINT owned_configuration_audit_operation_check;
+    ALTER TABLE owned_configuration_audit ADD CONSTRAINT equivalent_operations CHECK (operation IN ('import','publish','read','create'));
+  `,
+  ],
+  [
+    'reservations015',
+    originalReservations,
+    `
+    ALTER TABLE routing_reservation_attempts RENAME CONSTRAINT routing_reservation_attempts_pkey TO equivalent_primary;
+    ALTER TABLE reservation_principals DROP CONSTRAINT reservation_principals_budget_check;
+    ALTER TABLE reservation_principals ADD CONSTRAINT equivalent_budget CHECK (0.000::numeric <= budget);
+    ALTER TABLE reservation_principals ALTER COLUMN blocked SET DEFAULT 'false'::boolean;
+  `,
+  ],
+] as const) {
+  test(`${lineage} equivalent catalog names/operators/casts/order remain compatible`, async () => {
+    const db = await openMigrationTestDatabase();
+    try {
+      const sources = await loadPostgresMigrationSources();
+      await applyPostgresMigrations(
+        db,
+        [...sources.slice(0, 14), { version: '015', sql }],
+        () => 100,
+      );
+      await db.exec(equivalent);
+      const before = (await history(db)).rows;
+      assert.deepEqual(await applyPostgresMigrations(db, sources, () => 200), ['016']);
+      assert.deepEqual((await history(db)).rows.slice(0, 15), before);
+      assert.deepEqual(await applyPostgresMigrations(db, sources, () => 300), []);
+    } finally {
+      await db.close();
     }
   });
 }
