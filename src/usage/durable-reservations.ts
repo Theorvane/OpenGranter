@@ -21,6 +21,8 @@ export interface LiabilityCandidate {
 }
 /** Trusted server composition only: not an HTTP caller's policy or ceiling. */
 export interface ReservationInput extends AuditAttribution {
+  /** Trusted runtime approval version, checked against the locked current policy. */
+  readonly expectedPolicyVersion?: string;
   readonly requestId: string;
   readonly principalActive: boolean;
   readonly statements: readonly Statement[];
@@ -145,6 +147,22 @@ interface SavedReservation {
   readonly data: Binding;
   readonly owner: string | null;
   readonly window: number;
+  readonly policyVersion: string;
+  readonly policySnapshot: Readonly<Record<string, unknown>>;
+}
+
+function admissionPolicy(row: Record<string, unknown>) {
+  const budget = row.budget;
+  money(budget);
+  if (typeof budget !== 'string') throw new ReservationFailure();
+  return {
+    version: id(row.version),
+    currency: currency(row.currency),
+    windowMs: integer(row.window_ms),
+    requestLimit: integer(row.request_limit),
+    budget,
+    validUntil: integer(row.valid_until_ms),
+  };
 }
 
 /** Empty until explicitly provisioned; no provider, secret, HTTP or Jev port exists. */
@@ -174,7 +192,7 @@ export function createDurableReservations(ports: {
     principalId: string,
   ): Promise<SavedReservation> {
     const result = await tx.query(
-      'SELECT binding, owner_token, window_start_ms::text, expires_at_ms::text FROM routing_reservations WHERE request_id=$1 AND principal_id=$2',
+      'SELECT binding, owner_token, window_start_ms::text, expires_at_ms::text, policy_version, policy_snapshot FROM routing_reservations WHERE request_id=$1 AND principal_id=$2',
       [requestId, principalId],
     );
     const row = object(result.rows[0]);
@@ -190,6 +208,8 @@ export function createDurableReservations(ports: {
       data,
       owner: row.owner_token as string | null,
       window: integer(row.window_start_ms),
+      policyVersion: id(row.policy_version),
+      policySnapshot: { ...object(row.policy_snapshot) },
     };
   }
   async function audit(
@@ -213,10 +233,24 @@ export function createDurableReservations(ports: {
     });
   }
   async function owned(tx: MigrationTransaction, handle: ReservationHandle) {
-    if (!(await lock(tx, principalReference(handle.principalId)))) throw new ReservationFailure();
+    const policy = await lock(tx, principalReference(handle.principalId));
+    if (!policy) throw new ReservationFailure();
+    const current = admissionPolicy(policy);
+    const blocked = policy.blocked;
     const saved = await load(tx, id(handle.requestId), handle.principalId);
     const now = integer(ports.now());
-    if (saved.owner !== id(handle.ownerToken) || now >= saved.data.expiresAt)
+    if (
+      saved.owner !== id(handle.ownerToken) ||
+      now >= saved.data.expiresAt ||
+      blocked !== false ||
+      now >= current.validUntil ||
+      saved.policyVersion !== current.version ||
+      Object.keys(saved.policySnapshot).length !== Object.keys(current).length ||
+      !Object.entries(current).every(
+        ([key, value]) =>
+          Object.hasOwn(saved.policySnapshot, key) && saved.policySnapshot[key] === value,
+      )
+    )
       throw new ReservationFailure();
     return { ...saved, now };
   }
@@ -244,6 +278,8 @@ export function createDurableReservations(ports: {
     > {
       // Capture before the first await. Statements are evaluated now, never retained as mutable authority.
       const data = binding(input);
+      const expectedPolicyVersion =
+        input.expectedPolicyVersion === undefined ? undefined : id(input.expectedPolicyVersion);
       const permitted = (action: string, resource: string) =>
         evaluate({
           principalActive: input.principalActive,
@@ -265,16 +301,13 @@ export function createDurableReservations(ports: {
           await audit(tx, data, 'denied', now);
           return { status: 'denied' as const };
         };
-        if (!authorized || !policy) return deny();
-        money(policy.budget);
-        const snapshot = {
-          version: id(policy.version),
-          currency: currency(policy.currency),
-          windowMs: integer(policy.window_ms),
-          requestLimit: integer(policy.request_limit),
-          budget: policy.budget,
-          validUntil: integer(policy.valid_until_ms),
-        };
+        if (
+          !authorized ||
+          !policy ||
+          (expectedPolicyVersion !== undefined && policy.version !== expectedPolicyVersion)
+        )
+          return deny();
+        const snapshot = admissionPolicy(policy);
         const previous = await tx.query(
           'SELECT binding,policy_version,policy_snapshot FROM routing_reservations WHERE request_id=$1',
           [data.requestId],
@@ -361,6 +394,17 @@ export function createDurableReservations(ports: {
           status: 'admitted' as const,
           handle: { requestId: data.requestId, principalId: data.principalId, ownerToken: token },
         };
+      });
+    },
+    /** Read-only owner/lease/current-limit gate; grants no new attempt or quota. */
+    async assertCurrent(handle: ReservationHandle): Promise<void> {
+      const captured = {
+        requestId: id(handle.requestId),
+        principalId: principalReference(handle.principalId),
+        ownerToken: id(handle.ownerToken),
+      };
+      await transact(async (tx) => {
+        await owned(tx, captured);
       });
     },
     async start(handle: ReservationHandle, candidateId: string): Promise<string> {
