@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresModelCatalogReader } from '../src/gateway/postgres-model-catalog.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import {
   capabilityFields,
   capabilityModel,
@@ -367,7 +367,7 @@ test('PostgreSQL freezes reasoning/alias metadata without resolving targets or c
 test('migrated JSONB retains capability null/array data with no backfill and existing cap', async () => {
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(
       "INSERT INTO catalog_models (alias,created_at_seconds,enabled) VALUES ('one',42,false)",
     );

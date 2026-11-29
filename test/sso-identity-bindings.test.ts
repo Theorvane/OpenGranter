@@ -5,7 +5,7 @@ import {
   createPostgresSsoIdentityBindingReader,
   type SsoIdentityBindingSqlClient,
 } from '../src/identity/postgres-sso-identity-bindings.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 
 const identity = { issuer: 'https://sso.example', subject: 'user' };
 const human = { ...identity, principal_id: 'human', kind: 'human', active: true };
@@ -261,7 +261,7 @@ test('binding reader sanitizes driver failure without claims, messages or cause'
 test('migrated binding reader sees current exact identities and principal state without account or policy writes', async () => {
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(
       "INSERT INTO iam_principals VALUES ('human','human',true),('other','human',true),('service','service',true)",
     );

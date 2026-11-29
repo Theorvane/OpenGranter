@@ -5,7 +5,7 @@ import { createPostgresChatHandler } from '../src/gateway/postgres-chat-handler.
 import { createPostgresProxyCredentialStore } from '../src/gateway/postgres-proxy-credentials.ts';
 import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
 import { createPostgresPolicySimulator } from '../src/policy/postgres-policy-simulator.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 
 const input = { principalId: 'user-1', action: 'llm:InvokeModel', resource: 'model:chat' };
 const allow = [
@@ -25,7 +25,7 @@ const unavailable = {
 
 async function fixture() {
   const db = new PGlite();
-  for (const migration of await loadPostgresMigrationSources()) await db.exec(migration.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`
     INSERT INTO iam_principals VALUES ('user-1', 'human', true), ('unattached', 'service', true), ('inactive', 'human', false);
     INSERT INTO iam_roles VALUES ('team');

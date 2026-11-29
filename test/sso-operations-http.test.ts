@@ -13,16 +13,16 @@ import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
 import { createAuditReview } from '../src/management/audit-review.ts';
 import type { CatalogRequest } from '../src/management/catalog-client.ts';
 import { createUsageReview } from '../src/management/usage-review.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
 import { createPostgresUsageLedger } from '../src/usage/postgres-ledger.ts';
 import { buildUsageRecord } from '../src/usage/record-usage.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const jwt = await createSsoAccessTokenFixture();
 const token = await jwt.token();
 async function fixture() {
   const db = new PGlite();
-  for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`
     INSERT INTO iam_principals VALUES ('human','human',true),('foreign','human',true);
     INSERT INTO iam_policies VALUES ('reader','v1','[{"effect":"Allow","actions":["llm:InvokeModel","llm:UseProvider"],"resources":["model:*","provider:openai"]},{"effect":"Allow","actions":["usage:ReadSelf","audit:Read"],"resources":["principal:human"]}]');

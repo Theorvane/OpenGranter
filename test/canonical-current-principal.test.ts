@@ -6,13 +6,14 @@ import { PGlite } from '@electric-sql/pglite';
 import { createPostgresSsoCanonicalReviewServer } from '../src/gateway/postgres-sso-canonical-review-http.ts';
 import { createPostgresSsoOperationsServer } from '../src/gateway/postgres-sso-operations-http.ts';
 import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const jwt = await createSsoAccessTokenFixture();
 const token = await jwt.token();
 async function fixture(installAudit = true, operations = false) {
   const db = new PGlite();
-  for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+  await applyPgliteTestMigrations(db);
   if (installAudit)
     await db.exec(
       await readFile(

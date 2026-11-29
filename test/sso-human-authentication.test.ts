@@ -11,7 +11,7 @@ import {
   SsoManagementUnauthenticated,
 } from '../src/identity/postgres-sso-human-authentication.ts';
 import { createRfc9068SsoAccessTokenVerifier } from '../src/identity/rfc9068-sso-access-tokens.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const jwt = await createSsoAccessTokenFixture();
@@ -263,7 +263,7 @@ test('gateway error exports preserve the same authenticator constructors', () =>
 test('runtime-signed authentication sees exact current active-human bindings without management work', async () => {
   const db = new PGlite();
   try {
-    for (const migration of await loadPostgresMigrationSources()) await db.exec(migration.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(
       "INSERT INTO iam_principals VALUES ('human','human',true),('other','human',true),('worker','service',true)",
     );
