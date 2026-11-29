@@ -364,11 +364,13 @@ export function createPostgresOwnedChatHandler(
       return { status: 'denied', reason: 'limit' };
     }
     const handle = admission.handle;
+    let successfulDestination: Destination | undefined;
     let completion: Promise<void> | undefined;
     const complete = (outcome?: { readonly status: string }) => {
       completion ??= (async () => {
         if (outcome?.status === 'invoked') {
-          await currentPrincipal(principal);
+          if (!successfulDestination) throw new OwnedRuntimeUnavailable();
+          await fresh(successfulDestination);
           await reservations.completeActive(handle);
         } else await reservations.complete(handle);
       })();
@@ -389,6 +391,7 @@ export function createPostgresOwnedChatHandler(
         )
           throw new OwnedRuntimeUnavailable();
         await reservations.assertCurrent(handle);
+        await currentPrincipal(principal);
         if (signal.aborted || clock(now) >= expiresAt || clock(now) >= destination.entry.validUntil)
           throw new OwnedRuntimeUnavailable();
       } catch {
@@ -477,7 +480,9 @@ export function createPostgresOwnedChatHandler(
                 },
                 request,
               );
-        return await waitForStreamOperation(operation, cancellation);
+        const response = await waitForStreamOperation(operation, cancellation);
+        successfulDestination = destination;
+        return response;
       } catch (error) {
         const typed =
           error instanceof DirectProviderFailure || error instanceof OpenRouterChatFailure

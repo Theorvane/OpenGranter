@@ -464,6 +464,55 @@ for (const mode of ['credential', 'credential-expiry', 'iam', 'inactive']) {
   });
 }
 
+test('credential revoked during final runtime-source await denies before contact', async () => {
+  const f = await fixture();
+  try {
+    f.setSourceGate(async () => {
+      if (f.sources === 4)
+        await f.tokens.revoke({
+          credentialId: f.issued.credentialId,
+          actorId: 'administrator',
+          requestId: 'final-source-revoke',
+        });
+    });
+    assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+    assert.deepEqual(f.contacts, []);
+  } finally {
+    await f.close();
+  }
+});
+
+for (const mode of ['publication', 'runtime', 'health']) {
+  test(`late ${mode} authority closure withholds terminal success and retains usage`, async () => {
+    const f = await fixture();
+    try {
+      f.setFetcher(async (url) => {
+        f.contacts.push({ url: String(url), body: {} });
+        if (mode === 'publication')
+          await f.db.exec(
+            'UPDATE owned_configuration_publication SET revision_id=NULL,generation=generation+1 WHERE singleton=true',
+          );
+        else if (mode === 'runtime') f.setSourceFailure();
+        else f.health.close();
+        return Response.json(complete);
+      });
+      assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+      assert.equal(f.contacts.length, 1);
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+      assert.equal(
+        (
+          await f.db.query(
+            'SELECT count(*)::int AS count FROM routing_reservation_attempts WHERE debit IS NULL',
+          )
+        ).rows[0]?.count,
+        2,
+      );
+    } finally {
+      await f.close();
+    }
+  });
+}
+
 for (const mode of ['credential', 'iam']) {
   test(`late ${mode} revocation cannot acknowledge an old authorization snapshot`, async () => {
     const f = await fixture();
