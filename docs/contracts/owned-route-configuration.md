@@ -1,6 +1,6 @@
 # Owned-route configuration API (#641 / THE-17)
 
-This opt-in management API saves complete immutable configuration revisions and publishes a pointer for future composition. Publication never changes `catalog_models`, `catalog_routes`, IAM snapshots, discovery metadata or the default gateway. The unmerged opt-in core PR #1007 is a semantic prerequisite for later execution, not a claimed merged dependency.
+This opt-in management API saves complete immutable configuration revisions and publishes a pointer for future composition. Publication never changes `catalog_models`, `catalog_routes`, IAM snapshots, discovery metadata or the default gateway. Core PR #1007 is merged as an opt-in library; later execution still requires authenticated gateway composition, trusted runtime evidence, durable reservations and owned-event audit projection.
 
 ## Authorization and privacy
 
