@@ -56,6 +56,7 @@ test('owned configuration migration retains populated legacy routes, policies, d
     const before = await snapshot();
     assert.deepEqual(await applyPostgresMigrations(connection(db), migrations, () => 2000), [
       '015',
+      '016',
     ]);
     const after = await snapshot();
     assert.deepEqual(after[0]?.slice(0, 14), before[0]);
