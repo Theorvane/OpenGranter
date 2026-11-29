@@ -418,7 +418,9 @@ export function createDurableReservations(ports: {
           record.modelAlias !== saved.data.modelAlias ||
           record.routeKind !== 'managed' ||
           record.upstreamModelId !== c.upstreamModelId ||
-          record.actualInferenceProviderId !== c.providerId ||
+          (record.outcome === 'unknown'
+            ? record.actualInferenceProviderId !== null
+            : record.actualInferenceProviderId !== c.providerId) ||
           JSON.stringify(record.policyVersions) !== JSON.stringify(saved.data.policyVersions)
         )
           throw new ReservationFailure();
