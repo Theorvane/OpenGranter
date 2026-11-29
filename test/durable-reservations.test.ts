@@ -617,6 +617,95 @@ test('recovery cannot settle active execution and required recovery audit failur
     await f.db.close();
   }
 });
+test('live unknown handoff is immutable, cannot authorize fallback and retains liability across windows', async () => {
+  const f = await setup();
+  try {
+    const request = {
+      ...input(),
+      candidates: [...input().candidates, { ...firstCandidate(), id: 'b', liability: '1' }],
+    };
+    const handle = await admitted(f.service, request);
+    const attempt = await f.service.start(handle, 'a');
+    const unknown = {
+      ...usage(attempt),
+      outcome: 'unknown' as const,
+      latencyMs: null,
+      actualInferenceProviderId: null,
+    };
+    await assert.rejects(f.service.handoff('person', 'r1', unknown, true), ReservationFailure);
+    assert.deepEqual((await f.db.query('SELECT * FROM usage_records')).rows, []);
+    await f.service.handoff('person', 'r1', unknown);
+    await f.service.handoff('person', 'r1', unknown);
+    const stored = await f.db.query<{ record: unknown }>('SELECT record FROM usage_records');
+    assert.equal(stored.rows.length, 1);
+    assert.deepEqual(projectUsageJson(stored.rows[0]?.record), projectUsageJson(unknown));
+    await assert.rejects(f.service.start(handle, 'b'), ReservationFailure);
+    await assert.rejects(f.service.handoff('person', 'r1', usage(attempt)), ReservationFailure);
+    await f.service.complete(handle);
+    assert.deepEqual(
+      (
+        await f.db.query(
+          "SELECT liability::text, debit::text FROM routing_reservation_attempts WHERE candidate_id='a'",
+        )
+      ).rows,
+      [{ liability: '6', debit: null }],
+    );
+    f.setNow(1100);
+    const next = await f.service.reserve({ ...input('r2'), expiresAt: 1500 });
+    assert.equal(next.status, 'denied');
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('live unknown handoff audit failure rolls back usage and marker while preserving intent and hold', async () => {
+  const f = await setup();
+  let failAudit = false;
+  let auditAttempted = false;
+  const service = createDurableReservations({
+    ...f.ports,
+    connection: {
+      transaction: (callback) =>
+        f.ports.connection.transaction((tx) =>
+          callback({
+            exec: tx.exec,
+            query: async (sql, params) => {
+              if (failAudit && sql.includes('INSERT INTO gateway_audit_events')) {
+                auditAttempted = true;
+                throw new Error('private handoff audit detail');
+              }
+              return tx.query(sql, params);
+            },
+          }),
+        ),
+    },
+  });
+  try {
+    const handle = await admitted(service);
+    const attempt = await service.start(handle, 'a');
+    const unknown = {
+      ...usage(attempt),
+      outcome: 'unknown' as const,
+      latencyMs: null,
+      actualInferenceProviderId: null,
+    };
+    failAudit = true;
+    await assert.rejects(service.handoff('person', 'r1', unknown), ReservationFailure);
+    assert.equal(auditAttempted, true);
+    assert.deepEqual((await f.db.query('SELECT * FROM usage_records')).rows, []);
+    assert.deepEqual(
+      (
+        await f.db.query(
+          'SELECT attempt_id,handed_off,debit::text FROM routing_reservation_attempts',
+        )
+      ).rows,
+      [{ attempt_id: attempt, handed_off: false, debit: null }],
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
 test('unknown recovery accounting rejects invented latency, actual provider, counts and bills while known outcomes require latency', () => {
   const unknown = {
     ...usage(),
