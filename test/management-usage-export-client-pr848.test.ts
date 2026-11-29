@@ -261,9 +261,7 @@ test('invalid new filter supersedes an existing valid export and transport failu
 test('CSV transport reads signed-SSO SQL history and observes fresh Deny', async () => {
   const { PGlite } = await import('@electric-sql/pglite');
   const { createSsoAccessTokenFixture } = await import('./sso-access-token-fixture.ts');
-  const { loadPostgresMigrationSources } = await import(
-    '../src/storage/postgres-migration-sources.ts'
-  );
+  const { applyPgliteTestMigrations } = await import('./helpers/apply-test-migrations.ts');
   const { createPostgresSsoUsageHistory } = await import(
     '../src/gateway/postgres-sso-usage-history.ts'
   );
@@ -273,7 +271,7 @@ test('CSV transport reads signed-SSO SQL history and observes fresh Deny', async
   const token = await jwt.token();
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(`INSERT INTO iam_principals VALUES ('human', 'human', true);
       INSERT INTO iam_policies VALUES ('reader', 'v1', '[{"effect":"Allow","actions":["usage:ReadSelf"],"resources":["principal:human"]}]');
       INSERT INTO iam_principal_policies VALUES ('human', 'reader');`);

@@ -2,11 +2,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPostgresMigrations } from '../src/storage/postgres-migrations.ts';
 
 async function migrated(run: (db: PGlite) => Promise<void>) {
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPostgresMigrations(
+      {
+        transaction: (callback) =>
+          db.transaction((tx) =>
+            callback({
+              exec: (sql) => tx.exec(sql),
+              query: (sql, params) => tx.query(sql, [...params]),
+            }),
+          ),
+      },
+      await loadPostgresMigrationSources(),
+      () => 100,
+    );
     await run(db);
   } finally {
     await db.close();
@@ -93,8 +106,8 @@ test('SSO binding keys enforce uniqueness/FK/restricted deletion and bounded non
 });
 test('trusted migration bundle includes the new SSO binding migration without editing historical sources', async () => {
   const sources = await loadPostgresMigrationSources();
-  assert.equal(sources.length, 15);
-  assert.equal(sources.at(-1)?.version, '015');
+  assert.equal(sources.length, 16);
+  assert.equal(sources.at(-1)?.version, '016');
   assert.match(
     sources.find((source) => source.version === '011')?.sql ?? '',
     /CREATE TABLE iam_sso_identity_bindings/u,
@@ -111,4 +124,5 @@ test('trusted migration bundle includes the new SSO binding migration without ed
     sources.find((source) => source.version === '014')?.sql ?? '',
     /CREATE TABLE sso_audit_history_access_events/u,
   );
+  assert.match(sources.at(-1)?.sql ?? '', /CREATE TABLE reservation_principals/u);
 });

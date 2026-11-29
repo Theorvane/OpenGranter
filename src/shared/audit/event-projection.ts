@@ -215,6 +215,26 @@ function ownedDetails(event: RecordValue): RecordValue {
 
 function details(event: RecordValue): RecordValue {
   switch (event.kind) {
+    case 'reservation': {
+      const attemptId = optionalIdentifier(event.attemptId);
+      const evidenceId = optionalIdentifier(event.evidenceId);
+      return {
+        modelAlias: identifier(event.modelAlias),
+        action: oneOf(event.action, [
+          'admitted',
+          'denied',
+          'intent',
+          'handoff',
+          'completed',
+          'expired',
+          'reconciled',
+          'overrun',
+        ] as const),
+        ...(attemptId === undefined ? {} : { attemptId }),
+        ...(evidenceId === undefined ? {} : { evidenceId }),
+      };
+    }
+
     case 'owned-selection-started':
     case 'owned-selection':
     case 'owned-denied':

@@ -7,7 +7,7 @@ import type { OpenRouterModelMetadata } from '../src/gateway/model-discovery-met
 import { createNodeRequestServer } from '../src/gateway/node-request-server.ts';
 import { createPostgresModelCatalogReader } from '../src/gateway/postgres-model-catalog.ts';
 import type { Statement } from '../src/policy/evaluate.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 
 function metadata() {
   return {
@@ -145,7 +145,7 @@ test('rich discovery preserves legacy/basic catalogs and captured metadata durin
 test('migrated PostgreSQL catalog stores exact discovery snapshots with no required backfill', async () => {
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(
       "INSERT INTO catalog_models (alias,created_at_seconds,enabled) VALUES ('retired',42,false)",
     );

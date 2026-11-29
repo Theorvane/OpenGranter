@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { createPostgresCatalogServer } from '../src/gateway/postgres-catalog-http.ts';
 import { createPostgresProxyCredentialStore } from '../src/gateway/postgres-proxy-credentials.ts';
 import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 
 async function json(
   response: Response,
@@ -15,7 +15,7 @@ async function json(
 
 async function fixture() {
   const db = new PGlite();
-  for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`
     INSERT INTO iam_principals VALUES ('reader', 'human', true);
     INSERT INTO iam_policies VALUES ('read', 'v1',

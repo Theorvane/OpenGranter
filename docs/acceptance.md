@@ -1,5 +1,13 @@
 # Acceptance and Verification Scenarios
 
+## Durable reservation admission and recovery (#1016)
+
+- Public reservation boundaries reject missing/stale policies or liability attestations, complete-set budget excess, model/transport/final-provider Default or explicit Deny, identity conflicts and duplicate execution. Identical request replay returns state without another execution token.
+- Concurrent requests compete atomically for the same request allowance and monetary exposure. Independent installed PostgreSQL pools must admit exactly one of sixteen requests when only one liability fits; distinguish this opt-in installed test from embedded PGlite tests.
+- Disk restart recovers durable attempt intent, expiry fences old execution, and uncertain exposure survives a new UTC window. Only never-entered slots release automatically; request quota is never refunded. No automatic inference replay or TTL write-off.
+- Existing immutable usage and control audit commit together; required failure rolls back both. Duplicate handoff/settlement is idempotent, conflicting evidence preserves the original, missing/partial usage remains unknown, fallback requires explicit retryable-before-response evidence and possible duplicate costs are retained.
+- Authoritative settlement may establish zero, but missing evidence never does. Truthful liability above the attested ceiling blocks admission without clamping the recorded debit. No live providers, Jev, production caps, activation or deployment are part of verification. See [plan](plans/1016-durable-reservations.md).
+
 ## Owned-configuration API and persistence (#641 / THE-17)
 
 - Verify authenticated admin create/read/import/publication, fresh IAM and inactive/revoked identity, implicit/explicit Deny and action/resource mismatch. Authorization must precede body access; neither admin status nor OpenRouter transport permission grants another right.
@@ -2127,7 +2135,25 @@ The existing common SQL audit append succeeds only after exactly one own result 
 
 Usage SQL reads copy principal/filter/limit and nested cursor coordinates before awaiting SQL so parameters and post-await validation use one owned scope. The canonical audit reader retains its existing scalar snapshot and gains the original mutation regressions. Usage and audit loading cancellation preserve exact retry scope but do not overwrite reentrant disposal or newer work after transport abort. No endpoint, permission, schema, route, accounting policy or activation changes. See [plan](plans/1006-reader-scope-consolidation.md).
 
+### Independent reservation review regressions (#1016)
+
+A clock advanced during principal-lock contention must deny expired admission/start. Recovered post-intent/pre-handoff crashes can settle only after execution fencing and authoritative evidence, writing existing-ledger unknown outcome/null latency and missing provider/count/cost fields first. Active execution cannot be recovered this way. Injected recovery audit failure must roll back the usage append, handoff marker and debit together. Known-outcome/null-latency and unknown-outcome/invented-provider/count/cost combinations reject; JSON/CSV/detail views preserve unknowns rather than zero or success.
+
+## Migration015 preservation and016 bridge (#1016 / THE-32)
+
+- Test fresh, populated014, configuration015 and reservation015 through the complete trusted source loader and migration runner. Keep the exact prior schema_migrations rows/checksums/timestamps and retained IAM/usage/audit, publication and reservation policy/intent/hold data; both table families must exist after016.
+- Reopen storage and repeat migration without writes. Unknown/tampered015 checksums, edited or missing original bundle files, partial/conflicting table families and bridge SQL failure deny upgrade without overwriting data/history. Simulate a lost016 commit acknowledgment and resolve it by history readback without rerunning the bridge; shorter bundles reject upgraded history.
+- Run the shared public cases on disk-backed PGlite and, separately, installed PostgreSQL17 using explicit OPENGRANTER_MIGRATION_TEST_SOCKET on a local fixture. Installed cases create/drop only unique owned temporary schemas and reopen connections; embedded disk reopen and installed process/deployment restart acceptance remain distinct. See [plan](plans/1016-migration-history-bridge.md) and `test/postgres-migration-bridge.test.ts`.
+
+### Live unknown usage handoff (#1016)
+
+After a matching intent, persist the existing unknown/null-latency/null-actual-provider record idempotently without relaxing principal/credential/policy/model/candidate or original final-provider IAM binding. Reject retryable fallback, conflicting replacement and invented known metadata; retain the full uncertain hold across completion and window rollover. Inject required audit failure after usage append and verify usage/marker rollback with the intent/hold preserved. No new destination, billing authority or execution permission follows from unknown actual provider.
+
 
 ## Bounded owned-routing audit projection (#1014)
 
 - Genuine owned core metadata crosses the public durable append boundary and returns only to an explicitly authorized target-principal audit reader. Default/explicit Deny prevents storage reads; malformed/unknown fields never reach SQL. SQL and acknowledgement failures stop the preselection core before recommendation or inference. Existing projections remain compatible; recovery uses existing request-correlated history without automatic retry or exactly-once claims. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
+
+### Required owned-storage schema compatibility (#1016 / THE-32)
+
+Through the public migration runner, both immutable015 histories deny016 for removed required columns, wrong types/NULL rules, missing keys/FKs/CHECKs/identity and conflicting defaults, preserving prior history/data and leaving the missing family absent. Post-DDL incompatibility rolls back the whole bridge before016 history insertion; corruption on already016 reopen also denies without editing history. Equivalent constraint names, comparison direction, constant casts and enum ordering remain compatible on embedded and installed PostgreSQL. The published016 checksum is pinned, arbitrary historical authority is rejected before storage access, and the real PostgreSQL driver integration loads canonical sources while retaining binding/rollback/shutdown assertions.

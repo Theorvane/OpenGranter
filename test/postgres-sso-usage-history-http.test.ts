@@ -10,9 +10,9 @@ import {
   type SsoUsageAuditEvent,
 } from '../src/gateway/postgres-sso-usage-history.ts';
 import { createSsoUsageHistoryHandler } from '../src/gateway/sso-usage-history-http.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
 import { createPostgresUsageLedger } from '../src/usage/postgres-ledger.ts';
 import { buildUsageRecord } from '../src/usage/record-usage.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const jwt = await createSsoAccessTokenFixture();
@@ -27,7 +27,7 @@ async function json(response: Response): Promise<UsageResponse> {
 }
 async function fixture() {
   const db = new PGlite();
-  for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`INSERT INTO iam_principals VALUES ('human', 'human', true);
     INSERT INTO iam_policies VALUES ('reader', 'v1', '[{"effect":"Allow","actions":["usage:ReadSelf"],"resources":["principal:human"]}]');
     INSERT INTO iam_principal_policies VALUES ('human', 'reader');`);

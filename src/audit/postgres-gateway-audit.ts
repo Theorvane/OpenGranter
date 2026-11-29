@@ -2,6 +2,7 @@ import {
   InvalidGatewayAuditEvent,
   projectGatewayAuditEvent,
 } from '../shared/audit/event-projection.ts';
+import type { ReservationAuditEvent } from './reservation-event.ts';
 
 export {
   InvalidGatewayAuditEvent,
@@ -15,6 +16,7 @@ import type { ManagedRouteAuditEvent } from '../routing/invoke-jev-managed-route
 import type { OwnedRoutingAuditEvent } from './owned-routing-event.ts';
 
 export type GatewayAuditInput =
+  | ReservationAuditEvent
   | OwnedRoutingAuditEvent
   | GatewayAuditEvent
   | ManagementAuthenticationAuditEvent

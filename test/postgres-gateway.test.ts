@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresChatHandler } from '../src/gateway/postgres-chat-handler.ts';
 import { createPostgresProxyCredentialStore } from '../src/gateway/postgres-proxy-credentials.ts';
 import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
+import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
 import { applyPostgresMigrations } from '../src/storage/postgres-migrations.ts';
 
+const sources = await loadPostgresMigrationSources();
 const migrationDirectory = new URL('../migrations/', import.meta.url);
-const sources = await Promise.all(
-  (await readdir(migrationDirectory)).sort().map(async (name) => ({
-    version: name.slice(0, 3),
-    sql: await readFile(new URL(name, migrationDirectory), 'utf8'),
-  })),
-);
 
 async function fixture(entropyByte = 255) {
   const db = new PGlite();

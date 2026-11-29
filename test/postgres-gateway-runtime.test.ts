@@ -326,6 +326,7 @@ test('dual runtime migrates before configuration and invokes both persisted rout
               '013',
               '014',
               '015',
+              '016',
             ],
           );
           await db.exec(`

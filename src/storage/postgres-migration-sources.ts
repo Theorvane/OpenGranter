@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONFIGURATION_015, OWNED_BRIDGE_016, RESERVATIONS_015 } from './owned-storage-schema.ts';
 import type { MigrationSource } from './postgres-migrations.ts';
 
 // Update this manifest whenever a migration is added; deployment must ship every listed file.
@@ -19,7 +21,9 @@ const migrationFiles = [
   '012_sso_catalog_audit.sql',
   '013_sso_usage_audit.sql',
   '014_sso_audit_history_access.sql',
+  '015_durable_reservations.sql',
   '015_owned_configuration.sql',
+  '016_owned_storage_bridge.sql',
 ] as const;
 
 export class MigrationSourceUnavailable extends Error {
@@ -45,10 +49,26 @@ export async function loadPostgresMigrationSources(
       throw new MigrationSourceUnavailable();
     }
     const sources: MigrationSource[] = [];
+    let historicalSql: string | undefined;
     for (const name of migrationFiles) {
       const sql = await readFile(join(path, name), 'utf8');
       if (sql.trim().length === 0) throw new MigrationSourceUnavailable();
-      sources.push({ version: name.slice(0, 3), sql });
+      if (name === '015_durable_reservations.sql') {
+        if (createHash('sha256').update(sql).digest('hex') !== RESERVATIONS_015)
+          throw new MigrationSourceUnavailable();
+        historicalSql = sql;
+      } else if (name === '015_owned_configuration.sql') {
+        if (!historicalSql || createHash('sha256').update(sql).digest('hex') !== CONFIGURATION_015)
+          throw new MigrationSourceUnavailable();
+        sources.push({ version: '015', sql, historicalSql });
+      } else {
+        if (
+          name === '016_owned_storage_bridge.sql' &&
+          createHash('sha256').update(sql).digest('hex') !== OWNED_BRIDGE_016
+        )
+          throw new MigrationSourceUnavailable();
+        sources.push({ version: name.slice(0, 3), sql });
+      }
     }
     return sources;
   } catch {

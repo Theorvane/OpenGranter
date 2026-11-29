@@ -15,7 +15,7 @@ import {
   type SsoModelCatalogHttpPorts,
 } from '../src/gateway/sso-model-catalog-http.ts';
 import { createSsoManagementCatalogClient } from '../src/management/catalog-client.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const path = '/management/v1/models';
@@ -275,7 +275,7 @@ test('real loopback Node + signed JWT + migrated PGlite: role IAM, live deny/rev
   let auditFailure = false;
   let server: ReturnType<typeof createSsoModelCatalogServer> | undefined;
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(`
       INSERT INTO iam_principals VALUES ('human', 'human', true);
       INSERT INTO iam_policies VALUES ('allow', 'v1',
