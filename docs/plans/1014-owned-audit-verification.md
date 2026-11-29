@@ -1,6 +1,6 @@
 # Owned audit verification record
 
-Base: `0208e8f4127095bc258e00594a85386520baa1d5` (actual GitHub main). Producer: unmerged core PR #1007, `7a494e20e5fbb2df6b8bc6c7a1f7e6636e4ace04`. Existing feature branches were read only and preserved. Local `main` is not the base authority; use the frozen commit above.
+Historical verification checkpoint: base `0208e8f4127095bc258e00594a85386520baa1d5` was actual GitHub main at that checkpoint. Producer: then-unmerged core PR #1007, `7a494e20e5fbb2df6b8bc6c7a1f7e6636e4ace04`. The observations below refer to that frozen state; current THE-20/item238 integration and fresh validation are recorded in the implementation plan and PR. They do not describe the current merge status.
 
 ## RED
 

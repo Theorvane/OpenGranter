@@ -3,7 +3,7 @@
 ## Issue and problem
 
 - Issue: [#1014](https://github.com/Theorvane/OpenGranter/issues/1014), THE-19.
-- The existing public append projector rejects the three owned event kinds emitted by unmerged core PR #1007.
+- The original public append projector rejects the three event kinds emitted by the owned core.
 
 ## Scope and expected behavior
 
@@ -30,4 +30,11 @@
 
 - Record RED/GREEN commands and frozen-core compatibility evidence in the PR; request separate independent review.
 - Embedded PostgreSQL tests are API/storage evidence, not installed PostgreSQL or operational acceptance.
-- Roll back the new projector cases and type; existing gateway remains unchanged. Unmerged core integration and durable reservations remain product prerequisites.
+- Roll back the new projector cases and type; existing gateway remains unchanged. Authenticated gateway composition and durable reservations remain product prerequisites.
+
+## THE-20 prerequisite integration — item238
+
+- Owner decision THE-20/a0dbedf0 authorizes sequential prerequisite integration only after fresh independent formal approval, CI and all current branch/thread gates. Deployment, activation and live experiments remain unauthorized.
+- Core #1007 and configuration #1013 are merged. Integrate actual main `d5417aac96871efd40c397e7871d0edde72240aa` by normal merge; preserve audit production/tests and the exact core event contract. Update current dependency descriptions while retaining the historical verification record explicitly as historical.
+- Run the offline source-pinned verifier against the merged local owned core, then Node22 `npm run check`. Freeze the final head and obtain a new formal review; previous COMMENT or approval evidence cannot authorize a changed integration head. Preserve all failed evidence if fixes are necessary.
+- Durable reservation/usage composition #1017 (including the THE-32 migration015 bridge), automatic health #1020 and authenticated gateway/streams remain separate. This slice introduces no routing activation or broader compatibility claim.
