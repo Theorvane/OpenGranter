@@ -1593,6 +1593,8 @@ Usage SQL reads copy principal/filter/limit and nested cursor coordinates before
 
 Upgrading either published015 history must preserve configuration/publication/audit, usage, reservation intents and unresolved monetary holds without rewriting prior migration checksums or silently resetting databases. The complete trusted bundle supports fresh/014 and both exact015 histories through an additive016 bridge, with unknown or conflicting state denied. Migration does not activate routing, provision production policies or release funds. See [plan](plans/1016-migration-history-bridge.md).
 
+Required schema compatibility is checked transactionally before and after016 and on already016 reopen, preserving all published SQL bytes and retained history. Missing or incompatible required columns, types, defaults and constraints deny migration without repair or a successful016 history insert.
+
 
 ## Bounded owned-routing audit projection (#1014)
 

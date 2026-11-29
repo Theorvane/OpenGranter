@@ -1,4 +1,10 @@
 import { createHash } from 'node:crypto';
+import {
+  CONFIGURATION_015,
+  OWNED_BRIDGE_016,
+  RESERVATIONS_015,
+  validateOwnedStorageSchema,
+} from './owned-storage-schema.ts';
 
 export interface MigrationSource {
   readonly version: string;
@@ -62,14 +68,21 @@ function preparedSources(sources: readonly MigrationSource[]) {
     ) {
       throw new InvalidMigrationSet();
     }
+    const checksum = createHash('sha256').update(source.sql, 'utf8').digest('hex');
+    const historicalChecksum =
+      source.historicalSql === undefined
+        ? undefined
+        : createHash('sha256').update(source.historicalSql, 'utf8').digest('hex');
+    if (
+      historicalChecksum !== undefined &&
+      (checksum !== CONFIGURATION_015 || historicalChecksum !== RESERVATIONS_015)
+    )
+      throw new InvalidMigrationSet();
     return {
       version: source.version,
       sql: source.sql,
-      checksum: createHash('sha256').update(source.sql, 'utf8').digest('hex'),
-      historicalChecksum:
-        source.historicalSql === undefined
-          ? undefined
-          : createHash('sha256').update(source.historicalSql, 'utf8').digest('hex'),
+      checksum,
+      historicalChecksum,
     };
   });
 }
@@ -98,6 +111,10 @@ export async function applyPostgresMigrations(
   now: () => number,
 ): Promise<string[]> {
   const prepared = preparedSources(sources);
+  const owned015 = [CONFIGURATION_015, RESERVATIONS_015].includes(prepared[14]?.checksum ?? '');
+  const bridge = prepared[15]?.checksum === OWNED_BRIDGE_016;
+  if ((owned015 && prepared[15] && !bridge) || (bridge && !owned015))
+    throw new InvalidMigrationSet();
   let history: { version: string; checksum: string }[];
   try {
     history = await connection.transaction(async (tx) => {
@@ -123,6 +140,13 @@ export async function applyPostgresMigrations(
     }
   }
 
+  if (bridge && history.length >= 16) {
+    try {
+      await connection.transaction((tx) => validateOwnedStorageSchema(tx, 'both'));
+    } catch {
+      throw new MigrationUnavailable();
+    }
+  }
   const appliedVersions: string[] = [];
   for (const source of prepared.slice(history.length)) {
     let appliedAt: number;
@@ -134,7 +158,27 @@ export async function applyPostgresMigrations(
     if (!Number.isSafeInteger(appliedAt) || appliedAt < 0) throw new MigrationUnavailable();
     try {
       await connection.transaction(async (tx) => {
+        if (bridge && source.version === '016') {
+          const current = historyRows(
+            (
+              await tx.query(
+                'SELECT version, checksum FROM schema_migrations ORDER BY version FOR SHARE',
+                [],
+              )
+            ).rows,
+          );
+          if (current.length !== 15 || current[14]?.version !== '015')
+            throw new MigrationHistoryMismatch();
+          const checksum = current[14]?.checksum;
+          if (checksum !== CONFIGURATION_015 && checksum !== RESERVATIONS_015)
+            throw new MigrationHistoryMismatch();
+          await validateOwnedStorageSchema(
+            tx,
+            checksum === CONFIGURATION_015 ? 'configuration' : 'reservations',
+          );
+        }
         await tx.exec(source.sql);
+        if (bridge && source.version === '016') await validateOwnedStorageSchema(tx, 'both');
         const result = await tx.query(
           'INSERT INTO schema_migrations (version, checksum, applied_at_ms) VALUES ($1, $2, $3) RETURNING version',
           [source.version, source.checksum, appliedAt],

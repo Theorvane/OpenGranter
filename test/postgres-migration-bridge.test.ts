@@ -535,3 +535,72 @@ for (const [lineage, sql, equivalent] of [
     }
   });
 }
+
+for (const [sql, table, column] of [
+  [originalConfiguration, 'routing_reservation_attempts', 'liability'],
+  [originalReservations, 'owned_configuration_revisions', 'configuration'],
+] as const) {
+  test(`post-DDL missing ${table}.${column} rolls back016 and its newly created family`, async () => {
+    const db = await openMigrationTestDatabase();
+    try {
+      const sources = await loadPostgresMigrationSources();
+      await applyPostgresMigrations(
+        db,
+        [...sources.slice(0, 14), { version: '015', sql }],
+        () => 100,
+      );
+      const before = (await history(db)).rows;
+      const retained = await snapshot(
+        db,
+        sql === originalConfiguration ? configurationTables : reservationTables,
+      );
+      const altered: MigrationConnection = {
+        transaction: (callback) =>
+          db.transaction((tx) =>
+            callback({
+              query: tx.query,
+              exec: async (statement) => {
+                const result = await tx.exec(statement);
+                if (statement === sources.at(-1)?.sql)
+                  await tx.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+                return result;
+              },
+            }),
+          ),
+      };
+      await assert.rejects(
+        applyPostgresMigrations(altered, sources, () => 200),
+        { name: 'MigrationUnavailable' },
+      );
+      assert.deepEqual((await history(db)).rows, before);
+      assert.deepEqual(
+        await snapshot(db, sql === originalConfiguration ? configurationTables : reservationTables),
+        retained,
+      );
+      assert.deepEqual((await db.query(`SELECT to_regclass('${table}')::text AS name`)).rows, [
+        { name: null },
+      ]);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+test('public runner rejects caller-added historical authority before touching storage', async () => {
+  const sources = await loadPostgresMigrationSources();
+  let touched = false;
+  const noStorage: MigrationConnection = {
+    transaction: async () => {
+      touched = true;
+      throw new Error('No database access expected');
+    },
+  };
+  const changed = sources.map((source) =>
+    source.version === '015' ? { ...source, historicalSql: 'SELECT 1' } : source,
+  );
+  await assert.rejects(
+    applyPostgresMigrations(noStorage, changed, () => 100),
+    { name: 'InvalidMigrationSet' },
+  );
+  assert.equal(touched, false);
+});

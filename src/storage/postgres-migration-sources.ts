@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONFIGURATION_015, OWNED_BRIDGE_016, RESERVATIONS_015 } from './owned-storage-schema.ts';
 import type { MigrationSource } from './postgres-migrations.ts';
 
 // Update this manifest whenever a migration is added; deployment must ship every listed file.
@@ -53,21 +54,19 @@ export async function loadPostgresMigrationSources(
       const sql = await readFile(join(path, name), 'utf8');
       if (sql.trim().length === 0) throw new MigrationSourceUnavailable();
       if (name === '015_durable_reservations.sql') {
-        if (
-          createHash('sha256').update(sql).digest('hex') !==
-          '7426bc4403dde6b164e0adde7611ac1982b05aac509e07d2c431e9d59670531c'
-        )
+        if (createHash('sha256').update(sql).digest('hex') !== RESERVATIONS_015)
           throw new MigrationSourceUnavailable();
         historicalSql = sql;
       } else if (name === '015_owned_configuration.sql') {
-        if (
-          !historicalSql ||
-          createHash('sha256').update(sql).digest('hex') !==
-            '0fc59dcc29ef42edfdb8965931c881084f32e4ac26a703d8545015d84c1eabed'
-        )
+        if (!historicalSql || createHash('sha256').update(sql).digest('hex') !== CONFIGURATION_015)
           throw new MigrationSourceUnavailable();
         sources.push({ version: '015', sql, historicalSql });
       } else {
+        if (
+          name === '016_owned_storage_bridge.sql' &&
+          createHash('sha256').update(sql).digest('hex') !== OWNED_BRIDGE_016
+        )
+          throw new MigrationSourceUnavailable();
         sources.push({ version: name.slice(0, 3), sql });
       }
     }

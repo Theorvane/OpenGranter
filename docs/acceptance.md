@@ -2153,3 +2153,7 @@ After a matching intent, persist the existing unknown/null-latency/null-actual-p
 ## Bounded owned-routing audit projection (#1014)
 
 - Genuine owned core metadata crosses the public durable append boundary and returns only to an explicitly authorized target-principal audit reader. Default/explicit Deny prevents storage reads; malformed/unknown fields never reach SQL. SQL and acknowledgement failures stop the preselection core before recommendation or inference. Existing projections remain compatible; recovery uses existing request-correlated history without automatic retry or exactly-once claims. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
+
+### Required owned-storage schema compatibility (#1016 / THE-32)
+
+Through the public migration runner, both immutable015 histories deny016 for removed required columns, wrong types/NULL rules, missing keys/FKs/CHECKs/identity and conflicting defaults, preserving prior history/data and leaving the missing family absent. Post-DDL incompatibility rolls back the whole bridge before016 history insertion; corruption on already016 reopen also denies without editing history. Equivalent constraint names, comparison direction, constant casts and enum ordering remain compatible on embedded and installed PostgreSQL. The published016 checksum is pinned, arbitrary historical authority is rejected before storage access, and the real PostgreSQL driver integration loads canonical sources while retaining binding/rollback/shutdown assertions.
