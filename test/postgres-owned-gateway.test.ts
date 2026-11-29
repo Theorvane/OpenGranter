@@ -499,13 +499,13 @@ for (const mode of ['publication', 'runtime', 'health']) {
       assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
       assert.equal(f.contacts.length, 1);
       assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
-      assert.equal(
+      assert.deepEqual(
         (
           await f.db.query(
             'SELECT count(*)::int AS count FROM routing_reservation_attempts WHERE debit IS NULL',
           )
-        ).rows[0]?.count,
-        2,
+        ).rows,
+        [{ count: 2 }],
       );
     } finally {
       await f.close();
