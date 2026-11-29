@@ -1,5 +1,7 @@
 # Durable reservations (#1016 / THE-18)
 
+Authenticated principal references use the same exact nonblank/non-control, at-most256-character semantics as shared audit; Unicode and whitespace are never normalized into another identity. Issued22-character base64url credential IDs can begin with `-` or `_` and remain unchanged through binding, intent, handoff and recovery. This does not relax destination, model, evidence or resource-ID syntax or grant IAM authority. See [gateway integration plan](../docs/plans/1021-authenticated-owned-text.md).
+
 This opt-in internal boundary implements the six owner-approved policies linked in the plan. It is not a public budget configuration API, a billing guarantee, or an activated gateway.
 
 Admission requires a trusted authenticated principal/policy snapshot, complete eligible bounded candidate set, immutable route/request binding and an administrator-attested maximum liability per candidate. Model, transport-provider and final-provider IAM must all Allow; Default/explicit Deny applies. Every amount is an exact decimal in the policy currency. Missing bounds/policy, expired policy, currency mismatch or insufficient quota/exposure fail closed. Never use catalog prices or token estimates as authority. UTC windows are epoch-aligned by configured positive duration; admitted request count is never refunded. Currency and window duration cannot change while historical state exists; policy version and caps may be explicitly replaced under the same principal lock.

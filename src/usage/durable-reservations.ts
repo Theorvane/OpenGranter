@@ -3,6 +3,7 @@ import { type AuditAttribution, validAuditAttribution } from '../audit/attributi
 import { createPostgresGatewayAuditStore } from '../audit/postgres-gateway-audit.ts';
 import type { ReservationAuditEvent } from '../audit/reservation-event.ts';
 import { evaluate, type Statement } from '../policy/evaluate.ts';
+import { validAuditPrincipalReference } from '../shared/audit/event-projection.ts';
 import type { MigrationConnection, MigrationTransaction } from '../storage/postgres-migrations.ts';
 import { createPostgresUsageLedger } from './postgres-ledger.ts';
 import { buildUsageRecord, type UsageRecord } from './record-usage.ts';
@@ -67,6 +68,15 @@ function id(value: unknown): string {
     throw new ReservationFailure();
   return value;
 }
+function principalReference(value: unknown): string {
+  if (!validAuditPrincipalReference(value)) throw new ReservationFailure();
+  return value;
+}
+function credentialReference(value: unknown): string {
+  // Issued proxy identities are opaque base64url, not destination/resource IDs.
+  if (typeof value === 'string' && /^[A-Za-z0-9_-]{22}$/u.test(value)) return value;
+  return id(value);
+}
 function integer(value: unknown): number {
   const number =
     typeof value === 'string' && /^(?:0|[1-9][0-9]*)$/u.test(value) ? Number(value) : value;
@@ -121,8 +131,8 @@ function binding(value: unknown): Binding {
     throw new ReservationFailure();
   return {
     requestId: id(input.requestId),
-    principalId: id(input.principalId),
-    credentialId: id(input.credentialId),
+    principalId: principalReference(input.principalId),
+    credentialId: credentialReference(input.credentialId),
     policyVersions: input.policyVersions.map((p) => ({ id: id(p.id), version: id(p.version) })),
     modelAlias: id(input.modelAlias),
     routeVersion: id(input.routeVersion),
@@ -203,7 +213,7 @@ export function createDurableReservations(ports: {
     });
   }
   async function owned(tx: MigrationTransaction, handle: ReservationHandle) {
-    if (!(await lock(tx, id(handle.principalId)))) throw new ReservationFailure();
+    if (!(await lock(tx, principalReference(handle.principalId)))) throw new ReservationFailure();
     const saved = await load(tx, id(handle.requestId), handle.principalId);
     const now = integer(ports.now());
     if (saved.owner !== id(handle.ownerToken) || now >= saved.data.expiresAt)
@@ -356,7 +366,7 @@ export function createDurableReservations(ports: {
     async start(handle: ReservationHandle, candidateId: string): Promise<string> {
       const captured = {
         requestId: id(handle.requestId),
-        principalId: id(handle.principalId),
+        principalId: principalReference(handle.principalId),
         ownerToken: id(handle.ownerToken),
       };
       const selected = id(candidateId);
@@ -392,7 +402,7 @@ export function createDurableReservations(ports: {
       usage: UsageRecord,
       retryableBeforeResponse = false,
     ): Promise<void> {
-      const principal = id(principalId),
+      const principal = principalReference(principalId),
         request = id(requestId);
       const record = parseStoredUsageRecord(usage);
       if (
@@ -449,7 +459,7 @@ export function createDurableReservations(ports: {
     async complete(handle: ReservationHandle): Promise<void> {
       const captured = {
         requestId: id(handle.requestId),
-        principalId: id(handle.principalId),
+        principalId: principalReference(handle.principalId),
         ownerToken: id(handle.ownerToken),
       };
       return transact(async (tx) => {
@@ -462,7 +472,7 @@ export function createDurableReservations(ports: {
       });
     },
     async recover(principalId: string): Promise<readonly string[]> {
-      const principal = id(principalId);
+      const principal = principalReference(principalId);
       return transact(async (tx) => {
         if (!(await lock(tx, principal))) throw new ReservationFailure();
         const now = integer(ports.now());
@@ -486,7 +496,7 @@ export function createDurableReservations(ports: {
       attemptId: string,
       evidenceId: string,
     ): Promise<void> {
-      const principal = id(principalId),
+      const principal = principalReference(principalId),
         request = id(requestId),
         attempt = id(attemptId),
         evidenceKey = id(evidenceId);
