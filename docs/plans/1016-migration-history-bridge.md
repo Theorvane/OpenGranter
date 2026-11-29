@@ -1,0 +1,37 @@
+# Preserve published migration015 histories
+
+## Issue and problem
+
+- Issue: [#1016](https://github.com/Theorvane/OpenGranter/issues/1016), [THE-32](https://linear.app/theorvane/issue/THE-32), under THE-20 / Orca item238. This is prerequisite integration work in PR #1017.
+- Independently published configuration #1013 and reservations #1017 both assigned version015. The current runner requires a contiguous complete bundle with exact SQL checksums. Renumbering an already applied source would strand its database or tempt destructive history edits.
+- Inventory before changes: actual main `0208e8f4127095bc258e00594a85386520baa1d5` ends014. Configuration015 at `2698a3740325a301ffbde66e51e2e58d3571b292` has SHA256 `0fc59dcc29ef42edfdb8965931c881084f32e4ac26a703d8545015d84c1eabed`; reservation015 at `7b49b6cb439647e3f0d3090225bd303dbce2fc12` has SHA256 `7426bc4403dde6b164e0adde7611ac1982b05aac509e07d2c431e9d59670531c`.
+- The retained local THE-18 PostgreSQL17.12 cluster was reopened at its original Unix socket and port55438, inspected read-only, then stopped. It contains only the postgres database and no user tables or schema_migrations. Existing tests use disposable schemas. No retained deployed history is available, no production database was accessed, and no deployed015 absence is inferred. Support both published histories regardless.
+
+## Scope and expected behavior
+
+- Preserve both original015 SQL bodies byte-for-byte. Canonical fresh installations apply configuration015, then an additive016 bridge. An already applied reservation015 keeps its original version, checksum and timestamp and applies the same016 bridge to add configuration storage.
+- Bridge only the two known exact histories. Unknown/tampered checksums, partial or conflicting table families, missing bundle files and SQL/commit failures deny upgrade. Never reset a database, rewrite history or erase retained rows to make migration pass.
+- Retain configuration revisions/publication/audit, IAM/catalog/usage/audit and reservation policy/intent/hold/accounting data. No provider contact, policy provisioning, inference activation or release of money occurs during migration.
+- Out of scope: production inventory/access, deployment, activation, live probes, new reservation policy and full authenticated gateway implementation.
+
+## Design
+
+- Ship both original015 files in the trusted complete bundle; the source loader explicitly identifies the canonical015 and its single historical alternative. The migration runner accepts the exact alternative only as already-applied history, never as caller-selected execution authority. All other versions retain strict checksum validation.
+- Append one016 SQL bridge which verifies the historical lineage and expected complete table family, creates only the missing family in the same transaction, and records016 without updating prior history. Empty/fresh/014 and configuration015 use the canonical path; reservation015 uses its preserved path. A reopened016 database validates both old and new checksums and performs no SQL migration.
+- Prefer the explicit bridge to renumbering: retained installations may have applied either published body even though no such deployment is accessible here. Do not infer non-use from an unmerged PR or a clean local fixture. Avoid broad checksum bypasses and CREATE TABLE IF NOT EXISTS masking conflicting state.
+- Dependencies: first integrate and independently approve current-main core #1007, configuration #1013 and audit #1015; reconcile #1017 against their actual merged base. No decision on production activation is implied.
+- Update the durable reservation contract, acceptance scenarios and deployment/architecture migration guidance. Keep discovery, adapters and IAM behavior unchanged.
+
+## TDD plan
+
+- First RED: apply the complete integrated bundle to populated historical configuration015 and reservation015 databases through loadPostgresMigrationSources/applyPostgresMigrations; expect the existing duplicate manifest/history rejection before the bridge exists.
+- Cover fresh and014 upgrade, original SQL checksums, exact retained schema_migrations rows/timestamps, configuration publication/audit, unknown started reservation holds/intents and existing usage/audit; verify both table families after upgrade.
+- Cover unknown/tampered015, unsupported partial schema, extra/missing bundle files, failed bridge/ambiguous acknowledgment and short old bundles; deny without history/data changes or any provider calls. Reopen disk-backed databases, rerun migration and compare history/data exactly. Add a separate installed PostgreSQL case and distinguish it from embedded evidence.
+- Implement the smallest strict historical-alternative metadata and additive bridge, then refactor with focused migration suites green. Run Node22 `npm run check`, installed PostgreSQL focused cases, document/secret/schema checks and independent exact-head review.
+
+## Delivery
+
+- Commit the English plan before production changes; retain initial/incremental RED logs and GREEN evidence. Keep this slice in existing #1016 / PR #1017, with THE-32 tracking and a link to this plan.
+- Freeze the final integrated head, require fresh independent formal approval, current-base CI and all current rules/thread gates. An older review cannot authorize this integration head.
+- Rollback disables owned admission while retaining the complete migration bundle, all data/history and reconciliation capability. A shorter pre016 binary must fail history validation; never down-migrate or release uncertain holds to roll back.
+- Remaining risks: accessible local inventory is not a production attestation; installed tests do not prove operational deployment acceptance. Unknown historical variants require a separately reviewed bridge, not a permissive checksum exception.
