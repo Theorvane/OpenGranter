@@ -144,3 +144,92 @@ for (const lineage of ['fresh', '014', 'configuration015', 'reservations015'] as
     }
   });
 }
+
+for (const [lineage, sql, missingTable] of [
+  ['configuration015', originalConfiguration, 'owned_configuration_audit'],
+  ['reservations015', originalReservations, 'routing_reservation_attempts'],
+] as const) {
+  test(`bridge denies a partially removed ${lineage} without changing history`, async () => {
+    const db = new PGlite();
+    try {
+      const sources = await loadPostgresMigrationSources();
+      const prior = [...sources.slice(0, 14), { version: '015', sql }];
+      await applyPostgresMigrations(connection(db), prior, () => 100);
+      await db.exec(`DROP TABLE ${missingTable}`);
+      const before = (await history(db)).rows;
+      await assert.rejects(
+        applyPostgresMigrations(connection(db), sources, () => 200),
+        {
+          name: 'MigrationUnavailable',
+          message: 'Migration store unavailable',
+        },
+      );
+      assert.deepEqual((await history(db)).rows, before);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+test('unrecognized015 bytes deny without changing data or accepting a fabricated checksum', async () => {
+  const db = new PGlite();
+  try {
+    const sources = await loadPostgresMigrationSources();
+    const unknown = { version: '015', sql: `${originalReservations}\n-- unsupported history` };
+    await applyPostgresMigrations(connection(db), [...sources.slice(0, 14), unknown], () => 100);
+    await seedReservations(db);
+    const beforeHistory = (await history(db)).rows;
+    const beforeData = await snapshot(db, reservationTables);
+    await assert.rejects(
+      applyPostgresMigrations(connection(db), sources, () => 200),
+      {
+        name: 'MigrationHistoryMismatch',
+      },
+    );
+    assert.deepEqual((await history(db)).rows, beforeHistory);
+    assert.deepEqual(await snapshot(db, reservationTables), beforeData);
+  } finally {
+    await db.close();
+  }
+});
+
+test('lost016 commit acknowledgment is resolved by history readback without repeating bridge SQL', async () => {
+  const db = new PGlite();
+  try {
+    const sources = await loadPostgresMigrationSources();
+    await applyPostgresMigrations(connection(db), sources.slice(0, 14), () => 100);
+    let lost = false;
+    const underlying = connection(db);
+    const ambiguous: MigrationConnection = {
+      async transaction(callback) {
+        let bridge = false;
+        const result = await underlying.transaction((tx) =>
+          callback({
+            query: tx.query,
+            exec: async (sql) => {
+              bridge ||= sql === sources.at(-1)?.sql;
+              return tx.exec(sql);
+            },
+          }),
+        );
+        if (bridge && !lost) {
+          lost = true;
+          throw new Error('private connection detail');
+        }
+        return result;
+      },
+    };
+    await assert.rejects(
+      applyPostgresMigrations(ambiguous, sources, () => 200),
+      {
+        name: 'MigrationUnavailable',
+      },
+    );
+    const before = (await history(db)).rows;
+    assert.equal(before.length, 16);
+    assert.deepEqual(await applyPostgresMigrations(underlying, sources, () => 300), []);
+    assert.deepEqual((await history(db)).rows, before);
+  } finally {
+    await db.close();
+  }
+});
