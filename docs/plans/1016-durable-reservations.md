@@ -25,7 +25,7 @@ Independent reviewer dispatch ctx_745622d0a916 re-ran its unchanged two-connecti
 - A trusted authenticated composition supplies candidate identity, route/request binding and administrator-attested liability bounds. The service independently evaluates model, transport and final-provider IAM before admission. Policy rows are explicitly provisioned by trusted deployment, absent by default.
 - Admission replay returns observed state without execution authority. A fresh opaque owner token fences active operations. Persist start intent before adapter entry; duplicate start never grants permission. Complete/expiry revoke that authority, releasing only never-entered slots; started unknown slots retain full liability. Recovery never invokes inference.
 - Authoritative reconciliation is an injected trusted evidence resolver, never provider content or HTTP amounts. It records evidence-linked settlement separately from immutable usage amounts; excess liability blocks later admissions and is never clamped. Estimates remain estimates.
-- See [contract](../../contracts/durable-reservations.md). Core1007/configuration1013 are merged; audit1015 is the next separate prerequisite under review. The production gateway is unchanged.
+- See [contract](../../contracts/durable-reservations.md). Core1007/configuration1013/audit1015 are merged and integrated through actual main. The production gateway is unchanged.
 
 ## TDD plan
 

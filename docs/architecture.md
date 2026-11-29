@@ -1643,3 +1643,8 @@ After acquiring the principal lock, refresh the injected clock before expiry/win
 ## Published015 history bridge (#1016 / THE-32)
 
 The trusted complete bundle retains the independently published configuration015 and reservation015 bytes. Fresh installations use configuration015; an exact historical reservation015 checksum is accepted only as already-applied history. Additive016 validates that lineage and the complete original table family, then creates only the absent family in one transaction. Prior history rows, checksums/timestamps, configuration publication/audit and reservation intents/holds remain untouched; unknown history, partial/conflicting schema and missing/edited sources deny upgrade. Read committed history after uncertain acknowledgment, and retain the complete bundle and unresolved liabilities during operational rollback. This changes no gateway activation or runtime authority. See [plan](plans/1016-migration-history-bridge.md) and [ADR0010](adr/0010-preserve-published-migration015-histories.md).
+
+
+## Bounded owned-routing audit projection (#1014)
+
+Owned-routing audit metadata reuses the existing shared projector, parameterized INSERT, acknowledgement barrier and principal history reader. Its closed metadata records reject unknown fields before persistence; no parallel ledger or automatic failure replay is introduced. The owned core and configuration are merged; durable reservation composition and authenticated HTTP/stream integration remain separate activation prerequisites. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).

@@ -2148,3 +2148,8 @@ A clock advanced during principal-lock contention must deny expired admission/st
 ### Live unknown usage handoff (#1016)
 
 After a matching intent, persist the existing unknown/null-latency/null-actual-provider record idempotently without relaxing principal/credential/policy/model/candidate or original final-provider IAM binding. Reject retryable fallback, conflicting replacement and invented known metadata; retain the full uncertain hold across completion and window rollover. Inject required audit failure after usage append and verify usage/marker rollback with the intent/hold preserved. No new destination, billing authority or execution permission follows from unknown actual provider.
+
+
+## Bounded owned-routing audit projection (#1014)
+
+- Genuine owned core metadata crosses the public durable append boundary and returns only to an explicitly authorized target-principal audit reader. Default/explicit Deny prevents storage reads; malformed/unknown fields never reach SQL. SQL and acknowledgement failures stop the preselection core before recommendation or inference. Existing projections remain compatible; recovery uses existing request-correlated history without automatic retry or exactly-once claims. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).

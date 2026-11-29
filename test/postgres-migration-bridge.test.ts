@@ -86,8 +86,11 @@ test('published015 fixture bytes remain immutable', () => {
   );
 });
 
+const reopenMode = process.env.OPENGRANTER_MIGRATION_TEST_SOCKET
+  ? 'installed PostgreSQL connection reopen'
+  : 'embedded disk reopen';
 for (const lineage of ['fresh', '014', 'configuration015', 'reservations015'] as const) {
-  test(`complete migration bundle preserves ${lineage} history/data across bridge and disk reopen`, async () => {
+  test(`complete migration bundle preserves ${lineage} history/data across bridge and ${reopenMode}`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'owned-migration-bridge-'));
     let db = await openMigrationTestDatabase(directory);
     try {
