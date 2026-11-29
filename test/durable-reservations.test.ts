@@ -12,6 +12,7 @@ import { serializeUsageCsv } from '../src/usage/csv.ts';
 import {
   createDurableReservations,
   ReservationFailure,
+  type ReservationHandle,
   type ReservationInput,
   type SettlementEvidence,
 } from '../src/usage/durable-reservations.ts';
@@ -187,6 +188,123 @@ async function admitted(service: ReturnType<typeof createDurableReservations>, v
   if (result.status !== 'admitted') throw new Error('expected admission');
   return result.handle;
 }
+
+test('administrator expected limit version is required at actual locked admission', async () => {
+  const f = await setup();
+  try {
+    const mismatched = { ...input('mismatch'), expectedPolicyVersion: 'v2' };
+    assert.equal((await f.service.reserve(mismatched)).status, 'denied');
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
+    const matching = { ...input('match'), expectedPolicyVersion: 'v1' };
+    assert.equal((await f.service.reserve(matching)).status, 'admitted');
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('expected limit authority is captured before policy-lock await', async () => {
+  const f = await setup();
+  const source = { ...input(), expectedPolicyVersion: 'v2' };
+  try {
+    const service = createDurableReservations({
+      ...f.ports,
+      connection: {
+        transaction: (callback) =>
+          f.ports.connection.transaction((tx) =>
+            callback({
+              exec: tx.exec,
+              query: async (sql, params) => {
+                if (sql.includes('FROM reservation_principals'))
+                  source.expectedPolicyVersion = 'v1';
+                return tx.query(sql, params);
+              },
+            }),
+          ),
+      },
+    });
+    assert.equal((await service.reserve(source)).status, 'denied');
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
+  } finally {
+    await f.db.close();
+  }
+});
+
+for (const mutation of [
+  "version='v2'",
+  'budget=20',
+  'request_limit=101',
+  'blocked=true',
+  'valid_until_ms=50',
+]) {
+  test(`changed admission policy ${mutation} denies a new intent without releasing held money`, async () => {
+    const f = await setup();
+    try {
+      const handle = await admitted(f.service);
+      await f.db.exec(`UPDATE reservation_principals SET ${mutation}`);
+      await assert.rejects(f.service.start(handle, 'a'), ReservationFailure);
+      assert.deepEqual(
+        (
+          await f.db.query(
+            'SELECT attempt_id,debit::text AS debit FROM routing_reservation_attempts',
+          )
+        ).rows,
+        [{ attempt_id: null, debit: null }],
+      );
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 0);
+      await f.service.complete(handle);
+      assert.deepEqual(
+        (await f.db.query('SELECT debit::text AS debit FROM routing_reservation_attempts')).rows,
+        [{ debit: '0' }],
+      );
+    } finally {
+      await f.db.close();
+    }
+  });
+}
+
+test('current execution assertion is non-consuming and rejects revocation before provider contact', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const gate = f.service as unknown as {
+      assertCurrent(handle: ReservationHandle): Promise<void>;
+    };
+    await gate.assertCurrent(handle);
+    assert.deepEqual(
+      (await f.db.query('SELECT attempt_id FROM routing_reservation_attempts')).rows,
+      [{ attempt_id: null }],
+    );
+    await f.db.exec('UPDATE reservation_principals SET blocked=true');
+    await assert.rejects(gate.assertCurrent(handle), ReservationFailure);
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 1);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('policy revocation stops new intent but cannot prevent accounting and authoritative recovery', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const attempt = await f.service.start(handle, 'a');
+    await f.db.exec(
+      "UPDATE reservation_principals SET version='v2',blocked=true,valid_until_ms=50",
+    );
+    await f.service.handoff('person', 'r1', usage(attempt));
+    await f.service.complete(handle);
+    assert.deepEqual(await f.service.recover('person'), [attempt]);
+    f.evidence.set('invoice', {
+      attemptId: attempt,
+      amount: '0',
+      currency: 'USD',
+      authority: 'fixture-invoice',
+    });
+    await f.service.reconcile('person', 'r1', attempt, 'invoice');
+    assert.deepEqual(await f.service.recover('person'), []);
+  } finally {
+    await f.db.close();
+  }
+});
 
 test('summed complete candidate liability and concurrent monetary admission are enforced', async () => {
   const f = await setup();
