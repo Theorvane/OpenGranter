@@ -16,6 +16,12 @@ An opt-in caller-owned browser adapter starts a fixed-filename UTF-8 CSV downloa
 
 # OpenGranter Product Requirements
 
+## Bounded authenticated owned gateway (#1021 / THE-33)
+
+An explicitly selected owned PostgreSQL handler composes current proxy identity/IAM, persisted publication, versioned administrator runtime evidence, automatic health and real durable admission with existing fixed direct/OpenRouter adapters. Its first profile supports authenticated nonstream plain text on both compatible chat bases; unsupported richer controls, tools/images and streams deny before contact. Default listeners and legacy catalogs are not implicitly activated or converted. Model discovery lists authorized/capable/healthy aliases without request-quota or monetary reservation, even when actual invocation admission would fail.
+
+The bounded request and approved routing scope have a private server-owned immutable binding. No caller destination, capability, origin or limit can grant execution. Every attempt requires fresh approved scope and committed fenced intent before secrets/contact, immutable usage handoff and mandatory audit; final success additionally requires a current active-completion proof. Uncertain/response-started execution never automatically replays and unresolved money remains held through expiry/restart. Production evidence/limits/keys/invoice provisioning, distributed/installed acceptance and full THE-20 tools/streams remain separate; see [plan](plans/1021-authenticated-owned-text.md) and [runtime contract](../contracts/owned-runtime-gateway.md).
+
 ## Owned provider routing direction (#7 / THE-10)
 
 OpenRouter is a registered transport provider alongside direct providers; OpenGranter owns candidate selection and fallback. The default uses administrator priority with stable ID ties; optional strategies cannot widen IAM/capability/health/quota eligibility. The first opt-in core requires reservation infrastructure and retains existing accounting and replay barriers. Persisted configuration, gateway integration and provider/strategy UI remain separate prerequisites; existing public gateways are not switched. Sanhouse Jev is disabled by default and research-only, with separate explicit prompt sharing and deterministic failure fallback. See [plan](plans/7-owned-provider-routing.md), [contract](contracts/owned-provider-routing.md), and [ADR 0009](adr/0009-owned-provider-routing.md), which supersede older route-kind restrictions for the new contract.

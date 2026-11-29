@@ -8,9 +8,11 @@ import {
   attestOwnedConfiguration,
   type OwnedConfiguration,
   parseOwnedConfiguration,
+  validConfigurationId,
 } from '../configuration/owned-configuration.ts';
 import { createPostgresIdentitySnapshotStore } from '../identity/postgres-snapshots.ts';
 import { evaluate } from '../policy/evaluate.ts';
+import { resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import { type ChatCompletion, createDirectChatInvoker } from '../providers/direct-chat.ts';
 import {
   createOpenRouterChatInvoker,
@@ -186,7 +188,7 @@ export function createPostgresOwnedChatHandler(
       if (rows.length !== 1) throw new OwnedRuntimeUnavailable();
       const row = record(rows[0]);
       if (row.revision_id === null) return undefined;
-      if (row.schema_version !== 1 || typeof row.registry_version !== 'string')
+      if (row.schema_version !== 1 || !validConfigurationId(row.registry_version))
         throw new OwnedRuntimeUnavailable();
       const configuration = parseOwnedConfiguration(row.configuration);
       const approval = parseRuntimeApproval(await loadRuntimeApproval(principal.id), clock(now));
@@ -223,6 +225,7 @@ export function createPostgresOwnedChatHandler(
         generation,
         created,
         registryVersion,
+        recordedRegistryVersion: row.registry_version,
       });
       return {
         configuration,
@@ -362,8 +365,13 @@ export function createPostgresOwnedChatHandler(
     }
     const handle = admission.handle;
     let completion: Promise<void> | undefined;
-    const complete = () => {
-      completion ??= reservations.complete(handle);
+    const complete = (outcome?: { readonly status: string }) => {
+      completion ??= (async () => {
+        if (outcome?.status === 'invoked') {
+          await currentPrincipal(principal);
+          await reservations.completeActive(handle);
+        } else await reservations.complete(handle);
+      })();
       return completion;
     };
     let attemptNumber = 0,
@@ -372,6 +380,7 @@ export function createPostgresOwnedChatHandler(
     async function fresh(destination: Destination): Promise<void> {
       try {
         if (signal.aborted) throw new OwnedRuntimeUnavailable();
+        await currentPrincipal(principal);
         const current = await snapshot(principal);
         if (
           !current ||
@@ -402,7 +411,20 @@ export function createPostgresOwnedChatHandler(
         timeoutMs: approval.providerTimeoutMs,
         resolveSecret: async (reference: string) => {
           if (reference !== destination.provider.credentialRef) throw new OwnedRuntimeUnavailable();
-          const value = await waitForStreamOperation(resolveSecret(reference), cancellation);
+          let value: string | undefined;
+          try {
+            value = await waitForStreamOperation(resolveSecret(reference), cancellation);
+          } catch (error) {
+            if (!cancellation.aborted) authorityFailure = true;
+            throw error;
+          }
+          if (
+            !cancellation.aborted &&
+            (typeof value !== 'string' || value.length === 0 || /[\p{Cc}]/u.test(value))
+          ) {
+            authorityFailure = true;
+            throw new OwnedRuntimeUnavailable();
+          }
           if (cancellation.aborted) throw new OwnedRuntimeUnavailable();
           await fresh(destination);
           return value;
@@ -468,10 +490,20 @@ export function createPostgresOwnedChatHandler(
           !authorityFailure &&
           (timeout.aborted || typed?.category === 'timeout');
         // A network timeout with possible billing never becomes a retryable pre-response failure.
+        const category = state.retryable
+          ? 'timeout'
+          : typed?.responseStarted &&
+              (typed.category === 'rate-limit' ||
+                typed.category === 'server-error' ||
+                typed.category === 'timeout')
+            ? typed.category
+            : 'other';
         throw new DirectProviderFailure(
-          state.retryable ? 'timeout' : 'other',
+          category,
           typed?.responseStarted ?? contacted,
           state.uncertain,
+          typed?.retryAfterSeconds,
+          typed?.upstreamStatus,
         );
       }
     }
@@ -564,11 +596,31 @@ export function createPostgresOwnedChatHandler(
       if (!completion) await complete();
     }
   }
-  const tokens = createProxyTokenService({
-    store: createPostgresProxyCredentialStore(connection),
-    now,
-  });
+  const credentials = createPostgresProxyCredentialStore(connection);
+  const tokens = createProxyTokenService({ store: credentials, now });
   const identity = createPostgresIdentitySnapshotStore(connection);
+  async function currentPrincipal(principal: AuthenticatedPrincipal): Promise<void> {
+    const credential = await credentials.findById(principal.credentialId);
+    const current = await identity.loadSnapshot(principal.id);
+    const resolved = current && resolvePolicyAttachments(current);
+    if (
+      !credential ||
+      credential.credentialId !== principal.credentialId ||
+      credential.principalId !== principal.id ||
+      credential.revokedAt !== null ||
+      clock(now) >= credential.expiresAt ||
+      current?.principal.id !== principal.id ||
+      !resolved ||
+      canonical({
+        id: principal.id,
+        active: true,
+        credentialId: credential.credentialId,
+        statements: resolved.statements,
+        policyVersions: resolved.policyVersions,
+      }) !== canonical(principal)
+    )
+      throw new OwnedRuntimeUnavailable();
+  }
   return createChatHandler<ChatCompletion>({
     newRequestId,
     now,

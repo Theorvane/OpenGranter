@@ -200,6 +200,7 @@ async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } =
     });
   };
   let sourceFailure = false;
+  let sourceGate: (() => Promise<void>) | undefined;
   const bindingKey = Buffer.alloc(32, options.keyByte ?? 42);
   const handler = createPostgresOwnedChatHandler({
     connection: client,
@@ -208,6 +209,7 @@ async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } =
     loadRuntimeApproval: async () => {
       sources++;
       if (sourceFailure) throw new Error('PRIVATE SOURCE FAILURE');
+      await sourceGate?.();
       return approval;
     },
     readHealth: (destination) => health.evidence(destination.id),
@@ -232,6 +234,7 @@ async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } =
     });
   return {
     db,
+    server,
     origin: `http://127.0.0.1:${address.port}`,
     configuration,
     publish: async (value: unknown) => {
@@ -265,6 +268,9 @@ async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } =
     },
     setSourceFailure: () => {
       sourceFailure = true;
+    },
+    setSourceGate: (gate: () => Promise<void>) => {
+      sourceGate = gate;
     },
     setNow: (value: number) => {
       now = value;
@@ -379,6 +385,18 @@ test('same-version runtime changes during secret resolution cannot redirect an a
   }
 });
 
+test('malformed stored registry provenance denies instead of substituting current approval', async () => {
+  const f = await fixture();
+  try {
+    await f.db.exec("UPDATE owned_configuration_revisions SET registry_version=''");
+    assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+    assert.deepEqual(f.secrets, []);
+    assert.deepEqual(f.contacts, []);
+  } finally {
+    await f.close();
+  }
+});
+
 test('observed upstream status and safe retry hint retain both-base protocol without replay', async () => {
   const f = await fixture();
   try {
@@ -416,6 +434,62 @@ test('missing server credential is private infrastructure failure before provide
     await f.close();
   }
 });
+
+for (const mode of ['credential', 'credential-expiry', 'iam', 'inactive']) {
+  test(`in-flight ${mode} revocation denies before actual provider contact`, async () => {
+    const f = await fixture();
+    try {
+      f.setSecret(async () => {
+        if (mode === 'credential')
+          await f.tokens.revoke({
+            credentialId: f.issued.credentialId,
+            actorId: 'administrator',
+            requestId: 'revoke-during-secret',
+          });
+        else if (mode === 'credential-expiry') {
+          await f.db.exec('UPDATE proxy_credentials SET expires_at_ms=1100');
+          f.setNow(1200);
+        } else if (mode === 'inactive') await f.db.exec('UPDATE iam_principals SET active=false');
+        else
+          await f.db.exec(
+            `UPDATE iam_policies SET version='v2',statements='[{"effect":"Deny","actions":["llm:*"],"resources":["*"]}]'`,
+          );
+        return 'PRIVATE PROVIDER SECRET';
+      });
+      assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+      assert.deepEqual(f.contacts, []);
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+for (const mode of ['credential', 'iam']) {
+  test(`late ${mode} revocation cannot acknowledge an old authorization snapshot`, async () => {
+    const f = await fixture();
+    try {
+      f.setFetcher(async (url) => {
+        f.contacts.push({ url: String(url), body: {} });
+        if (mode === 'credential')
+          await f.tokens.revoke({
+            credentialId: f.issued.credentialId,
+            actorId: 'administrator',
+            requestId: 'revoke-after-contact',
+          });
+        else
+          await f.db.exec(
+            `UPDATE iam_policies SET version='v2',statements='[{"effect":"Deny","actions":["llm:*"],"resources":["*"]}]'`,
+          );
+        return Response.json(complete);
+      });
+      assert.equal((await f.call('/v1/chat/completions', requestBody())).status, 503);
+      assert.equal(f.contacts.length, 1);
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+    } finally {
+      await f.close();
+    }
+  });
+}
 
 for (const action of ['admitted', 'intent']) {
   test(`required ${action} commit failure prevents even provider secret resolution`, async () => {
@@ -860,7 +934,62 @@ for (const [kind, action] of [
   });
 }
 
-test('real client cancellation after provider start persists unknown and never retries a late response', async () => {
+test('real client cancellation before intent cannot let late configuration create an admission', {
+  timeout: 15000,
+}, async () => {
+  const f = await fixture();
+  let enter: (() => void) | undefined,
+    release: (() => void) | undefined,
+    closed: (() => void) | undefined;
+  const entered = new Promise<void>((resolve) => {
+    enter = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const disconnected = new Promise<void>((resolve) => {
+    closed = resolve;
+  });
+  try {
+    f.server.on('request', (_request, response) => response.once('close', () => closed?.()));
+    f.setSourceGate(async () => {
+      enter?.();
+      await gate;
+    });
+    const controller = new AbortController();
+    const pending = f
+      .call('/v1/chat/completions', requestBody(), controller.signal)
+      .catch((error: unknown) => error);
+    await Promise.race([
+      entered,
+      pending.then(() => {
+        throw new Error('Request ended before configuration entry');
+      }),
+    ]);
+    controller.abort();
+    await pending;
+    await disconnected;
+    release?.();
+    for (
+      let i = 0;
+      i < 100 &&
+      (await f.db.query("SELECT event_id FROM gateway_audit_events WHERE request_id='request-1'"))
+        .rows.length === 0;
+      i++
+    )
+      await delay(10);
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
+    assert.deepEqual(f.secrets, []);
+    assert.deepEqual(f.contacts, []);
+  } finally {
+    release?.();
+    await f.close();
+  }
+});
+
+test('real client cancellation after provider start persists unknown and never retries a late response', {
+  timeout: 15000,
+}, async () => {
   const f = await fixture();
   let release: (() => void) | undefined;
   let started: (() => void) | undefined;
@@ -889,7 +1018,12 @@ test('real client cancellation after provider start persists unknown and never r
     const pending = f
       .call('/v1/chat/completions', requestBody(), controller.signal)
       .catch((error: unknown) => error);
-    await entered;
+    await Promise.race([
+      entered,
+      pending.then(() => {
+        throw new Error('Request ended before provider entry');
+      }),
+    ]);
     controller.abort();
     await pending;
     for (

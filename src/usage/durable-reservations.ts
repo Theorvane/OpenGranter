@@ -500,6 +500,55 @@ export function createDurableReservations(ports: {
         await audit(tx, saved.data, 'handoff', now, record.attemptId);
       });
     },
+    /** A terminal success proof, distinct from idempotent failed/expired cleanup. */
+    async completeActive(handle: ReservationHandle): Promise<void> {
+      const captured = {
+        requestId: id(handle.requestId),
+        principalId: principalReference(handle.principalId),
+        ownerToken: id(handle.ownerToken),
+      };
+      await transact(async (tx) => {
+        const saved = await owned(tx, captured);
+        const result = await tx.query(
+          `SELECT a.candidate_id,a.attempt_id,a.handed_off,u.record
+          FROM routing_reservation_attempts a LEFT JOIN usage_records u
+          ON u.request_id=a.request_id AND u.attempt_id=a.attempt_id WHERE a.request_id=$1`,
+          [captured.requestId],
+        );
+        let succeeded = false;
+        for (const raw of result.rows) {
+          const row = object(raw);
+          if (row.attempt_id === null) continue;
+          if (row.handed_off !== true) throw new ReservationFailure();
+          const record = parseStoredUsageRecord(row.record);
+          const candidate = saved.data.candidates.find((c) => c.id === row.candidate_id);
+          if (
+            !candidate ||
+            record.requestId !== captured.requestId ||
+            record.attemptId !== row.attempt_id ||
+            record.principalId !== captured.principalId ||
+            record.credentialId !== saved.data.credentialId ||
+            record.modelAlias !== saved.data.modelAlias ||
+            record.routeKind !== 'managed' ||
+            record.selectedCandidateId !== candidate.id ||
+            record.upstreamModelId !== candidate.upstreamModelId ||
+            JSON.stringify(record.policyVersions) !== JSON.stringify(saved.data.policyVersions) ||
+            (record.outcome !== 'unknown' &&
+              record.actualInferenceProviderId !== candidate.providerId)
+          )
+            throw new ReservationFailure();
+          succeeded ||= record.outcome === 'succeeded';
+        }
+        const now = integer(ports.now());
+        if (
+          !succeeded ||
+          now >= saved.data.expiresAt ||
+          now >= integer(saved.policySnapshot.validUntil)
+        )
+          throw new ReservationFailure();
+        await close(tx, saved, now, 'completed');
+      });
+    },
     async complete(handle: ReservationHandle): Promise<void> {
       const captured = {
         requestId: id(handle.requestId),
