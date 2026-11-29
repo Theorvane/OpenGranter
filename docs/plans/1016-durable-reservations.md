@@ -11,11 +11,11 @@ Independent reviewer dispatch ctx_745622d0a916 re-ran its unchanged two-connecti
 ## Issue and problem
 
 - Issue: [#1016](https://github.com/Theorvane/OpenGranter/issues/1016), THE-18.
-- The opt-in core in unmerged PR #1007 requires real atomic admission and reconciliation. Existing immutable usage append does not reserve liability or close the crash-before-handoff gap.
+- The merged opt-in core from PR #1007 requires real atomic admission and reconciliation. Existing immutable usage append does not reserve liability or close the crash-before-handoff gap.
 
 ## Scope and expected behavior
 
-- Implement an opt-in PostgreSQL reservation service, using existing IAM, transaction connection, usage ledger and audit history. No gateway activation or copied unmerged core.
+- Implement an opt-in PostgreSQL reservation service, using existing IAM, transaction connection, usage ledger and audit history. The core/configuration are imported only through their reviewed merged main; no gateway activation occurs.
 - Apply the six policies approved in [THE-18](https://linear.app/theorvane/issue/THE-18/implement-durable-owned-routing-quota-and-budget-reservations#comment-e89916dc): fixed UTC principal windows, explicit quota and currency, summed attested liability bounds, durable intent/fencing, atomic immutable usage handoff, retained uncertainty and no expiry write-off/replay.
 - No production caps, pricing algorithms, configuration UI, invoice collection, Jev, live calls or deployment.
 
@@ -25,7 +25,7 @@ Independent reviewer dispatch ctx_745622d0a916 re-ran its unchanged two-connecti
 - A trusted authenticated composition supplies candidate identity, route/request binding and administrator-attested liability bounds. The service independently evaluates model, transport and final-provider IAM before admission. Policy rows are explicitly provisioned by trusted deployment, absent by default.
 - Admission replay returns observed state without execution authority. A fresh opaque owner token fences active operations. Persist start intent before adapter entry; duplicate start never grants permission. Complete/expiry revoke that authority, releasing only never-entered slots; started unknown slots retain full liability. Recovery never invokes inference.
 - Authoritative reconciliation is an injected trusted evidence resolver, never provider content or HTTP amounts. It records evidence-linked settlement separately from immutable usage amounts; excess liability blocks later admissions and is never clamped. Estimates remain estimates.
-- See [contract](../../contracts/durable-reservations.md). PR1007/1013/1015 remain independent unmerged integration prerequisites; the production gateway is unchanged.
+- See [contract](../../contracts/durable-reservations.md). Core1007/configuration1013 are merged; audit1015 is the next separate prerequisite under review. The production gateway is unchanged.
 
 ## TDD plan
 
