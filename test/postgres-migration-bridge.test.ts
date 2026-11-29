@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
+import { pathToFileURL } from 'node:url';
 import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
 import {
   applyPostgresMigrations,
   type MigrationConnection,
   type MigrationSource,
 } from '../src/storage/postgres-migrations.ts';
+import {
+  type MigrationTestDatabase,
+  openMigrationTestDatabase,
+} from './helpers/migration-test-database.ts';
 
 const originalConfiguration = await readFile(
   new URL('./fixtures/migration-history/015_owned_configuration.sql', import.meta.url),
@@ -21,13 +25,9 @@ const originalReservations = await readFile(
   'utf8',
 );
 const checksum = (sql: string) => createHash('sha256').update(sql).digest('hex');
-const connection = (db: PGlite): MigrationConnection => ({
-  transaction: (callback) =>
-    db.transaction((tx) =>
-      callback({ exec: (sql) => tx.exec(sql), query: (sql, params) => tx.query(sql, [...params]) }),
-    ),
-});
-const history = (db: PGlite) => db.query('SELECT * FROM schema_migrations ORDER BY version');
+const connection = (db: MigrationTestDatabase): MigrationConnection => db;
+const history = (db: MigrationTestDatabase) =>
+  db.query('SELECT * FROM schema_migrations ORDER BY version');
 const baseTables = ['iam_principals', 'usage_records', 'gateway_audit_events'];
 const configurationTables = [
   'owned_configuration_revisions',
@@ -40,7 +40,7 @@ const reservationTables = [
   'routing_reservation_attempts',
 ];
 
-async function seedBase(db: PGlite) {
+async function seedBase(db: MigrationTestDatabase) {
   await db.exec(`
     INSERT INTO iam_principals VALUES ('retained-human', 'human', true);
     INSERT INTO usage_records(attempt_id,request_id,principal_id,occurred_at_ms,record)
@@ -50,7 +50,7 @@ async function seedBase(db: PGlite) {
   `);
 }
 
-async function seedConfiguration(db: PGlite) {
+async function seedConfiguration(db: MigrationTestDatabase) {
   await db.exec(`
     INSERT INTO owned_configuration_revisions(schema_version,configuration,registry_version,created_at_ms,principal_id,policy_versions)
       VALUES (1,'{"retained":true}','registry-v1',10,'retained-human','[]');
@@ -60,7 +60,7 @@ async function seedConfiguration(db: PGlite) {
   `);
 }
 
-async function seedReservations(db: PGlite) {
+async function seedReservations(db: MigrationTestDatabase) {
   await db.exec(`
     INSERT INTO reservation_principals VALUES ('retained-human','policy-v1','USD',1000,10,100,999999,false);
     INSERT INTO routing_reservations VALUES ('retained','retained-human',0,'USD',1000,100,'opaque-fence','{}','policy-v1','{}');
@@ -69,8 +69,8 @@ async function seedReservations(db: PGlite) {
   `);
 }
 
-async function snapshot(db: PGlite, tables: readonly string[]) {
-  const rows: Record<string, unknown[]> = {};
+async function snapshot(db: MigrationTestDatabase, tables: readonly string[]) {
+  const rows: Record<string, readonly unknown[]> = {};
   for (const table of tables) rows[table] = (await db.query(`SELECT * FROM ${table}`)).rows;
   return rows;
 }
@@ -89,7 +89,7 @@ test('published015 fixture bytes remain immutable', () => {
 for (const lineage of ['fresh', '014', 'configuration015', 'reservations015'] as const) {
   test(`complete migration bundle preserves ${lineage} history/data across bridge and disk reopen`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'owned-migration-bridge-'));
-    let db = new PGlite(directory);
+    let db = await openMigrationTestDatabase(directory);
     try {
       const sources = await loadPostgresMigrationSources();
       const prior: MigrationSource[] = sources
@@ -127,7 +127,7 @@ for (const lineage of ['fresh', '014', 'configuration015', 'reservations015'] as
         ...reservationTables,
       ]);
       await db.close();
-      db = new PGlite(directory);
+      db = await openMigrationTestDatabase(directory);
       assert.deepEqual(await applyPostgresMigrations(connection(db), sources, () => 300), []);
       assert.deepEqual((await history(db)).rows, afterHistory);
       assert.deepEqual(
@@ -150,7 +150,7 @@ for (const [lineage, sql, missingTable] of [
   ['reservations015', originalReservations, 'routing_reservation_attempts'],
 ] as const) {
   test(`bridge denies a partially removed ${lineage} without changing history`, async () => {
-    const db = new PGlite();
+    const db = await openMigrationTestDatabase();
     try {
       const sources = await loadPostgresMigrationSources();
       const prior = [...sources.slice(0, 14), { version: '015', sql }];
@@ -172,7 +172,7 @@ for (const [lineage, sql, missingTable] of [
 }
 
 test('unrecognized015 bytes deny without changing data or accepting a fabricated checksum', async () => {
-  const db = new PGlite();
+  const db = await openMigrationTestDatabase();
   try {
     const sources = await loadPostgresMigrationSources();
     const unknown = { version: '015', sql: `${originalReservations}\n-- unsupported history` };
@@ -194,7 +194,7 @@ test('unrecognized015 bytes deny without changing data or accepting a fabricated
 });
 
 test('lost016 commit acknowledgment is resolved by history readback without repeating bridge SQL', async () => {
-  const db = new PGlite();
+  const db = await openMigrationTestDatabase();
   try {
     const sources = await loadPostgresMigrationSources();
     await applyPostgresMigrations(connection(db), sources.slice(0, 14), () => 100);
@@ -233,3 +233,104 @@ test('lost016 commit acknowledgment is resolved by history readback without repe
     await db.close();
   }
 });
+
+test('bridge SQL failure rolls back the missing family and preserves the original015 history', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    const sources = await loadPostgresMigrationSources();
+    await applyPostgresMigrations(
+      db,
+      [...sources.slice(0, 14), { version: '015', sql: originalReservations }],
+      () => 100,
+    );
+    await seedReservations(db);
+    const before = await history(db);
+    const retained = await snapshot(db, reservationTables);
+    const failing: MigrationConnection = {
+      transaction: (callback) =>
+        db.transaction((tx) =>
+          callback({
+            query: tx.query,
+            exec: async (sql) => {
+              const result = await tx.exec(sql);
+              if (sql === sources.at(-1)?.sql) throw new Error('private bridge failure');
+              return result;
+            },
+          }),
+        ),
+    };
+    await assert.rejects(
+      applyPostgresMigrations(failing, sources, () => 200),
+      {
+        name: 'MigrationUnavailable',
+        message: 'Migration store unavailable',
+      },
+    );
+    assert.deepEqual((await history(db)).rows, before.rows);
+    assert.deepEqual(await snapshot(db, reservationTables), retained);
+    assert.deepEqual(
+      (await db.query("SELECT to_regclass('owned_configuration_revisions')::text AS name")).rows,
+      [{ name: null }],
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('a conflicting preexisting missing-family table denies the bridge without repairing or overwriting it', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    const sources = await loadPostgresMigrationSources();
+    await applyPostgresMigrations(
+      db,
+      [...sources.slice(0, 14), { version: '015', sql: originalReservations }],
+      () => 100,
+    );
+    await db.exec(
+      "CREATE TABLE owned_configuration_publication(retained text); INSERT INTO owned_configuration_publication VALUES ('manual-state')",
+    );
+    const before = (await history(db)).rows;
+    await assert.rejects(
+      applyPostgresMigrations(db, sources, () => 200),
+      { name: 'MigrationUnavailable' },
+    );
+    assert.deepEqual((await history(db)).rows, before);
+    assert.deepEqual((await db.query('SELECT * FROM owned_configuration_publication')).rows, [
+      { retained: 'manual-state' },
+    ]);
+  } finally {
+    await db.close();
+  }
+});
+
+for (const mutation of [
+  'edited-canonical015',
+  'edited-historical015',
+  'missing-historical015',
+  'extra-sql',
+] as const) {
+  test(`complete trusted migration bundle rejects ${mutation}`, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'owned-migration-bundle-'));
+    try {
+      await cp(new URL('../migrations/', import.meta.url), directory, { recursive: true });
+      if (mutation === 'edited-canonical015')
+        await writeFile(
+          join(directory, '015_owned_configuration.sql'),
+          `${originalConfiguration}\n-- changed`,
+        );
+      if (mutation === 'edited-historical015')
+        await writeFile(
+          join(directory, '015_durable_reservations.sql'),
+          `${originalReservations}\n-- changed`,
+        );
+      if (mutation === 'missing-historical015')
+        await rm(join(directory, '015_durable_reservations.sql'));
+      if (mutation === 'extra-sql') await writeFile(join(directory, '017_unknown.sql'), 'SELECT 1');
+      await assert.rejects(loadPostgresMigrationSources(pathToFileURL(`${directory}/`)), {
+        name: 'MigrationSourceUnavailable',
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+}
