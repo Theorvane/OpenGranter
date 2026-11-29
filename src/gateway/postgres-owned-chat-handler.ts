@@ -1,0 +1,676 @@
+import { createHmac } from 'node:crypto';
+import { createPostgresAuditHistoryReader } from '../audit/postgres-audit-history.ts';
+import {
+  createPostgresGatewayAuditStore,
+  type GatewayAuditSqlClient,
+} from '../audit/postgres-gateway-audit.ts';
+import {
+  attestOwnedConfiguration,
+  type OwnedConfiguration,
+  parseOwnedConfiguration,
+  validConfigurationId,
+} from '../configuration/owned-configuration.ts';
+import { createPostgresIdentitySnapshotStore } from '../identity/postgres-snapshots.ts';
+import { evaluate } from '../policy/evaluate.ts';
+import { resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
+import { type ChatCompletion, createDirectChatInvoker } from '../providers/direct-chat.ts';
+import {
+  createOpenRouterChatInvoker,
+  OpenRouterChatFailure,
+} from '../providers/openrouter-chat.ts';
+import type { HealthDestination, HealthEvidence } from '../routing/automatic-health.ts';
+import {
+  DirectProviderFailure,
+  type JevManagedRouteResult,
+} from '../routing/invoke-jev-managed-route.ts';
+import { invokeOwnedRoute, type OwnedCandidate } from '../routing/owned-route.ts';
+import type { MigrationConnection } from '../storage/postgres-migrations.ts';
+import { waitForStreamOperation } from '../streaming/wait-for-stream-operation.ts';
+import {
+  createDurableReservations,
+  type SettlementEvidence,
+} from '../usage/durable-reservations.ts';
+import { createPostgresUsageLedger } from '../usage/postgres-ledger.ts';
+import { createPostgresUsageReader } from '../usage/postgres-reader.ts';
+import { buildUsageRecord } from '../usage/record-usage.ts';
+import { createAttachmentAuthenticator } from './attachment-authenticator.ts';
+import {
+  type AuthenticatedPrincipal,
+  type ChatRequest,
+  createChatHandler,
+  type OwnedChatRoute,
+  OwnedRequestUnsupported,
+} from './chat-handler.ts';
+import {
+  canonical,
+  clock,
+  digest,
+  healthy,
+  OwnedRuntimeUnavailable,
+  ownedHealthDestination,
+  parseRuntimeApproval,
+  type RuntimeApproval,
+  type RuntimeEntry,
+} from './owned-runtime-approval.ts';
+import { createPostgresProxyCredentialStore } from './postgres-proxy-credentials.ts';
+import { createProxyTokenService } from './proxy-tokens.ts';
+
+export { ownedHealthDestination } from './owned-runtime-approval.ts';
+
+export interface PostgresOwnedChatHandlerPorts {
+  readonly connection: MigrationConnection & GatewayAuditSqlClient;
+  readonly now: () => number;
+  readonly newRequestId: () => string;
+  /** Administrator-controlled atomic source, selected only by authenticated server identity. */
+  readonly loadRuntimeApproval: (principalId: string) => Promise<unknown>;
+  readonly readHealth: (destination: HealthDestination) => HealthEvidence | Promise<HealthEvidence>;
+  readonly bindingKey: { readonly id: string; readonly key: Uint8Array };
+  readonly resolveSecret: (reference: string) => Promise<string | undefined>;
+  readonly resolveEvidence: (id: string) => Promise<SettlementEvidence | undefined>;
+  readonly fetcher?: typeof fetch;
+}
+type Candidate = OwnedConfiguration['routes'][number]['candidates'][number];
+type Provider = OwnedConfiguration['providers'][number];
+interface Destination {
+  readonly candidate: Candidate;
+  readonly provider: Provider;
+  readonly entry: RuntimeEntry;
+  readonly health: HealthDestination;
+}
+interface Snapshot {
+  readonly configuration: OwnedConfiguration;
+  readonly revision: number;
+  readonly generation: number;
+  readonly created: number;
+  readonly approval: RuntimeApproval;
+  readonly fingerprint: string;
+  readonly version: string;
+}
+interface RouteScope {
+  readonly snapshot: Snapshot;
+  readonly route: OwnedConfiguration['routes'][number];
+  readonly principal: AuthenticatedPrincipal;
+  readonly destinations: readonly Destination[];
+}
+const origins = {
+  openai: 'https://api.openai.com',
+  anthropic: 'https://api.anthropic.com',
+  google: 'https://generativelanguage.googleapis.com',
+  openrouter: 'https://openrouter.ai',
+};
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new OwnedRuntimeUnavailable();
+  return value as Record<string, unknown>;
+}
+function number(value: unknown): number {
+  const n = typeof value === 'string' && /^(0|[1-9][0-9]*)$/u.test(value) ? Number(value) : value;
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0)
+    throw new OwnedRuntimeUnavailable();
+  return n;
+}
+function permitted(principal: AuthenticatedPrincipal, action: string, resource: string): boolean {
+  return (
+    evaluate({
+      principalActive: principal.active,
+      statements: principal.statements,
+      action,
+      resource,
+    }).effect === 'Allow'
+  );
+}
+function boundedRequest(
+  request: ChatRequest,
+  destinations: readonly Destination[],
+): { request: ChatRequest; destinations: readonly Destination[] } {
+  if (
+    Object.keys(request).some(
+      (key) => !['model', 'messages', 'max_tokens', 'max_completion_tokens', 'n'].includes(key),
+    ) ||
+    request.messages.some(
+      (message) =>
+        !['system', 'user', 'assistant'].includes(message.role) ||
+        typeof message.content !== 'string' ||
+        Object.keys(message).some((key) => !['role', 'content'].includes(key)),
+    )
+  )
+    throw new OwnedRequestUnsupported();
+  const output =
+    request.max_tokens ??
+    request.max_completion_tokens ??
+    Math.min(...destinations.map((d) => d.entry.defaultOutputTokens));
+  if (!Number.isSafeInteger(output) || output <= 0) throw new OwnedRequestUnsupported();
+  const captured: ChatRequest = structuredClone({ ...request, max_tokens: output });
+  const bytes = Buffer.byteLength(canonical(captured));
+  const eligible = destinations.filter(
+    (d) =>
+      output <= d.entry.maxOutputTokens &&
+      bytes <= d.entry.maxInputBytes &&
+      captured.messages.length <= d.entry.maxMessages,
+  );
+  if (!eligible.length) throw new OwnedRequestUnsupported();
+  return { request: captured, destinations: eligible };
+}
+
+/** Explicit opt-in only. Caller owns the migrated autocommit/transaction connection and provisioning. */
+export function createPostgresOwnedChatHandler(
+  ports: PostgresOwnedChatHandlerPorts,
+): (request: Request) => Promise<Response> {
+  const {
+    connection,
+    now,
+    newRequestId,
+    loadRuntimeApproval,
+    readHealth,
+    resolveSecret,
+    resolveEvidence,
+  } = ports;
+  const fetcher = ports.fetcher ?? fetch;
+  if (
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(ports.bindingKey.id) ||
+    !(ports.bindingKey.key instanceof Uint8Array) ||
+    ports.bindingKey.key.length < 32 ||
+    ports.bindingKey.key.length > 4096
+  )
+    throw new OwnedRuntimeUnavailable();
+  const keyId = ports.bindingKey.id,
+    key = Buffer.from(ports.bindingKey.key);
+  const audit = createPostgresGatewayAuditStore(connection, now);
+  const reservations = createDurableReservations({ connection, now, resolveEvidence });
+  const scopes = new WeakMap<object, RouteScope>();
+  async function snapshot(principal: AuthenticatedPrincipal): Promise<Snapshot | undefined> {
+    try {
+      const { rows } = await connection.query(
+        `SELECT p.revision_id::text,p.generation::text,r.schema_version,r.configuration,r.registry_version,r.created_at_ms::text
+        FROM owned_configuration_publication p LEFT JOIN owned_configuration_revisions r ON r.revision_id=p.revision_id WHERE p.singleton=true`,
+        [],
+      );
+      if (rows.length !== 1) throw new OwnedRuntimeUnavailable();
+      const row = record(rows[0]);
+      if (row.revision_id === null) return undefined;
+      if (row.schema_version !== 1 || !validConfigurationId(row.registry_version))
+        throw new OwnedRuntimeUnavailable();
+      const configuration = parseOwnedConfiguration(row.configuration);
+      const approval = parseRuntimeApproval(await loadRuntimeApproval(principal.id), clock(now));
+      const registryVersion = attestOwnedConfiguration(configuration, approval.registry);
+      const revision = number(row.revision_id),
+        generation = number(row.generation),
+        created = number(row.created_at_ms);
+      if (revision < 1 || generation > Number.MAX_SAFE_INTEGER - 1)
+        throw new OwnedRuntimeUnavailable();
+      for (const route of configuration.routes)
+        for (const candidate of route.candidates) {
+          const provider = configuration.providers.find(
+            (p) => p.id === candidate.transportProviderId,
+          );
+          const entry = approval.entries.find(
+            (e) => e.alias === route.alias && e.candidateId === candidate.id,
+          );
+          if (
+            !provider ||
+            !entry ||
+            provider.origin !== origins[provider.kind] ||
+            entry.origin !== provider.origin ||
+            entry.registryVersion !== registryVersion ||
+            ['transportProviderId', 'providerId', 'upstreamModelId', 'providerSlug'].some(
+              (field) => record(entry)[field] !== record(candidate)[field],
+            )
+          )
+            throw new OwnedRuntimeUnavailable();
+        }
+      const fingerprint = digest({
+        configuration,
+        approval,
+        revision,
+        generation,
+        created,
+        registryVersion,
+        recordedRegistryVersion: row.registry_version,
+      });
+      return {
+        configuration,
+        approval,
+        revision,
+        generation,
+        created,
+        fingerprint,
+        version: `owned/v1/${revision}/${generation}/${fingerprint}`,
+      };
+    } catch {
+      throw new OwnedRuntimeUnavailable();
+    }
+  }
+  async function destinations(
+    snapshot: Snapshot,
+    route: OwnedConfiguration['routes'][number],
+    principal: AuthenticatedPrincipal,
+  ): Promise<Destination[]> {
+    if (!permitted(principal, 'llm:InvokeModel', `model:${route.alias}`)) return [];
+    const result: Destination[] = [];
+    for (const candidate of route.candidates) {
+      if (
+        !permitted(principal, 'llm:UseProvider', `provider:${candidate.providerId}`) ||
+        !permitted(principal, 'llm:UseProvider', `provider:${candidate.transportProviderId}`)
+      )
+        continue;
+      const provider = snapshot.configuration.providers.find(
+        (p) => p.id === candidate.transportProviderId,
+      );
+      const entry = snapshot.approval.entries.find(
+        (e) => e.alias === route.alias && e.candidateId === candidate.id,
+      );
+      if (!provider || !entry) throw new OwnedRuntimeUnavailable();
+      const health = ownedHealthDestination(route.alias, candidate, provider.origin);
+      try {
+        if (!healthy(await readHealth(health), health, snapshot.approval, clock(now))) continue;
+      } catch {
+        continue;
+      }
+      result.push({ candidate, provider, entry, health });
+    }
+    return result;
+  }
+  async function resolveRoute(
+    alias: string,
+    input?: AuthenticatedPrincipal,
+  ): Promise<OwnedChatRoute | undefined> {
+    if (!input) throw new OwnedRuntimeUnavailable();
+    const principal = structuredClone(input);
+    const current = await snapshot(principal);
+    const route = current?.configuration.routes.find((r) => r.alias === alias);
+    if (!current || !route) return undefined;
+    const reference = Object.freeze({});
+    scopes.set(reference, {
+      snapshot: current,
+      route,
+      principal,
+      destinations: await destinations(current, route, principal),
+    });
+    return Object.freeze({ kind: 'owned', version: current.version, reference });
+  }
+  async function invokeOwned(input: {
+    readonly route: OwnedChatRoute;
+    readonly principal: AuthenticatedPrincipal;
+    readonly requestId: string;
+    readonly request: ChatRequest;
+    readonly signal: AbortSignal;
+  }): Promise<JevManagedRouteResult<ChatCompletion>> {
+    const scope = scopes.get(input.route.reference);
+    scopes.delete(input.route.reference);
+    if (
+      !scope ||
+      scope.snapshot.version !== input.route.version ||
+      scope.route.alias !== input.request.model ||
+      canonical(scope.principal) !== canonical(input.principal)
+    )
+      throw new OwnedRuntimeUnavailable();
+    const principal = scope.principal,
+      requestId = input.requestId,
+      signal = input.signal;
+    const base = {
+      principalId: principal.id,
+      credentialId: principal.credentialId,
+      policyVersions: principal.policyVersions,
+      requestId,
+      modelAlias: scope.route.alias,
+      routeVersion: scope.snapshot.version,
+    };
+    if (!scope.destinations.length) {
+      await audit.append({ ...base, kind: 'owned-denied', reason: 'no-candidates' });
+      return { status: 'denied', reason: 'no-candidates' };
+    }
+    const bounded = boundedRequest(input.request, scope.destinations);
+    const selected = bounded.destinations,
+      approval = scope.snapshot.approval;
+    const request = bounded.request;
+    const expiresAt = Math.min(
+      clock(now) + approval.executionLeaseMs,
+      approval.validUntil,
+      ...selected.map((d) => d.entry.validUntil),
+    );
+    if (!Number.isSafeInteger(expiresAt) || signal.aborted) throw new OwnedRuntimeUnavailable();
+    const requestBinding = `hmac-sha256/v1/${keyId}/${createHmac('sha256', key)
+      .update(
+        canonical({
+          requestId,
+          principal,
+          request,
+          fingerprint: scope.snapshot.fingerprint,
+          candidates: selected.map((d) => d.candidate),
+        }),
+      )
+      .digest('hex')}`;
+    const admission = await reservations.reserve({
+      ...base,
+      principalActive: principal.active,
+      statements: principal.statements,
+      expectedPolicyVersion: approval.limitPolicyVersion,
+      requestBinding,
+      expiresAt,
+      candidates: selected.map((d) => ({
+        id: d.candidate.id,
+        providerId: d.candidate.providerId,
+        transportProviderId: d.candidate.transportProviderId,
+        upstreamModelId: d.candidate.upstreamModelId,
+        liability: d.entry.liability,
+        currency: d.entry.currency,
+        attestationId: d.entry.attestationId,
+        validUntil: d.entry.validUntil,
+      })),
+    });
+    if (admission.status !== 'admitted') {
+      await audit.append({ ...base, kind: 'owned-denied', reason: 'reservation' });
+      if (admission.status === 'existing') throw new OwnedRuntimeUnavailable();
+      return { status: 'denied', reason: 'limit' };
+    }
+    const handle = admission.handle;
+    let successfulDestination: Destination | undefined;
+    let completion: Promise<void> | undefined;
+    const complete = (outcome?: { readonly status: string }) => {
+      completion ??= (async () => {
+        if (outcome?.status === 'invoked') {
+          if (!successfulDestination) throw new OwnedRuntimeUnavailable();
+          await fresh(successfulDestination);
+          await reservations.completeActive(handle);
+        } else await reservations.complete(handle);
+      })();
+      return completion;
+    };
+    let attemptNumber = 0,
+      authorityFailure = false;
+    const attempts = new Map<string, { id: string; uncertain: boolean; retryable: boolean }>();
+    async function fresh(destination: Destination): Promise<void> {
+      try {
+        if (signal.aborted) throw new OwnedRuntimeUnavailable();
+        await currentPrincipal(principal);
+        const current = await snapshot(principal);
+        if (
+          !current ||
+          current.fingerprint !== scope?.snapshot.fingerprint ||
+          !healthy(await readHealth(destination.health), destination.health, approval, clock(now))
+        )
+          throw new OwnedRuntimeUnavailable();
+        await reservations.assertCurrent(handle);
+        await currentPrincipal(principal);
+        if (signal.aborted || clock(now) >= expiresAt || clock(now) >= destination.entry.validUntil)
+          throw new OwnedRuntimeUnavailable();
+      } catch {
+        authorityFailure = true;
+        throw new OwnedRuntimeUnavailable();
+      }
+    }
+    async function invoke(destination: Destination): Promise<ChatCompletion> {
+      await fresh(destination);
+      const id = await reservations.start(handle, destination.candidate.id);
+      if (id !== `${requestId}/managed/${++attemptNumber}`) throw new OwnedRuntimeUnavailable();
+      const state = { id, uncertain: false, retryable: false };
+      attempts.set(destination.candidate.id, state);
+      let contacted = false;
+      const timeout = AbortSignal.timeout(
+        Math.max(1, Math.min(approval.providerTimeoutMs, expiresAt - clock(now))),
+      );
+      const cancellation = AbortSignal.any([signal, timeout]);
+      const upstream = {
+        timeoutMs: approval.providerTimeoutMs,
+        resolveSecret: async (reference: string) => {
+          if (reference !== destination.provider.credentialRef) throw new OwnedRuntimeUnavailable();
+          let value: string | undefined;
+          try {
+            value = await waitForStreamOperation(resolveSecret(reference), cancellation);
+          } catch (error) {
+            if (!cancellation.aborted) authorityFailure = true;
+            throw error;
+          }
+          if (
+            !cancellation.aborted &&
+            (typeof value !== 'string' || value.length === 0 || /[\p{Cc}]/u.test(value))
+          ) {
+            authorityFailure = true;
+            throw new OwnedRuntimeUnavailable();
+          }
+          if (cancellation.aborted) throw new OwnedRuntimeUnavailable();
+          await fresh(destination);
+          return value;
+        },
+        fetcher: async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          await fresh(destination);
+          if (cancellation.aborted) throw new OwnedRuntimeUnavailable();
+          contacted = true;
+          const combined = init?.signal
+            ? AbortSignal.any([cancellation, init.signal])
+            : cancellation;
+          return waitForStreamOperation(
+            fetcher(url, { ...init, signal: combined }),
+            combined,
+            (late) => {
+              void late.body?.cancel().catch(() => {});
+            },
+          );
+        },
+      };
+      try {
+        const operation =
+          destination.provider.kind === 'openrouter'
+            ? createOpenRouterChatInvoker({
+                ...upstream,
+                credentialRef: destination.provider.credentialRef,
+              })(
+                {
+                  upstreamModelId: destination.candidate.upstreamModelId,
+                  authorizedProviderSlugs: [destination.candidate.providerSlug ?? ''],
+                },
+                request,
+              )
+            : createDirectChatInvoker({
+                ...upstream,
+                registrations: [
+                  {
+                    providerId: destination.provider.id,
+                    kind: destination.provider.kind,
+                    credentialRef: destination.provider.credentialRef,
+                    maxOutputTokens: destination.entry.maxOutputTokens,
+                  },
+                ],
+              })(
+                {
+                  id: destination.candidate.id,
+                  kind: 'managed',
+                  providerId: destination.candidate.providerId,
+                  upstreamModelId: destination.candidate.upstreamModelId,
+                },
+                request,
+              );
+        const response = await waitForStreamOperation(operation, cancellation);
+        successfulDestination = destination;
+        return response;
+      } catch (error) {
+        const typed =
+          error instanceof DirectProviderFailure || error instanceof OpenRouterChatFailure
+            ? error
+            : undefined;
+        state.uncertain = contacted && (typed?.possiblyBilled !== false || cancellation.aborted);
+        state.retryable =
+          !contacted &&
+          !signal.aborted &&
+          !authorityFailure &&
+          (timeout.aborted || typed?.category === 'timeout');
+        // A network timeout with possible billing never becomes a retryable pre-response failure.
+        const category = state.retryable
+          ? 'timeout'
+          : typed?.responseStarted &&
+              (typed.category === 'rate-limit' ||
+                typed.category === 'server-error' ||
+                typed.category === 'timeout')
+            ? typed.category
+            : 'other';
+        throw new DirectProviderFailure(
+          category,
+          typed?.responseStarted ?? contacted,
+          state.uncertain,
+          typed?.retryAfterSeconds,
+          typed?.upstreamStatus,
+        );
+      }
+    }
+    try {
+      const candidates: OwnedCandidate[] = selected.map((d) => ({
+        id: d.candidate.id,
+        registrationId: d.provider.id,
+        providerId: d.candidate.providerId,
+        upstreamModelId: d.candidate.upstreamModelId,
+        priority: d.candidate.priority,
+        capabilityEligible: true,
+        healthy: true,
+        quotaEligible: true,
+        ...(d.candidate.providerSlug === null ? {} : { providerSlug: d.candidate.providerSlug }),
+      }));
+      const result = await invokeOwnedRoute<ChatCompletion>({
+        ...base,
+        principalActive: principal.active,
+        statements: principal.statements,
+        candidates,
+        registrations: scope.snapshot.configuration.providers.map((p) =>
+          p.kind === 'openrouter'
+            ? { id: p.id, providerId: p.id, kind: 'openrouter', credentialRef: p.credentialRef }
+            : { id: p.id, providerId: p.id, kind: 'direct' },
+        ),
+        ports: {
+          now,
+          writeAudit: audit.append,
+          reserve: async (reservation) => {
+            if (
+              reservation.requestId !== requestId ||
+              reservation.principalId !== principal.id ||
+              canonical(reservation.candidates.map((c) => c.id).sort()) !==
+                canonical(candidates.map((c) => c.id).sort())
+            )
+              throw new OwnedRuntimeUnavailable();
+            return { complete };
+          },
+          invokeDirect: async (candidate) => {
+            const d = selected.find((entry) => entry.candidate.id === candidate.id);
+            if (!d || d.provider.kind === 'openrouter') throw new OwnedRuntimeUnavailable();
+            return invoke(d);
+          },
+          invokeOpenRouter: async (reference, attempt, candidateId) => {
+            const d = selected.find((entry) => entry.candidate.id === candidateId);
+            if (
+              d?.provider.kind !== 'openrouter' ||
+              reference !== d.provider.credentialRef ||
+              attempt.upstreamModelId !== d.candidate.upstreamModelId ||
+              canonical(attempt.authorizedProviderSlugs) !== canonical([d.candidate.providerSlug])
+            )
+              throw new OwnedRuntimeUnavailable();
+            return invoke(d);
+          },
+          writeUsage: async (usage) => {
+            const state = attempts.get(usage.selectedCandidateId ?? '');
+            if (!state || state.id !== usage.attemptId) throw new OwnedRuntimeUnavailable();
+            const record = state.uncertain
+              ? buildUsageRecord({
+                  ...base,
+                  attemptId: usage.attemptId,
+                  routeKind: 'managed',
+                  upstreamModelId: usage.upstreamModelId,
+                  selectedCandidateId: usage.selectedCandidateId,
+                  occurredAt: usage.occurredAt,
+                  latencyMs: null,
+                  outcome: 'unknown',
+                  possiblyBilled: true,
+                  possibleDuplicate: usage.possibleDuplicate,
+                })
+              : usage;
+            await reservations.handoff(principal.id, requestId, record, state.retryable);
+          },
+        },
+      });
+      if (authorityFailure) throw new OwnedRuntimeUnavailable();
+      if (
+        result.status === 'denied' &&
+        (result.reason === 'configuration' || result.reason === 'reservation')
+      )
+        throw new OwnedRuntimeUnavailable();
+      if (result.status === 'failed' && result.reason === 'reservation-reconciliation')
+        return {
+          status: 'failed',
+          reason: 'usage-unavailable',
+          possiblyBilled: result.possiblyBilled,
+        };
+      return result as JevManagedRouteResult<ChatCompletion>;
+    } finally {
+      if (!completion) await complete();
+    }
+  }
+  const credentials = createPostgresProxyCredentialStore(connection);
+  const tokens = createProxyTokenService({ store: credentials, now });
+  const identity = createPostgresIdentitySnapshotStore(connection);
+  async function currentPrincipal(principal: AuthenticatedPrincipal): Promise<void> {
+    const credential = await credentials.findById(principal.credentialId);
+    const current = await identity.loadSnapshot(principal.id);
+    const resolved = current && resolvePolicyAttachments(current);
+    if (
+      !credential ||
+      credential.credentialId !== principal.credentialId ||
+      credential.principalId !== principal.id ||
+      credential.revokedAt !== null ||
+      clock(now) >= credential.expiresAt ||
+      current?.principal.id !== principal.id ||
+      !resolved ||
+      canonical({
+        id: principal.id,
+        active: true,
+        credentialId: credential.credentialId,
+        statements: resolved.statements,
+        policyVersions: resolved.policyVersions,
+      }) !== canonical(principal)
+    )
+      throw new OwnedRuntimeUnavailable();
+  }
+  return createChatHandler<ChatCompletion>({
+    newRequestId,
+    now,
+    authenticate: createAttachmentAuthenticator({
+      verifyCredential: tokens.verifyCredential,
+      loadSnapshot: identity.loadSnapshot,
+    }),
+    resolveRoute,
+    invokeOwned,
+    listPublishedModels: async (input) => {
+      if (!input) throw new OwnedRuntimeUnavailable();
+      const principal = structuredClone(input),
+        current = await snapshot(principal);
+      if (!current) return [];
+      const models = [];
+      for (const route of current.configuration.routes) {
+        const allowed = await destinations(current, route, principal);
+        if (allowed.length)
+          models.push({
+            alias: route.alias,
+            created: Math.floor(current.created / 1000),
+            enabled: true,
+            routes: [
+              {
+                kind: 'managed' as const,
+                candidates: allowed.map((d) => ({
+                  id: d.candidate.id,
+                  kind: 'managed' as const,
+                  providerId: d.candidate.providerId,
+                  upstreamModelId: d.candidate.upstreamModelId,
+                })),
+              },
+            ],
+          });
+      }
+      return models;
+    },
+    writeAudit: audit.append,
+    writeUsage: createPostgresUsageLedger(connection),
+    listUsage: createPostgresUsageReader(connection),
+    listAudit: createPostgresAuditHistoryReader(connection),
+    checkLimit: async () => false,
+    resolveSecret,
+    invokeDirect: async () => {
+      throw new OwnedRuntimeUnavailable();
+    },
+  });
+}

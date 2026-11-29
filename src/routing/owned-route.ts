@@ -84,6 +84,8 @@ export interface OwnedRouteInput<T> extends AuditAttribution {
     readonly invokeOpenRouter: (
       credentialRef: string,
       attempt: OpenRouterChatAttempt,
+      /** Selected immutable slot; new durable compositions require this identity. */
+      candidateId?: string,
     ) => Promise<T>;
     readonly now?: () => number;
   };
@@ -261,10 +263,14 @@ export async function invokeOwnedRoute<T>(input: OwnedRouteInput<T>): Promise<Ow
           try {
             if (registration.kind === 'direct') return await ports.invokeDirect(candidate);
             if (!owned.providerSlug) throw new DirectProviderFailure('other', false, false);
-            return await ports.invokeOpenRouter(registration.credentialRef, {
-              upstreamModelId: owned.upstreamModelId,
-              authorizedProviderSlugs: [owned.providerSlug],
-            });
+            return await ports.invokeOpenRouter(
+              registration.credentialRef,
+              {
+                upstreamModelId: owned.upstreamModelId,
+                authorizedProviderSlugs: [owned.providerSlug],
+              },
+              owned.id,
+            );
           } catch (error) {
             if (error instanceof DirectProviderFailure) throw error;
             if (error instanceof OpenRouterChatFailure)

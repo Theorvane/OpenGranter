@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createOpenRouterChatInvoker } from '../src/providers/openrouter-chat.ts';
+import {
+  createOpenRouterChatInvoker,
+  OpenRouterChatFailure,
+} from '../src/providers/openrouter-chat.ts';
 import { DirectProviderFailure } from '../src/routing/invoke-jev-managed-route.ts';
 import { invokeOwnedRoute, type OwnedCandidate } from '../src/routing/owned-route.ts';
 import { createJevStrategy } from '../src/routing/owned-strategy.ts';
@@ -17,6 +20,49 @@ const candidateZ: OwnedCandidate = {
 };
 const candidateA: OwnedCandidate = { ...candidateZ, id: 'a' };
 const candidates = [candidateZ, candidateA];
+
+test('OpenRouter dispatch carries the exact selected slot even with shared credentials and reordered candidates', async () => {
+  const selected: unknown[] = [];
+  const f = fixture({
+    candidates: [
+      { ...candidateZ, id: 'a', registrationId: 'one', providerSlug: 'OpenAI', priority: 1 },
+      { ...candidateZ, id: 'b', registrationId: 'two', providerSlug: 'OpenAI', priority: 0 },
+    ],
+    registrations: [
+      {
+        id: 'one',
+        providerId: 'transport-one',
+        kind: 'openrouter',
+        credentialRef: 'secret:shared',
+      },
+      {
+        id: 'two',
+        providerId: 'transport-two',
+        kind: 'openrouter',
+        credentialRef: 'secret:shared',
+      },
+    ],
+  });
+  const invoke = async (...args: readonly unknown[]) => {
+    selected.push(args[2]);
+    if (selected.length === 1) throw new OpenRouterChatFailure('timeout', false, false);
+    return 'fixture response';
+  };
+  const result = await invokeOwnedRoute({
+    ...f.input,
+    ports: { ...f.input.ports, invokeOpenRouter: invoke },
+  });
+  assert.equal(result.status, 'invoked');
+  assert.deepEqual(selected, ['b', 'a']);
+  assert.deepEqual(
+    f.usage.map((row) => (row as { selectedCandidateId: string }).selectedCandidateId),
+    ['b', 'a'],
+  );
+  assert.deepEqual(
+    f.usage.map((row) => (row as { attemptId: string }).attemptId),
+    ['request/managed/1', 'request/managed/2'],
+  );
+});
 function fixture(overrides: Partial<Parameters<typeof invokeOwnedRoute<string>>[0]> = {}) {
   const calls: string[] = [];
   const usage: unknown[] = [];

@@ -1,5 +1,28 @@
 # Architecture Draft
 
+## Explicit owned nonstream composition (#1021 / THE-33)
+
+The separately selected PostgreSQL owned handler reuses the common HTTP parser, current proxy/IAM attachments, discovery formatter and completion/error projection. A coherent publication/revision read is re-attested against a strictly copied administrator runtime artifact; fixed origins, destination/capability/input/output/limit evidence and matching automatic health govern eligibility. Private single-use references and a keyed bounded-request binding are internal authority. Discovery branches before admission and never consumes quota/money; actual invocation reserves the complete eligible set once, commits exact candidate intent before secrets/fetch and rechecks authority across awaits. Existing adapters dispatch one fixed direct destination or singleton-bounded OpenRouter attempt, with one managed usage identity per real durable slot.
+
+```mermaid
+flowchart TD
+  A[Authenticated principal] --> S[Approved published scope]
+  S --> I[Model, transport and final-provider IAM]
+  I --> E[Capability and fresh health]
+  E --> D[Authorized discovery: no reservation]
+  E --> R[Bounded invocation and real admission]
+  R --> T[Fresh authority and committed intent]
+  T --> P[Registered adapter]
+  P -->|known completion| U[Usage handoff and required audit]
+  P -->|uncertain| X[Unknown handoff and cleanup: no replay]
+  U --> C{Active completion succeeds?}
+  C -->|yes| O[Successful HTTP response]
+  C -->|no| F[Withhold success and retain liability]
+  X --> F
+```
+
+`completeActive` verifies current policy/owner/lease and committed successful handoff in one transaction, refreshing time after ledger reads. Idempotent cleanup remains available after failure/expiry and never becomes success authority or a TTL write-off. Completion promises are retained before awaiting, preventing automatic mutation replay after an uncertain acknowledgment. Default listeners/catalogs are not converted; tools/streams, operational source/key/invoice provisioning and installed/distributed acceptance remain parent work. See [contract](../contracts/owned-runtime-gateway.md), [plan](plans/1021-authenticated-owned-text.md) and [ADR0011](adr/0011-separate-successful-completion-from-cleanup.md).
+
 ## Automatic health collector boundary (#1019)
 
 The opt-in server-owned collector captures a fixed destination registry and explicit versioned health policy. Passive ingestion and an abortable sequential status polling loop produce bounded in-memory evidence; source timestamps govern freshness. One pending status read per destination, capped exponential failure backoff and generation fencing prevent overlap or late-response resurrection. No fetcher, inference, secret, ledger or gateway port exists. An injected status reader must use approved non-inference metadata with exact destination scope; integration and source provisioning remain separate. See [contract](../contracts/automatic-routing-health.md) and [plan](plans/1019-automatic-health.md).

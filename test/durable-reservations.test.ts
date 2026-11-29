@@ -5,11 +5,14 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresAuditHistoryReader } from '../src/audit/postgres-audit-history.ts';
+import { createPostgresProxyCredentialStore } from '../src/gateway/postgres-proxy-credentials.ts';
+import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
 import type { MigrationConnection } from '../src/storage/postgres-migrations.ts';
 import { serializeUsageCsv } from '../src/usage/csv.ts';
 import {
   createDurableReservations,
   ReservationFailure,
+  type ReservationHandle,
   type ReservationInput,
   type SettlementEvidence,
 } from '../src/usage/durable-reservations.ts';
@@ -80,6 +83,82 @@ function usage(attemptId = 'r1/managed/1', requestId = 'r1', candidateId = 'a') 
     possibleDuplicate: false,
   });
 }
+
+for (const entropy of [251, 255]) {
+  test(`actual issued base64url credential identity ${entropy} survives reservation and handoff`, async () => {
+    const f = await setup();
+    try {
+      await f.db.exec(
+        await readFile(new URL('../migrations/002_proxy_credentials.sql', import.meta.url), 'utf8'),
+      );
+      const tokens = createProxyTokenService({
+        store: createPostgresProxyCredentialStore({
+          query: (sql, params) => f.db.query(sql, [...params]),
+        }),
+        now: () => 100,
+        random: (bytes) => Buffer.alloc(bytes, entropy),
+      });
+      const issued = await tokens.issue({
+        principalId: 'person',
+        actorId: 'administrator',
+        requestId: 'issue',
+        expiresAt: 10000,
+      });
+      assert.equal(issued.credentialId[0], entropy === 251 ? '-' : '_');
+      assert.equal(
+        (await tokens.verifyCredential(issued.token))?.credentialId,
+        issued.credentialId,
+      );
+      const handle = await admitted(f.service, { ...input(), credentialId: issued.credentialId });
+      const attempt = await f.service.start(handle, 'a');
+      await f.service.handoff('person', 'r1', {
+        ...usage(attempt),
+        credentialId: issued.credentialId,
+      });
+      await f.service.complete(handle);
+      assert.equal(
+        (await f.db.query<{ record: { credentialId: string } }>('SELECT record FROM usage_records'))
+          .rows[0]?.record.credentialId,
+        issued.credentialId,
+      );
+      assert.deepEqual(await f.service.recover('person'), [attempt]);
+    } finally {
+      await f.db.close();
+    }
+  });
+}
+
+test('exact Unicode principal references survive intent, accounting, recovery and authoritative settlement', async () => {
+  const f = await setup();
+  const principal = ' 사용자 / team ';
+  try {
+    await f.db.query('UPDATE reservation_principals SET principal_id=$1', [principal]);
+    const handle = await admitted(f.service, { ...input(), principalId: principal });
+    assert.equal(handle.principalId, principal);
+    const attempt = await f.service.start(handle, 'a');
+    await f.service.handoff(principal, 'r1', { ...usage(attempt), principalId: principal });
+    await f.service.complete(handle);
+    f.setNow(1500);
+    assert.deepEqual(await f.service.recover(principal), [attempt]);
+    f.evidence.set('invoice-zero', {
+      attemptId: attempt,
+      amount: '0',
+      currency: 'USD',
+      authority: 'fixture-invoice',
+    });
+    await f.service.reconcile(principal, 'r1', attempt, 'invoice-zero');
+    assert.deepEqual(await f.service.recover(principal), []);
+    assert.equal(
+      (await f.db.query<{ record: { principalId: string } }>('SELECT record FROM usage_records'))
+        .rows[0]?.record.principalId,
+      principal,
+    );
+    for (const invalid of ['', '  ', 'person\n'])
+      await assert.rejects(f.service.recover(invalid), ReservationFailure);
+  } finally {
+    await f.db.close();
+  }
+});
 async function setup(path?: string) {
   const db = new PGlite(path);
   for (const file of files)
@@ -109,6 +188,182 @@ async function admitted(service: ReturnType<typeof createDurableReservations>, v
   if (result.status !== 'admitted') throw new Error('expected admission');
   return result.handle;
 }
+
+test('administrator expected limit version is required at actual locked admission', async () => {
+  const f = await setup();
+  try {
+    const mismatched = { ...input('mismatch'), expectedPolicyVersion: 'v2' };
+    assert.equal((await f.service.reserve(mismatched)).status, 'denied');
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
+    const matching = { ...input('match'), expectedPolicyVersion: 'v1' };
+    assert.equal((await f.service.reserve(matching)).status, 'admitted');
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('expected limit authority is captured before policy-lock await', async () => {
+  const f = await setup();
+  const source = { ...input(), expectedPolicyVersion: 'v2' };
+  try {
+    const service = createDurableReservations({
+      ...f.ports,
+      connection: {
+        transaction: (callback) =>
+          f.ports.connection.transaction((tx) =>
+            callback({
+              exec: tx.exec,
+              query: async (sql, params) => {
+                if (sql.includes('FROM reservation_principals'))
+                  source.expectedPolicyVersion = 'v1';
+                return tx.query(sql, params);
+              },
+            }),
+          ),
+      },
+    });
+    assert.equal((await service.reserve(source)).status, 'denied');
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
+  } finally {
+    await f.db.close();
+  }
+});
+
+for (const mutation of [
+  "version='v2'",
+  'budget=20',
+  'request_limit=101',
+  'blocked=true',
+  'valid_until_ms=50',
+]) {
+  test(`changed admission policy ${mutation} denies a new intent without releasing held money`, async () => {
+    const f = await setup();
+    try {
+      const handle = await admitted(f.service);
+      await f.db.exec(`UPDATE reservation_principals SET ${mutation}`);
+      await assert.rejects(f.service.start(handle, 'a'), ReservationFailure);
+      assert.deepEqual(
+        (
+          await f.db.query(
+            'SELECT attempt_id,debit::text AS debit FROM routing_reservation_attempts',
+          )
+        ).rows,
+        [{ attempt_id: null, debit: null }],
+      );
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 0);
+      await f.service.complete(handle);
+      assert.deepEqual(
+        (await f.db.query('SELECT debit::text AS debit FROM routing_reservation_attempts')).rows,
+        [{ debit: '0' }],
+      );
+    } finally {
+      await f.db.close();
+    }
+  });
+}
+
+test('current execution assertion is non-consuming and rejects revocation before provider contact', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const gate = f.service as unknown as {
+      assertCurrent(handle: ReservationHandle): Promise<void>;
+    };
+    await gate.assertCurrent(handle);
+    assert.deepEqual(
+      (await f.db.query('SELECT attempt_id FROM routing_reservation_attempts')).rows,
+      [{ attempt_id: null }],
+    );
+    await f.db.exec('UPDATE reservation_principals SET blocked=true');
+    await assert.rejects(gate.assertCurrent(handle), ReservationFailure);
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 1);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('policy revocation stops new intent but cannot prevent accounting and authoritative recovery', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const attempt = await f.service.start(handle, 'a');
+    await f.db.exec(
+      "UPDATE reservation_principals SET version='v2',blocked=true,valid_until_ms=50",
+    );
+    await f.service.handoff('person', 'r1', usage(attempt));
+    await f.service.complete(handle);
+    assert.deepEqual(await f.service.recover('person'), [attempt]);
+    f.evidence.set('invoice', {
+      attemptId: attempt,
+      amount: '0',
+      currency: 'USD',
+      authority: 'fixture-invoice',
+    });
+    await f.service.reconcile('person', 'r1', attempt, 'invoice');
+    assert.deepEqual(await f.service.recover('person'), []);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('successful execution completion requires a current lease and committed successful handoff', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const gate = f.service as unknown as {
+      completeActive(handle: ReservationHandle): Promise<void>;
+    };
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    const attempt = await f.service.start(handle, 'a');
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    await f.service.handoff('person', 'r1', { ...usage(attempt), outcome: 'succeeded' });
+    await gate.completeActive(handle);
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    assert.deepEqual((await f.db.query('SELECT owner_token FROM routing_reservations')).rows, [
+      { owner_token: null },
+    ]);
+    assert.deepEqual((await f.db.query('SELECT debit FROM routing_reservation_attempts')).rows, [
+      { debit: null },
+    ]);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('successful completion refreshes lease time after waiting on the committed ledger read', async () => {
+  const f = await setup();
+  try {
+    const handle = await admitted(f.service);
+    const attempt = await f.service.start(handle, 'a');
+    await f.service.handoff('person', 'r1', { ...usage(attempt), outcome: 'succeeded' });
+    const service = createDurableReservations({
+      ...f.ports,
+      connection: {
+        transaction: (callback) =>
+          f.ports.connection.transaction((tx) =>
+            callback({
+              exec: tx.exec,
+              query: async (sql, params) => {
+                const result = await tx.query(sql, params);
+                if (sql.includes('JOIN usage_records')) f.setNow(600);
+                return result;
+              },
+            }),
+          ),
+      },
+    });
+    const gate = service as unknown as { completeActive(handle: ReservationHandle): Promise<void> };
+    await assert.rejects(() => gate.completeActive(handle), ReservationFailure);
+    assert.notEqual(
+      (await f.db.query<{ owner_token: unknown }>('SELECT owner_token FROM routing_reservations'))
+        .rows[0]?.owner_token,
+      null,
+    );
+    assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+  } finally {
+    await f.db.close();
+  }
+});
 
 test('summed complete candidate liability and concurrent monetary admission are enforced', async () => {
   const f = await setup();

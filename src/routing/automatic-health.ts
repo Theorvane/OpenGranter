@@ -86,7 +86,7 @@ function integer(value: unknown, minimum = 0, maximum = Number.MAX_SAFE_INTEGER)
     throw new InvalidHealthInput();
   return value;
 }
-function capturePolicy(input: unknown): HealthPolicy {
+export function captureHealthPolicy(input: unknown): HealthPolicy {
   const p = fields(input, [
     'version',
     'mode',
@@ -145,7 +145,7 @@ export function createHealthCollector(ports: {
   readonly now: () => number;
   readonly readStatus?: (destination: HealthDestination, signal: AbortSignal) => Promise<unknown>;
 }) {
-  const policy = capturePolicy(ports.policy);
+  const policy = captureHealthPolicy(ports.policy);
   const { now, readStatus } = ports;
   if (
     typeof now !== 'function' ||

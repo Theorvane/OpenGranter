@@ -3,6 +3,7 @@ import { type AuditAttribution, validAuditAttribution } from '../audit/attributi
 import { createPostgresGatewayAuditStore } from '../audit/postgres-gateway-audit.ts';
 import type { ReservationAuditEvent } from '../audit/reservation-event.ts';
 import { evaluate, type Statement } from '../policy/evaluate.ts';
+import { validAuditPrincipalReference } from '../shared/audit/event-projection.ts';
 import type { MigrationConnection, MigrationTransaction } from '../storage/postgres-migrations.ts';
 import { createPostgresUsageLedger } from './postgres-ledger.ts';
 import { buildUsageRecord, type UsageRecord } from './record-usage.ts';
@@ -20,6 +21,8 @@ export interface LiabilityCandidate {
 }
 /** Trusted server composition only: not an HTTP caller's policy or ceiling. */
 export interface ReservationInput extends AuditAttribution {
+  /** Trusted runtime approval version, checked against the locked current policy. */
+  readonly expectedPolicyVersion?: string;
   readonly requestId: string;
   readonly principalActive: boolean;
   readonly statements: readonly Statement[];
@@ -66,6 +69,15 @@ function id(value: unknown): string {
   )
     throw new ReservationFailure();
   return value;
+}
+function principalReference(value: unknown): string {
+  if (!validAuditPrincipalReference(value)) throw new ReservationFailure();
+  return value;
+}
+function credentialReference(value: unknown): string {
+  // Issued proxy identities are opaque base64url, not destination/resource IDs.
+  if (typeof value === 'string' && /^[A-Za-z0-9_-]{22}$/u.test(value)) return value;
+  return id(value);
 }
 function integer(value: unknown): number {
   const number =
@@ -121,8 +133,8 @@ function binding(value: unknown): Binding {
     throw new ReservationFailure();
   return {
     requestId: id(input.requestId),
-    principalId: id(input.principalId),
-    credentialId: id(input.credentialId),
+    principalId: principalReference(input.principalId),
+    credentialId: credentialReference(input.credentialId),
     policyVersions: input.policyVersions.map((p) => ({ id: id(p.id), version: id(p.version) })),
     modelAlias: id(input.modelAlias),
     routeVersion: id(input.routeVersion),
@@ -135,6 +147,22 @@ interface SavedReservation {
   readonly data: Binding;
   readonly owner: string | null;
   readonly window: number;
+  readonly policyVersion: string;
+  readonly policySnapshot: Readonly<Record<string, unknown>>;
+}
+
+function admissionPolicy(row: Record<string, unknown>) {
+  const budget = row.budget;
+  money(budget);
+  if (typeof budget !== 'string') throw new ReservationFailure();
+  return {
+    version: id(row.version),
+    currency: currency(row.currency),
+    windowMs: integer(row.window_ms),
+    requestLimit: integer(row.request_limit),
+    budget,
+    validUntil: integer(row.valid_until_ms),
+  };
 }
 
 /** Empty until explicitly provisioned; no provider, secret, HTTP or Jev port exists. */
@@ -164,7 +192,7 @@ export function createDurableReservations(ports: {
     principalId: string,
   ): Promise<SavedReservation> {
     const result = await tx.query(
-      'SELECT binding, owner_token, window_start_ms::text, expires_at_ms::text FROM routing_reservations WHERE request_id=$1 AND principal_id=$2',
+      'SELECT binding, owner_token, window_start_ms::text, expires_at_ms::text, policy_version, policy_snapshot FROM routing_reservations WHERE request_id=$1 AND principal_id=$2',
       [requestId, principalId],
     );
     const row = object(result.rows[0]);
@@ -180,6 +208,8 @@ export function createDurableReservations(ports: {
       data,
       owner: row.owner_token as string | null,
       window: integer(row.window_start_ms),
+      policyVersion: id(row.policy_version),
+      policySnapshot: { ...object(row.policy_snapshot) },
     };
   }
   async function audit(
@@ -203,10 +233,24 @@ export function createDurableReservations(ports: {
     });
   }
   async function owned(tx: MigrationTransaction, handle: ReservationHandle) {
-    if (!(await lock(tx, id(handle.principalId)))) throw new ReservationFailure();
+    const policy = await lock(tx, principalReference(handle.principalId));
+    if (!policy) throw new ReservationFailure();
+    const current = admissionPolicy(policy);
+    const blocked = policy.blocked;
     const saved = await load(tx, id(handle.requestId), handle.principalId);
     const now = integer(ports.now());
-    if (saved.owner !== id(handle.ownerToken) || now >= saved.data.expiresAt)
+    if (
+      saved.owner !== id(handle.ownerToken) ||
+      now >= saved.data.expiresAt ||
+      blocked !== false ||
+      now >= current.validUntil ||
+      saved.policyVersion !== current.version ||
+      Object.keys(saved.policySnapshot).length !== Object.keys(current).length ||
+      !Object.entries(current).every(
+        ([key, value]) =>
+          Object.hasOwn(saved.policySnapshot, key) && saved.policySnapshot[key] === value,
+      )
+    )
       throw new ReservationFailure();
     return { ...saved, now };
   }
@@ -234,6 +278,8 @@ export function createDurableReservations(ports: {
     > {
       // Capture before the first await. Statements are evaluated now, never retained as mutable authority.
       const data = binding(input);
+      const expectedPolicyVersion =
+        input.expectedPolicyVersion === undefined ? undefined : id(input.expectedPolicyVersion);
       const permitted = (action: string, resource: string) =>
         evaluate({
           principalActive: input.principalActive,
@@ -255,16 +301,13 @@ export function createDurableReservations(ports: {
           await audit(tx, data, 'denied', now);
           return { status: 'denied' as const };
         };
-        if (!authorized || !policy) return deny();
-        money(policy.budget);
-        const snapshot = {
-          version: id(policy.version),
-          currency: currency(policy.currency),
-          windowMs: integer(policy.window_ms),
-          requestLimit: integer(policy.request_limit),
-          budget: policy.budget,
-          validUntil: integer(policy.valid_until_ms),
-        };
+        if (
+          !authorized ||
+          !policy ||
+          (expectedPolicyVersion !== undefined && policy.version !== expectedPolicyVersion)
+        )
+          return deny();
+        const snapshot = admissionPolicy(policy);
         const previous = await tx.query(
           'SELECT binding,policy_version,policy_snapshot FROM routing_reservations WHERE request_id=$1',
           [data.requestId],
@@ -353,10 +396,21 @@ export function createDurableReservations(ports: {
         };
       });
     },
+    /** Read-only owner/lease/current-limit gate; grants no new attempt or quota. */
+    async assertCurrent(handle: ReservationHandle): Promise<void> {
+      const captured = {
+        requestId: id(handle.requestId),
+        principalId: principalReference(handle.principalId),
+        ownerToken: id(handle.ownerToken),
+      };
+      await transact(async (tx) => {
+        await owned(tx, captured);
+      });
+    },
     async start(handle: ReservationHandle, candidateId: string): Promise<string> {
       const captured = {
         requestId: id(handle.requestId),
-        principalId: id(handle.principalId),
+        principalId: principalReference(handle.principalId),
         ownerToken: id(handle.ownerToken),
       };
       const selected = id(candidateId);
@@ -392,7 +446,7 @@ export function createDurableReservations(ports: {
       usage: UsageRecord,
       retryableBeforeResponse = false,
     ): Promise<void> {
-      const principal = id(principalId),
+      const principal = principalReference(principalId),
         request = id(requestId);
       const record = parseStoredUsageRecord(usage);
       if (
@@ -446,10 +500,59 @@ export function createDurableReservations(ports: {
         await audit(tx, saved.data, 'handoff', now, record.attemptId);
       });
     },
+    /** A terminal success proof, distinct from idempotent failed/expired cleanup. */
+    async completeActive(handle: ReservationHandle): Promise<void> {
+      const captured = {
+        requestId: id(handle.requestId),
+        principalId: principalReference(handle.principalId),
+        ownerToken: id(handle.ownerToken),
+      };
+      await transact(async (tx) => {
+        const saved = await owned(tx, captured);
+        const result = await tx.query(
+          `SELECT a.candidate_id,a.attempt_id,a.handed_off,u.record
+          FROM routing_reservation_attempts a LEFT JOIN usage_records u
+          ON u.request_id=a.request_id AND u.attempt_id=a.attempt_id WHERE a.request_id=$1`,
+          [captured.requestId],
+        );
+        let succeeded = false;
+        for (const raw of result.rows) {
+          const row = object(raw);
+          if (row.attempt_id === null) continue;
+          if (row.handed_off !== true) throw new ReservationFailure();
+          const record = parseStoredUsageRecord(row.record);
+          const candidate = saved.data.candidates.find((c) => c.id === row.candidate_id);
+          if (
+            !candidate ||
+            record.requestId !== captured.requestId ||
+            record.attemptId !== row.attempt_id ||
+            record.principalId !== captured.principalId ||
+            record.credentialId !== saved.data.credentialId ||
+            record.modelAlias !== saved.data.modelAlias ||
+            record.routeKind !== 'managed' ||
+            record.selectedCandidateId !== candidate.id ||
+            record.upstreamModelId !== candidate.upstreamModelId ||
+            JSON.stringify(record.policyVersions) !== JSON.stringify(saved.data.policyVersions) ||
+            (record.outcome !== 'unknown' &&
+              record.actualInferenceProviderId !== candidate.providerId)
+          )
+            throw new ReservationFailure();
+          succeeded ||= record.outcome === 'succeeded';
+        }
+        const now = integer(ports.now());
+        if (
+          !succeeded ||
+          now >= saved.data.expiresAt ||
+          now >= integer(saved.policySnapshot.validUntil)
+        )
+          throw new ReservationFailure();
+        await close(tx, saved, now, 'completed');
+      });
+    },
     async complete(handle: ReservationHandle): Promise<void> {
       const captured = {
         requestId: id(handle.requestId),
-        principalId: id(handle.principalId),
+        principalId: principalReference(handle.principalId),
         ownerToken: id(handle.ownerToken),
       };
       return transact(async (tx) => {
@@ -462,7 +565,7 @@ export function createDurableReservations(ports: {
       });
     },
     async recover(principalId: string): Promise<readonly string[]> {
-      const principal = id(principalId);
+      const principal = principalReference(principalId);
       return transact(async (tx) => {
         if (!(await lock(tx, principal))) throw new ReservationFailure();
         const now = integer(ports.now());
@@ -486,7 +589,7 @@ export function createDurableReservations(ports: {
       attemptId: string,
       evidenceId: string,
     ): Promise<void> {
-      const principal = id(principalId),
+      const principal = principalReference(principalId),
         request = id(requestId),
         attempt = id(attemptId),
         evidenceKey = id(evidenceId);

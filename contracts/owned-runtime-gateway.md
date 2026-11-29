@@ -1,0 +1,68 @@
+# Authenticated owned nonstream gateway (#1021 / THE-33)
+
+## Boundary
+
+`createPostgresOwnedChatHandler` is an explicitly selected server composition, not a new default listener or a conversion of legacy catalog routes. It uses the existing Fetch/Node HTTP boundary, current proxy credential/IAM snapshots, model discovery formatting, owned coordinator, fixed direct/OpenRouter adapters, shared audit and immutable usage ledger. It resolves only persisted published owned configuration; a missing route returns404 and unavailable authority returns a private503, with no legacy fallback. All model, transport-provider and final-provider permissions apply; explicit Deny wins, including for administrators.
+
+The initial profile accepts nonstream plain-text system/user/assistant messages, `model`, optional single-choice `n:1`, and bounded output through the existing `max_tokens`/`max_completion_tokens` normalization. Tools, images, streams, developer/function history and richer controls are unsupported and fail before admission/provider contact. Both `/v1/chat/completions` and `/api/v1/chat/completions` retain their existing response/error conventions. Full THE-20 streams/tools/operational acceptance and complete OpenRouter compatibility remain open.
+
+## Administrator runtime authority
+
+Trusted bootstrap supplies `loadRuntimeApproval(authenticatedPrincipalId)`, never an HTTP field. It must return one coherently loaded, administrator-approved immutable artifact from a protected atomic configuration source. It may select the authenticated principal's expected limit-policy version; it must not derive authority from the request, catalog prices, client metadata or provider responses. Change the artifact version when its approved contents change, and atomically replace/revoke it. This PR validates/composes the source; it does not provision production approvals, limits, keys, invoice authority or a live source.
+
+The closed root object has these required fields:
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion`, `version` | Literal1 and immutable administrator artifact identity. |
+| `approvedAt`, `validUntil` | Nonnegative safe-integer milliseconds; approval cannot be future-dated and expiry is exclusive. |
+| `registry` | Existing approved configuration registry with exact provider/origin/credential references and verified alias/transport/final-provider/model/slug mappings. |
+| `healthPolicy` | Complete explicit [automatic-health policy](automatic-routing-health.md); use the matching collector and policy version, initially unknown after restart. |
+| `limitPolicyVersion` | Expected current version of the authenticated principal's real provisioned policy row; absent/mismatched/expired limits never authorize invocation. |
+| `executionLeaseMs`, `providerTimeoutMs` | Explicit positive safe-integer durations, at most2147483647ms. No production defaults. |
+| `entries` |1..16384 closed exact destination approval records. |
+
+Each entry requires `candidateId`, `alias`, `transportProviderId`, `providerId`, `upstreamModelId`, nullable `providerSlug`, `origin` and `registryVersion`; these must match the published configuration and current registry. It also requires capability literal `nonstream-text-v1`, positive safe-integer `maxInputBytes` (at most1048576), `maxMessages` (at most1024), `defaultOutputTokens`, `maxOutputTokens`, and default <= maximum. `liability` is a nonnegative exact decimal string (at most128 characters/64 fractional digits), with uppercase three-letter `currency`, `attestationId` and exclusive `validUntil`. These technical maxima are resource bounds, not production policy recommendations.
+
+The administrator attests that each monetary ceiling covers the complete enforced bounded request and adapter/output behavior for that exact destination. It is neither a price estimate nor a provider invoice. Caller output limits must fit an admitted candidate's maximum; an omitted output limit uses the most conservative approved candidate default. The same bounded normalized request is held immutable across admitted attempts. Unsupported request features/size/output return400 before reservation. Unknown, missing, mismatched, future or expired approval/configuration is unavailable before secret/provider contact; missing or invalid health excludes eligibility rather than inventing healthy status.
+
+Only existing fixed adapter origins are supported: `https://api.openai.com`, `https://api.anthropic.com`, `https://generativelanguage.googleapis.com` and `https://openrouter.ai`. Matching an arbitrary administrator-registered HTTPS origin does not make an adapter support it. Anthropic receives an explicit approved positive output bound. An OpenRouter attempt has one fixed model and one verified final-provider slug; no caller endpoint, provider array or model fallback array is accepted.
+
+## Bootstrap and discovery
+
+Bootstrap owns the migrated transaction-capable/autocommit PostgreSQL connection, bounded private configuration/secret resolvers, real matching health collector, clock, fresh server request IDs and invoice-evidence resolver. For example, already-provisioned server ports can be composed without starting a listener:
+
+```ts
+const handler = createPostgresOwnedChatHandler({
+  connection,
+  now: Date.now,
+  newRequestId: randomUUID,
+  loadRuntimeApproval: approvedRuntimeStore.readForPrincipal,
+  readHealth: (destination) => healthCollector.evidence(destination.id),
+  bindingKey: serverBindingKey,
+  resolveSecret: secretResolver,
+  resolveEvidence: authoritativeSettlementResolver,
+});
+```
+
+Use `ownedHealthDestination` to build the collector's exact destination registry from approved aliases/candidates/origins; configure that collector from the same complete approved health policy. A provider-wide status or caller-supplied boolean is not model/region evidence. Request handling reads trusted in-memory evidence; it does not run a status reader, activate a loop, probe a provider or perform inference to establish health. Bounded source/connection I/O and actual administrator provisioning remain bootstrap responsibilities.
+
+Authorized discovery reuses the current list/detail/count/user shapes, query validation, alias privacy, pagination, no-store and mandatory audit. It applies model/transport/final-provider IAM plus approved non-consuming capability/health eligibility. GET never reserves money or request quota. An exhausted, unprovisioned or expired request policy can leave an authorized alias visible; actual invocation locks and admits against its real policy. Discovery is not a budget or inference-success guarantee.
+
+## Request binding and execution lifecycle
+
+Every owned route reference is private and single-use within the runtime. The server captures publication revision/generation, complete configuration, current registry/approval bytes and versions, authenticated principal/credential/policies and exact bounded normalized request. It emits `hmac-sha256/v1/<keyId>/<digest>` using a copied server-held key (32..4096 bytes, explicit key ID); request bodies/key material never enter operational audit, usage or reservation records. Key rotation uses a new key ID/new handler; old bindings remain historical and are never reconstructed into execution. Operational key distribution/retention and production provisioning require separate installed acceptance.
+
+Invocation filters the full authorized/capable/healthy destination set, then obtains one real aggregate durable reservation. Only that committed admission establishes the core quota-eligible flag; the core's required reserve callback validates and reuses its private handle rather than charging twice. The request binding and expiry cover the exact admitted set and all enforced bounds. A known request identity never returns a new execution token, regardless of matching or conflicting payload. Client resubmissions with fresh server IDs are separate admissions; this slice does not promise cross-request HTTP idempotency or result replay. SDK conformance explicitly disables automatic retries.
+
+Immediately before each attempt, revalidate publication/approval/health and the current locked reservation policy/owner/lease, then commit durable start before any provider secret or contact. Recheck authority after delayed secret resolution and before fetch. Reload the actual proxy credential and IAM attachments at those boundaries and before acknowledging success; revocation, expiry, inactivity or drift from the captured authorization snapshot denies further contact or successful acknowledgement. These point-in-time checks do not claim distributed instantaneous revocation; mandatory accounting and conservative cleanup remain available after revocation. Core request/managed/N numbering must match the actual durable attempt ID, including administrator ordering and OpenRouter candidates sharing credentials. Explicit server-selected candidate metadata identifies the OpenRouter intent; credential references and audit events are not execution identity.
+
+Every attempt usage write goes through the existing transactional handoff/immutable ledger. Proven unbilled pre-contact timeout can permit another already-admitted slot; uncertain network execution, possible billing, response-started errors, cancellation, missing handoff or required audit failure cannot authorize automatic replay. Unknown execution uses the existing unknown/null-latency/null-actual-provider shape and never invents token counts or a zero bill. Late cancelled responses cannot restore execution or append a second usage record.
+
+Final successful HTTP output requires committed handoff, required outcome audit, a fresh full publication/runtime/health check for the successful selected destination, and `completeActive`: one transaction verifies current owner/lease/policy and committed successful usage, refreshes time after ledger reads, closes authority and records completion. Credential/IAM checks follow the other awaited authority reads at each contact boundary. Idempotent `complete` is cleanup, not success proof. It remains available after expiry/revocation for accounting/recovery. Completion promises are cached before awaiting so a failed/uncertain acknowledgment is not automatically repeated. See [ADR0011](../docs/adr/0011-separate-successful-completion-from-cleanup.md).
+
+Started liability remains held until separately authorized final evidence settles it, even after success, cancellation, expiry or process restart. Provider reports/estimates do not settle money; overrun is retained and blocks later admission rather than being clamped. Rollback stops opting into the handler and retains the complete016 migration bundle, data/history and reconciliation. Never reset storage, rewrite published SQL/history or release uncertainty by TTL.
+
+## Evidence frontier
+
+Local real-HTTP fixtures and pinned SDK requests verify the bounded composition; they do not certify live providers, external-client tool/stream completeness, distributed health, infrastructure, production keys/policies, invoice authority or deployment. The implementation PR is prepared for review only under THE-20/item238; no default activation, deployment, live probe/inference or new PR merge is implied. See [plan](../docs/plans/1021-authenticated-owned-text.md).
