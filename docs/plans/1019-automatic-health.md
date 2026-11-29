@@ -21,7 +21,7 @@
 - Timeouts/cancellation invalidate required status evidence and fence late results. An uncooperative outstanding reader occupies its destination slot until settlement, preventing overlapping retries and unbounded outstanding calls. Automatic polling waits between cycles and respects per-target capped backoff.
 - Restart loses evidence and starts unknown. Durability, distributed aggregation, provider-specific readers, telemetry wiring and operational health-policy values remain future work.
 - Contract: [automatic-routing-health](../../contracts/automatic-routing-health.md). Update PRD, architecture and acceptance for this bounded slice.
-- Still open: duplicate015 migrations, unmerged PR1007/1013/1015/1017, trusted capability/liability provisioning, adapter bounds, discovery policy and durable stream lifecycle. Collector health settles none of them.
+- Core1007, configuration1013, audit1015 and migration-safe reservations1017 are now merged prerequisites. Their preserved015/016 history contract is independent of this collector. Trusted runtime capability/liability provisioning, adapter bounds and durable gateway/stream composition remain separate work; discovery performs no request-budget admission under the recorded THE-20 decision. Health grants none of those authorities.
 
 ## TDD plan
 
@@ -35,7 +35,7 @@
 - Rollback: stop opting into the collector and abort its loop; default routes remain unchanged. Restart/closure discards evidence and never restores eligibility optimistically.
 - This completes only THE-29's bounded library contract, not THE-20 or operational gateway acceptance.
 
-## Verification
+## Historical standalone verification
 
 - Initial RED: Node22 public test import failed with ERR_MODULE_NOT_FOUND for automatic-health.ts; no dependency-install failure is counted as functional evidence.
 - Incremental RED: older operational status overwrote a newer unavailable observation (healthy true instead of false). Monotonic status evidence and same-time conflict rejection made it GREEN.
@@ -43,3 +43,10 @@
 - Full npm run check PASSED on Node22.23.2 with TMPDIR=/private/tmp: 10,654 tests, 10,651 passes, zero failures/cancellations, three existing conditional skips. Strict types, full lint, planning/link/contract/fixture-secret checks and all six offline compatibility gates passed. The two subsequently added capture/accessor tests pass in the final 14-case focused run, with final typecheck/Biome/doc checks also passing; production source is unchanged from the aggregate snapshot.
 - Dependency reads confirm PR1007/1013 remain OPEN/APPROVED and PR1015/1017 OPEN/REVIEW_REQUIRED at their prior frozen heads, all returned check contexts successful. None were modified or imported.
 - Independent review and exact-head remote CI are pending; no operational or gateway acceptance is claimed.
+
+## THE-20 prerequisite integration — item238
+
+- Owner decision THE-20/a0dbedf0 authorizes this named prerequisite only after fresh independent formal approval, current-main CI and all branch/thread gates. Original standalone head is34c0787b388aef75587c8dd34fa7edfbec9ab32f; its historical checks/review are not approval of an integrated head.
+- Integrate actual main1751e50d59250bc9e38c47cf2b97a8afefd17713 after guarded1007/1013/1015/1017 merges by a normal branch merge. Preserve both published015 bodies and published016 bytes, all migration history/data and the combined audit behavior. Resolve documentation conflicts by retaining both bounded contracts; do not alter collector production policy, defaults, source semantics or tests to accommodate integration.
+- Run the14 collector cases and fresh Node22 `npm run check` on the actual integrated source, including installed PostgreSQL generic/reservation/migration paths. Record real failures and fixes before a new frozen head and remote CI; no unrelated1018 fixture change is included absent a proven dependency.
+- Route final exact head/base/delta/checks/complete threads for NEW independent sjungwon03-ai formal review. Merge only after new approval and immediate rules/current-main/all-CI/thread gates. No default gateway wiring, deployment, activation, live status probe or inference is performed. THE-33/GitHub1021 remains the subsequent bounded composition, not complete THE-20 acceptance.
