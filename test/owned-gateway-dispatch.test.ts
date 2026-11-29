@@ -106,7 +106,7 @@ test('both real HTTP chat bases dispatch a persisted published owned route witho
       },
     ],
   };
-  const ports = {
+  const ports: ChatHandlerPorts<ChatCompletion> = {
     newRequestId: () => `owned-${++requests}`,
     authenticate: createAttachmentAuthenticator({
       verifyCredential: tokens.verifyCredential,
@@ -135,8 +135,7 @@ test('both real HTTP chat bases dispatch a persisted published owned route witho
     writeUsage: createPostgresUsageLedger(client),
     writeAudit: createPostgresGatewayAuditStore(client, () => 1000).append,
   };
-  // The cast describes the proposed internal route/port until its public type is added.
-  const handler = createChatHandler(ports as unknown as ChatHandlerPorts<ChatCompletion>);
+  const handler = createChatHandler(ports);
   const server = createNodeRequestServer(handler);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();

@@ -17,6 +17,7 @@ import {
 } from '../routing/invoke-delegated-route.ts';
 import {
   invokeManagedRoute,
+  type JevManagedRouteResult,
   type ManagedRouteAuditEvent,
 } from '../routing/invoke-jev-managed-route.ts';
 import type { JevFetcher } from '../routing/jev-managed-routing.ts';
@@ -177,6 +178,13 @@ export interface ManagedChatRoute {
   };
 }
 
+/** Server-owned reference only; a composed runtime must validate its private binding. */
+export interface OwnedChatRoute {
+  readonly kind: 'owned';
+  readonly version: string;
+  readonly reference: object;
+}
+
 export interface DelegatedChatRoute {
   readonly kind: 'delegated';
   readonly version: string;
@@ -260,8 +268,19 @@ export interface ChatHandlerPorts<T> {
   readonly authenticate: (proxyToken: string) => Promise<AuthenticatedPrincipal | undefined>;
   readonly resolveRoute: (
     modelAlias: string,
-  ) => Promise<ManagedChatRoute | DelegatedChatRoute | undefined>;
-  readonly listPublishedModels?: () => Promise<readonly PublishedModel[]>;
+    principal?: AuthenticatedPrincipal,
+  ) => Promise<ManagedChatRoute | DelegatedChatRoute | OwnedChatRoute | undefined>;
+  readonly listPublishedModels?: (
+    principal?: AuthenticatedPrincipal,
+  ) => Promise<readonly PublishedModel[]>;
+  /** Trusted composition owns actual admission, intent, usage/audit and completion barriers. */
+  readonly invokeOwned?: (input: {
+    readonly route: OwnedChatRoute;
+    readonly principal: AuthenticatedPrincipal;
+    readonly requestId: string;
+    readonly request: ChatRequest;
+    readonly signal: AbortSignal;
+  }) => Promise<JevManagedRouteResult<T>>;
   readonly listUsage?: (query: UsageHistoryQuery) => Promise<UsageHistoryPage>;
   readonly listAudit?: (query: AuditHistoryQuery) => Promise<AuditHistoryPage>;
   readonly checkLimit: (principalId: string, requestId: string) => Promise<boolean>;
@@ -694,6 +713,29 @@ export function createChatHandler<T>(
       if (isModelDiscoveryPath(url.pathname)) response.headers.set('cache-control', 'no-store');
       return response;
     };
+    const managedResponse = (result: JevManagedRouteResult<T>): Response => {
+      if (result.status === 'invoked')
+        return Response.json(projectClientCompletion(result.response), {
+          status: 200,
+          headers: { 'x-request-id': requestId },
+        });
+      if (result.status === 'denied') {
+        if (result.reason === 'limit') return errorResponse(429, 'limit_exceeded', requestId);
+        if (result.reason === 'secret-unavailable')
+          return errorResponse(503, 'credential_unavailable', requestId);
+        return errorResponse(403, 'forbidden', requestId);
+      }
+      if (result.reason === 'provider-failed')
+        return errorResponse(
+          format === 'openrouter' ? (result.upstreamStatus ?? 502) : 502,
+          'upstream_failed',
+          requestId,
+          result.retryAfterSeconds,
+        );
+      if (result.reason === 'usage-unavailable')
+        return errorResponse(503, 'usage_unavailable', requestId);
+      return errorResponse(503, 'audit_unavailable', requestId);
+    };
     const chatRequest =
       request.method === 'POST' &&
       (url.pathname === '/v1/chat/completions' || url.pathname === '/api/v1/chat/completions');
@@ -1039,7 +1081,7 @@ export function createChatHandler<T>(
         return errorResponse(503, 'catalog_unavailable', requestId);
       };
       try {
-        catalog = await ports.listPublishedModels?.();
+        catalog = await ports.listPublishedModels?.(principal);
       } catch {
         catalog = undefined;
       }
@@ -1231,9 +1273,9 @@ export function createChatHandler<T>(
       return errorResponse(503, 'usage_unavailable', requestId);
     }
 
-    let route: ManagedChatRoute | DelegatedChatRoute | undefined;
+    let route: ManagedChatRoute | DelegatedChatRoute | OwnedChatRoute | undefined;
     try {
-      route = await ports.resolveRoute(chat.model);
+      route = await ports.resolveRoute(chat.model, principal);
     } catch {
       try {
         await ports.writeAudit({
@@ -1264,9 +1306,51 @@ export function createChatHandler<T>(
 
     // The OpenRouter header fallback has no native session equivalent. Explicit body fields
     // retain native rejection; an advisory client header must not invent that body field.
-    if (route.kind === 'managed' && !bodyHasSessionId && chat.session_id !== undefined) {
+    if (
+      (route.kind === 'managed' || route.kind === 'owned') &&
+      !bodyHasSessionId &&
+      chat.session_id !== undefined
+    ) {
       const { session_id: _headerSessionId, ...nativeChat } = chat;
       chat = nativeChat;
+    }
+
+    if (route.kind === 'owned') {
+      try {
+        if (!ports.invokeOwned || chat.stream) {
+          await ports.writeAudit({
+            ...attribution,
+            kind: 'request-denied',
+            requestId,
+            reason: chat.stream ? 'invalid-request' : 'configuration',
+            modelAlias: chat.model,
+          });
+          return chat.stream
+            ? errorResponse(400, 'invalid_request', requestId)
+            : errorResponse(503, 'route_unavailable', requestId);
+        }
+        return managedResponse(
+          await ports.invokeOwned({
+            route,
+            principal,
+            requestId,
+            request: chat,
+            signal: request.signal,
+          }),
+        );
+      } catch {
+        try {
+          await ports.writeAudit({
+            ...attribution,
+            kind: 'route-unavailable',
+            requestId,
+            modelAlias: chat.model,
+          });
+        } catch {
+          return errorResponse(503, 'audit_unavailable', requestId);
+        }
+        return errorResponse(503, 'route_unavailable', requestId);
+      }
     }
 
     const functionRequest =
@@ -1465,29 +1549,7 @@ export function createChatHandler<T>(
           invokeDirect: (candidate) => ports.invokeDirect(candidate, chat),
         },
       });
-      if (result.status === 'invoked') {
-        return Response.json(projectClientCompletion(result.response), {
-          status: 200,
-          headers: { 'x-request-id': requestId },
-        });
-      }
-      if (result.status === 'denied') {
-        if (result.reason === 'limit') return errorResponse(429, 'limit_exceeded', requestId);
-        if (result.reason === 'secret-unavailable') {
-          return errorResponse(503, 'credential_unavailable', requestId);
-        }
-        return errorResponse(403, 'forbidden', requestId);
-      }
-      if (result.reason === 'provider-failed')
-        return errorResponse(
-          format === 'openrouter' ? (result.upstreamStatus ?? 502) : 502,
-          'upstream_failed',
-          requestId,
-          result.retryAfterSeconds,
-        );
-      if (result.reason === 'usage-unavailable')
-        return errorResponse(503, 'usage_unavailable', requestId);
-      return errorResponse(503, 'audit_unavailable', requestId);
+      return managedResponse(result);
     } catch {
       try {
         await ports.writeAudit({
