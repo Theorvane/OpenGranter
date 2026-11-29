@@ -2,7 +2,11 @@
 
 ## Owned configuration remains separate from client discovery (#641 / THE-17)
 
-The opt-in configuration/publication API requires registered approved HTTPS origins, credential references and exact verified OpenRouter model/final-provider slug mappings. A transport registration is not permission for its final inference provider. Saved or published revisions do not change either client API base, model discovery, adapter dispatch, stream replay, IAM, quota or per-attempt audit/accounting. Existing external-client conformance cases remain authoritative; this persistence slice neither activates the unmerged owned core nor establishes complete compatibility or live operational readiness. See [configuration contract](contracts/owned-route-configuration.md).
+The opt-in configuration/publication API requires registered approved HTTPS origins, credential references and exact verified OpenRouter model/final-provider slug mappings. A transport registration is not permission for its final inference provider. Saved or published revisions do not change either client API base, model discovery, adapter dispatch, stream replay, IAM, quota or per-attempt audit/accounting. Existing external-client conformance cases remain authoritative; this persistence slice neither activates the owned core nor establishes complete compatibility or live operational readiness. See [configuration contract](contracts/owned-route-configuration.md).
+
+## Opt-in owned-routing core (#7 / THE-10)
+
+The exported owned core can select registered OpenRouter and direct transports using the existing adapters. A captured-fetch conformance case verifies a singleton `provider.only`, one fixed model and no `models` fallback array after direct failure, with distinct per-attempt usage and final-provider plus transport-provider IAM. This does not change public request/response fields, model discovery, existing gateway composition or the pinned schema. Full external-client compatibility remains incomplete under #116; HTTP/streaming integration for owned routing and durable reservations are prerequisites. See [contract](contracts/owned-provider-routing.md), [plan](plans/7-owned-provider-routing.md), and `test/owned-routing.test.ts`.
 
 ## Observed upstream timeout statuses (#560)
 
