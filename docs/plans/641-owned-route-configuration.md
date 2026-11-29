@@ -35,7 +35,7 @@
 1. Record plan and shared design choices in Linear before coding.
 2. Add failing API/persistence tests, then minimum validated transactional implementation and migration.
 3. Add authenticated HTTP composition and red/green failure-path tests; update documents and evidence.
-4. Push an issue-numbered PR as verified command-scoped `sjungwon03`, with authorized human DCO and `Assisted-by: Codex`; obtain independent `sjungwon03-ai` review through coordinator.
+4. Push the issue-numbered PR with authorized human DCO and material AI disclosure; obtain independent review through the coordinator.
 - Rollback: stop mounting the opt-in API; retain additive tables/history and the complete 001–015 migration bundle/manifest. Pre-015 binaries with shorter manifests fail the existing history guard against an upgraded database; disabling the endpoint must keep the upgraded runner. Revalidate and republish an older revision using current generation; never delete audit/history or rewrite legacy publication. A COMMIT acknowledgement failure is uncertain: read publication state before retry; do not claim mutation did not happen.
 - Full checks and exact frozen head/review/CI evidence will be recorded before readiness. No merge/deploy is authorized.
 
@@ -49,3 +49,10 @@
 - The already-pinned Zod 4.6.6 validator moved from development-only to runtime dependencies because production `--omit=dev` bundles must load this opt-in API. No package version was upgraded.
 - Acceptance remains fixture API/SQL only; no UI/installed PostgreSQL/live-provider/operational acceptance, gateway activation, external prompt transmission or live Jev use occurred.
 - Independent Code Reviewer item191 / dispatch `ctx_60c582ea0f09` reviewed implementation `da123774901aba15017efbcf866041cce1ff269c` against main `0208e8f4127095bc258e00594a85386520baa1d5` and reported no actionable correctness/security defects in the bounded slice. The reviewer inspected SSO/IAM/body ordering, trusted registry, immutable revisions, CAS/ABA/atomic audit, revalidated rollback/import/migration and privacy, and reused the reported aggregate/55 focused results without rerunning them. Three independent gap experiments passed: invalid UTF-8/producer failure returns fixed 400 without persistence; a trusted-registry exception returns 503 with publication unchanged and no success audit; aborting a stalled upload returns 400 without persistence. This is attributed independent review evidence, not formal GitHub approval or a fresh CI claim. Installed PostgreSQL concurrency, coherent registry provisioning/replacement and UI/runtime activation remain separate acceptance prerequisites. The subsequent evidence-only commit changes this plan and no production/test code.
+
+## THE-20 prerequisite integration — item238
+
+- Owner decision THE-20/a0dbedf0 authorizes sequential prerequisite merges after fresh independent formal review, CI and current rules/thread gates, with no deployment, activation or live experiments. This updates the earlier delivery-authority limitation only.
+- Core #1007 merged to actual main `9fff4b6fe734f698d4fcced9a9c874319082b002` after new exact-head approval and all checks. Integrate that actual main by a normal merge without changing configuration production/tests or original015 SQL. Existing configuration is still opt-in and does not activate inference.
+- Run Node22 `npm run check`, freeze the integrated head and request fresh exact-head review; prior approval cannot authorize this delta. Preserve complete thread pagination and all current strict-base gates before squash.
+- Distinct published reservation015 in #1017 is tracked by [THE-32](https://linear.app/theorvane/issue/THE-32). Preserve both original015 bodies and applied histories with an additive bridge in that prerequisite; never infer unapplied status from an unmerged PR. This configuration integration does not rename or rewrite a migration.
