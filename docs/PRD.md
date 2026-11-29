@@ -2,11 +2,23 @@
 
 An opt-in collector derives timestamped destination health from trusted passive telemetry and an optional non-inference status reader, with explicit administrator policy and no numeric production defaults. Missing/stale/insufficient evidence fails closed; timeout, cancellation and bounded backoff prevent optimistic restoration. Health grants no IAM, capability, quota, monetary or replay authority. Default gateways remain unchanged; provider-specific sources and THE-20 composition remain open. See [plan](plans/1019-automatic-health.md) and [contract](../contracts/automatic-routing-health.md).
 
+## Durable owned-routing reservations (#1016 / THE-18)
+
+An opt-in internal PostgreSQL service enforces explicitly provisioned principal request quotas in epoch-aligned UTC windows and single-currency monetary exposure across every candidate attempt. Administrator-attested ceilings must remain valid through the execution lease; absent policies/bounds deny. Unknown or possibly billed attempts retain liability across expiry and new windows until authoritative evidence establishes final charges. Estimates and provider-reported cost remain separate from settlement evidence. No production cap, gateway activation, billing collection or Jev call is introduced. See [plan](plans/1016-durable-reservations.md) and [contract](../contracts/durable-reservations.md).
+
+## Opt-in owned-route configuration (#641 / THE-17)
+
+Authenticated active SSO humans with explicit configuration permissions can save complete versioned provider/owned-route drafts, read them and separately publish or roll back with revision/generation concurrency control. Credential references, administrator-approved origins and verified model/final-provider mappings are required; research Jev remains disabled/private by default. Explicit legacy import creates a draft only. Saved/published state does not imply runtime readiness, health, quota or gateway activation. UI and operational acceptance remain THE-18/19/20/21 work. See [plan](plans/641-owned-route-configuration.md) and [contract](contracts/owned-route-configuration.md).
+
 ## Explicit history CSV file saves (#642)
 
 An opt-in caller-owned browser adapter starts a fixed-filename UTF-8 CSV download for one already-authorized usage/audit page, preserving server bytes. Dispose with the identity epoch; no automatic fetch, authority or public-entry activation. Download dispatch is not completion. See [plan](plans/642-csv-download.md) and [contract](../contracts/management-csv-download.md).
 
 # OpenGranter Product Requirements
+
+## Owned provider routing direction (#7 / THE-10)
+
+OpenRouter is a registered transport provider alongside direct providers; OpenGranter owns candidate selection and fallback. The default uses administrator priority with stable ID ties; optional strategies cannot widen IAM/capability/health/quota eligibility. The first opt-in core requires reservation infrastructure and retains existing accounting and replay barriers. Persisted configuration, gateway integration and provider/strategy UI remain separate prerequisites; existing public gateways are not switched. Sanhouse Jev is disabled by default and research-only, with separate explicit prompt sharing and deterministic failure fallback. See [plan](plans/7-owned-provider-routing.md), [contract](contracts/owned-provider-routing.md), and [ADR 0009](adr/0009-owned-provider-routing.md), which supersede older route-kind restrictions for the new contract.
 
 ## Reviewed model response source checkpoint (#543)
 
@@ -1580,3 +1592,14 @@ The existing common SQL audit append succeeds only after exactly one own result 
 ## Owned reader scope and terminal cancellation (#1006)
 
 Usage SQL reads copy principal/filter/limit and nested cursor coordinates before awaiting SQL so parameters and post-await validation use one owned scope. The canonical audit reader retains its existing scalar snapshot and gains the original mutation regressions. Usage and audit loading cancellation preserve exact retry scope but do not overwrite reentrant disposal or newer work after transport abort. No endpoint, permission, schema, route, accounting policy or activation changes. See [plan](plans/1006-reader-scope-consolidation.md).
+
+## Preserved prerequisite migration histories (#1016 / THE-32)
+
+Upgrading either published015 history must preserve configuration/publication/audit, usage, reservation intents and unresolved monetary holds without rewriting prior migration checksums or silently resetting databases. The complete trusted bundle supports fresh/014 and both exact015 histories through an additive016 bridge, with unknown or conflicting state denied. Migration does not activate routing, provision production policies or release funds. See [plan](plans/1016-migration-history-bridge.md).
+
+Required schema compatibility is checked transactionally before and after016 and on already016 reopen, preserving all published SQL bytes and retained history. Missing or incompatible required columns, types, defaults and constraints deny migration without repair or a successful016 history insert.
+
+
+## Bounded owned-routing audit projection (#1014)
+
+The existing audit store can project bounded owned-selection-started, owned-selection and owned-denied metadata while retaining principal-scoped audit permissions. This is metadata compatibility with the merged opt-in core, not gateway activation, durable reservation delivery or operational certification. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).

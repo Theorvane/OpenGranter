@@ -1,5 +1,13 @@
 # OpenRouter external-client compatibility
 
+## Owned configuration remains separate from client discovery (#641 / THE-17)
+
+The opt-in configuration/publication API requires registered approved HTTPS origins, credential references and exact verified OpenRouter model/final-provider slug mappings. A transport registration is not permission for its final inference provider. Saved or published revisions do not change either client API base, model discovery, adapter dispatch, stream replay, IAM, quota or per-attempt audit/accounting. Existing external-client conformance cases remain authoritative; this persistence slice neither activates the owned core nor establishes complete compatibility or live operational readiness. See [configuration contract](contracts/owned-route-configuration.md).
+
+## Opt-in owned-routing core (#7 / THE-10)
+
+The exported owned core can select registered OpenRouter and direct transports using the existing adapters. A captured-fetch conformance case verifies a singleton `provider.only`, one fixed model and no `models` fallback array after direct failure, with distinct per-attempt usage and final-provider plus transport-provider IAM. This does not change public request/response fields, model discovery, existing gateway composition or the pinned schema. Full external-client compatibility remains incomplete under #116; HTTP/streaming integration for owned routing and durable reservations are prerequisites. See [contract](contracts/owned-provider-routing.md), [plan](plans/7-owned-provider-routing.md), and `test/owned-routing.test.ts`.
+
 ## Observed upstream timeout statuses (#560)
 
 Nonstream and pre-stream text/function JSON failures on /api/v1 now preserve actual registered HTTP408/504 with matching numeric error.code, after required failed-attempt usage/outcome audit. /v1 retains502/symbolic upstream_failed. Existing other/upstream408 and server-error504 classification, fixed messages/unmapped metadata/request IDs, complete IAM/limits and private missing/possibly-billed accounting remain. Known observed matching metadata alone grants status authority; transport deadlines without a response, unclassified exceptions and malformed/mismatched metadata remain generic502.
@@ -1361,3 +1369,7 @@ The operator command adds isolated official-CLI device login, status and logout 
 ## Required common audit acknowledgement (#780)
 
 Both `/v1/chat/completions` and `/api/v1/chat/completions` now reject malformed required SQL authentication-denial acknowledgements with503 before model, route, limits, usage or upstream work. Valid pg/PGlite identities preserve401. Existing native string codes and OpenRouter numeric codes plus `metadata.opengranter_code` remain unchanged and private. This shared fail-closed control is covered in `test/gateway-audit-acknowledgement.test.ts`; it does not add model/provider support, retries, live-provider certification or a complete compatibility claim. See the [contract](../contracts/gateway-audit-acknowledgement.md).
+
+## Durable reservation recovery metadata (#1016)
+
+The opt-in reservation infrastructure retains the existing complete model/transport/final-provider IAM, audit, usage and no-response-start-replay controls. It does not activate owned routing or change OpenRouter chat/model request, completion or stream schemas. Authorized OpenGranter usage-history projections can additionally contain a fenced crash-recovery record with outcome unknown and latencyMs null; actual provider, numeric usage, estimated cost and provider-reported cost remain absent/unknown rather than fabricated. JSON/CSV/detail boundary regressions preserve these values and existing known-outcome records, alongside the full offline SDK/conformance suite and all six unchanged schema pins. This management accounting extension is not an OpenRouter billing response, provider invoice or claim of complete external-client compatibility. See [contract](../contracts/durable-reservations.md); full #116 and gateway composition THE-20 remain open.

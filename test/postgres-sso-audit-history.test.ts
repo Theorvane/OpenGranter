@@ -7,7 +7,7 @@ import {
   type SsoAuditHistoryAccessEvent,
 } from '../src/gateway/postgres-sso-audit-history.ts';
 import { createSsoAuditHistoryHandler } from '../src/gateway/sso-audit-history-http.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 async function json(response: Response) {
@@ -24,7 +24,7 @@ const jwt = await createSsoAccessTokenFixture();
 const token = await jwt.token();
 async function fixture(hook?: (event: SsoAuditHistoryAccessEvent) => Promise<void>) {
   const db = new PGlite();
-  for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`
     INSERT INTO iam_principals VALUES ('human', 'human', true), ('other', 'human', true);
     INSERT INTO iam_policies VALUES ('allow', 'v1',

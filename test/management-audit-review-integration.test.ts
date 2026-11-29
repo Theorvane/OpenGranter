@@ -6,7 +6,7 @@ import { buildManagementBrowser } from '../scripts/build-management-browser.ts';
 import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
 import { createNodeRequestServer } from '../src/gateway/node-request-server.ts';
 import { createPostgresSsoAuditHistoryHandler } from '../src/gateway/postgres-sso-audit-history-http.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 test('canonical audit artifact reads signed SSO JSON/CSV over actual loopback HTTP and migrated storage with fresh Deny', async () => {
@@ -22,7 +22,7 @@ test('canonical audit artifact reads signed SSO JSON/CSV over actual loopback HT
     const { createAuditReview } = (await import(
       `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
     )) as typeof import('../src/management/audit-review.ts');
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(`INSERT INTO iam_principals VALUES ('human', 'human', true);
       INSERT INTO iam_policies VALUES ('reader', 'v1', '[{"effect":"Allow","actions":["audit:Read"],"resources":["principal:human"]}]');
       INSERT INTO iam_principal_policies VALUES ('human', 'reader');`);

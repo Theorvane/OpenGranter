@@ -24,13 +24,22 @@ async function fixture(run: (path: string, url: URL) => Promise<void>) {
   }
 }
 
-test('default bundle includes every shipped migration in order with unchanged SQL bytes', async () => {
+test('default bundle preserves every shipped SQL body with one explicit historical015 alternative', async () => {
   const loaded = await loadPostgresMigrationSources();
-  assert.equal(loaded.length, names.length);
-  for (const [index, name] of names.entries()) {
+  const canonical = names.filter((name) => name !== '015_durable_reservations.sql');
+  assert.equal(loaded.length, canonical.length);
+  for (const [index, name] of canonical.entries()) {
     assert.deepEqual(loaded[index], {
       version: name.slice(0, 3),
       sql: await readFile(new URL(name, directory), 'utf8'),
+      ...(name === '015_owned_configuration.sql'
+        ? {
+            historicalSql: await readFile(
+              new URL('015_durable_reservations.sql', directory),
+              'utf8',
+            ),
+          }
+        : {}),
     });
   }
 });
@@ -44,7 +53,7 @@ test('trusted deployment directory preserves whitespace and ignores non-SQL note
     await writeFile(join(path, 'README.md'), 'deployment note');
     const loaded = await loadPostgresMigrationSources(url);
     assert.equal(loaded[0]?.sql, sql);
-    assert.equal(loaded.length, names.length);
+    assert.equal(loaded.length, names.length - 1);
   });
 });
 
