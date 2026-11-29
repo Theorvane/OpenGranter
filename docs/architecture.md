@@ -1,5 +1,9 @@
 # Architecture Draft
 
+## Automatic health collector boundary (#1019)
+
+The opt-in server-owned collector captures a fixed destination registry and explicit versioned health policy. Passive ingestion and an abortable sequential status polling loop produce bounded in-memory evidence; source timestamps govern freshness. One pending status read per destination, capped exponential failure backoff and generation fencing prevent overlap or late-response resurrection. No fetcher, inference, secret, ledger or gateway port exists. An injected status reader must use approved non-inference metadata with exact destination scope; integration and source provisioning remain separate. See [contract](../contracts/automatic-routing-health.md) and [plan](plans/1019-automatic-health.md).
+
 ## Durable reservation infrastructure (#1016)
 
 The opt-in service locks a permanent principal-policy row for admission, intent, usage handoff, settlement and recovery. Empty migration tables add no default allowance. Complete candidate exposure, cross-window uncertainty and current-window settled debit are counted with exact decimal arithmetic. Opaque owner tokens fence execution; start intent commits before adapter entry. Handoff composes the existing immutable usage ledger and allowlisted reservation audit into the same existing transaction connection. Expiry/recovery revoke execution and release only never-entered slots. Trusted evidence resolution remains separate from provider reports; overrun is preserved and blocks admission. The service independently applies existing model, transport and final-provider IAM. Authenticated HTTP/stream composition with the merged opt-in core and policy/bound provisioning remain separate work; using only the old core reserve/complete port is insufficient. See [contract](../contracts/durable-reservations.md).

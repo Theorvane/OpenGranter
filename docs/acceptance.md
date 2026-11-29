@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Automatic health evidence (#1019)
+
+Verify missing/insufficient/stale passive samples, explicit ratio and capacity, immutable registry/policy/event capture, future/out-of-order/duplicate rejection and strict content-free records. Status-only and combined modes must enforce required sources without renewing cached timestamps; malformed/failing readers, timeout and cancellation invalidate evidence, cap backoff and fence late completions without overlapping an uncooperative reader. Exercise automatic polling, duplicate-loop refusal, closure and clock rollback. These local library tests do not establish installed provider health, gateway wiring, IAM, capability, budget or operational acceptance. See [contract](../contracts/automatic-routing-health.md) and [plan](plans/1019-automatic-health.md).
+
 ## Durable reservation admission and recovery (#1016)
 
 - Public reservation boundaries reject missing/stale policies or liability attestations, complete-set budget excess, model/transport/final-provider Default or explicit Deny, identity conflicts and duplicate execution. Identical request replay returns state without another execution token.
