@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Automatic health evidence (#1019)
+
+Verify missing/insufficient/stale passive samples, explicit ratio and capacity, immutable registry/policy/event capture, future/out-of-order/duplicate rejection and strict content-free records. Status-only and combined modes must enforce required sources without renewing cached timestamps; malformed/failing readers, timeout and cancellation invalidate evidence, cap backoff and fence late completions without overlapping an uncooperative reader. Exercise automatic polling, duplicate-loop refusal, closure and clock rollback. These local library tests do not establish installed provider health, gateway wiring, IAM, capability, budget or operational acceptance. See [contract](../contracts/automatic-routing-health.md) and [plan](plans/1019-automatic-health.md).
+
 ## Reviewed model response marker removal (#543)
 
 - Independently verify v4 provenance, exactly seven complete optional type/format shapes without nullable:true, and the complete previous v3 digest after restoring those markers. Current structure matching v2 must not allow stale v2/v3 pins.

@@ -1,5 +1,9 @@
 # Architecture Draft
 
+## Automatic health collector boundary (#1019)
+
+The opt-in server-owned collector captures a fixed destination registry and explicit versioned health policy. Passive ingestion and an abortable sequential status polling loop produce bounded in-memory evidence; source timestamps govern freshness. One pending status read per destination, capped exponential failure backoff and generation fencing prevent overlap or late-response resurrection. No fetcher, inference, secret, ledger or gateway port exists. An injected status reader must use approved non-inference metadata with exact destination scope; integration and source provisioning remain separate. See [contract](../contracts/automatic-routing-health.md) and [plan](plans/1019-automatic-health.md).
+
 ## Model-response v4 provenance review (#543)
 
 Use the existing structural projector/fixed-source transport without widening traversal or ignoring nullable keys. Pair the response pin v4 with its validator gate; remove only the seven reviewed markers and refresh its canonical source/projection digests. Restore markers in independent tests to reconstruct the complete previous digest. Other five pin bytes, all runtime source and operational schemas remain unchanged. See [plan](plans/543-model-response-drift.md) and [contract](../contracts/model-response-schema.md#reviewed-version4-checkpoint-543).

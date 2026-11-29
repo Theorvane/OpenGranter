@@ -1,3 +1,7 @@
+## Automatic routing health collection (#1019)
+
+An opt-in collector derives timestamped destination health from trusted passive telemetry and an optional non-inference status reader, with explicit administrator policy and no numeric production defaults. Missing/stale/insufficient evidence fails closed; timeout, cancellation and bounded backoff prevent optimistic restoration. Health grants no IAM, capability, quota, monetary or replay authority. Default gateways remain unchanged; provider-specific sources and THE-20 composition remain open. See [plan](plans/1019-automatic-health.md) and [contract](../contracts/automatic-routing-health.md).
+
 ## Explicit history CSV file saves (#642)
 
 An opt-in caller-owned browser adapter starts a fixed-filename UTF-8 CSV download for one already-authorized usage/audit page, preserving server bytes. Dispose with the identity epoch; no automatic fetch, authority or public-entry activation. Download dispatch is not completion. See [plan](plans/642-csv-download.md) and [contract](../contracts/management-csv-download.md).
