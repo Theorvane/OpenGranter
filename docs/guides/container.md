@@ -16,6 +16,8 @@ Only package metadata, runtime source, bundled SQL migrations and the executable
 
 ## Required deployment bootstrap
 
+The same packaged entry point additionally supports explicit `OPENGRANTER_ROUTING_MODE=owned` with `createOwnedGatewayPorts` under the [service guide](service.md#explicit-owned-routing). Keep the image's default legacy mode unless an administrator explicitly opts in. Existing owned approvals, health, keys, reservations and settlement provisioning are required; no new bootstrap or live acceptance is implied. Supply the mode as an explicit container environment setting alongside the existing bootstrap path. No image-layout change is required because the reviewed runtime source is already included. Local service-artifact tests are not a built-image or base-digest certification.
+
 Supply a trusted, administrator-owned ESM module exporting createGatewayPorts as described in the [service guide](service.md). Return explicit PostgreSQL connection, secret resolver and limits ports; no permissive implementation is bundled. In-container imports must use container paths, for example /app/src/storage/postgres-connection.ts for the connection helper. An externally mounted module does not resolve /app/node_modules through ordinary bare imports: use absolute imports or separately provision its dependencies. Mount any extra configuration/secrets read-only and make them readable only by the required runtime identity. Never bake raw credentials into an image or pass them on the command line.
 
 Example invocation assumes /etc/opengranter contains the deployment-owned module and any required read-only configuration, with appropriate traversal/read permissions for uid1000:

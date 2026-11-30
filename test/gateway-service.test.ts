@@ -52,6 +52,60 @@ function harness(overrides = {}) {
 }
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+test('unknown routing mode fails before loading deployment code', async () => {
+  for (const mode of ['', 'OWNED', 'unexpected']) {
+    const h = harness({ env: { ...env, OPENGRANTER_ROUTING_MODE: mode } });
+    setImmediate(() => h.signals.emit('SIGTERM'));
+    await runGatewayService(h.options);
+    assert.equal(h.imported, 0);
+    assert.equal(h.starts, 0);
+    assert.deepEqual(h.exits, [1]);
+    assert.deepEqual(h.messages, ['Gateway configuration invalid']);
+  }
+});
+
+test('explicit owned mode never invokes legacy bootstrap or falls back', async () => {
+  let legacyFactories = 0;
+  const h = harness({
+    env: { ...env, OPENGRANTER_ROUTING_MODE: 'owned' },
+    loadModule: async () => ({
+      createGatewayPorts: () => {
+        legacyFactories++;
+        return ports;
+      },
+    }),
+  });
+  setImmediate(() => h.signals.emit('SIGTERM'));
+  await runGatewayService(h.options);
+  assert.equal(legacyFactories, 0);
+  assert.equal(h.starts, 0);
+  assert.deepEqual(h.exits, [1]);
+  assert.deepEqual(h.messages, ['Gateway startup unavailable']);
+});
+
+test('owned bootstrap requires every reviewed infrastructure port before opening resources', async () => {
+  const owned = {
+    openConnection() {
+      throw new Error('Must not open');
+    },
+    loadRuntimeApproval() {},
+    readHealth() {},
+    resolveSecret() {},
+    resolveEvidence() {},
+    bindingKey: { id: 'fixture', key: Buffer.alloc(32, 42) },
+  };
+  for (const key of Object.keys(owned)) {
+    const h = harness({
+      env: { ...env, OPENGRANTER_ROUTING_MODE: 'owned' },
+      loadModule: async () => ({ createOwnedGatewayPorts: () => ({ ...owned, [key]: undefined }) }),
+    });
+    await runGatewayService(h.options);
+    assert.equal(h.starts, 0);
+    assert.deepEqual(h.exits, [1]);
+    assert.deepEqual(h.messages, ['Gateway startup unavailable']);
+  }
+});
+
 test('service validates configuration before loading trusted code', async () => {
   assert.deepEqual(parseGatewayServiceConfig(env), {
     modulePath: '/trusted/bootstrap.ts',

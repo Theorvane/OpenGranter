@@ -1,5 +1,10 @@
 # Architecture Draft
 
+## Installed owned composition (#1037 / THE-53)
+
+The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
+
+
 ## Owned text stream composition (#1023 / THE-36)
 
 The owned lifecycle supplies authorized direct/OpenRouter attempts to shared text delivery checks and the existing bounded HTTP coordinator. It never nests a second routing executor. Runtime capability is mode-specific and captured in the existing immutable request/approval binding; final usage/DONE follows real handoff, required audit, current authority and active completion. Client cancellation aborts upstream and pending output, retaining uncertain usage/liability without replay. Function streams/tool continuations and operational provisioning remain separate. See [plan](plans/1023-owned-text-stream.md) and [contract](../contracts/owned-runtime-gateway.md).
