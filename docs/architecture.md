@@ -4,6 +4,9 @@
 
 The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
 
+## Configuration revision navigation (#641 / THE-48)
+
+The opt-in configuration read service exposes bounded descending keyset metadata pages under the existing active-human SSO, explicit ReadConfiguration policy and mandatory audit transaction. Only numeric revision IDs and creation times are selected; list reads do not load configuration JSON or registry secrets. Cursors carry a validated page size and existing revision position, grant no authority and provide no multi-page snapshot guarantee. The management panel replaces each page, invalidates stale controls and requires an exact revision read to obtain current publication CAS metadata. No schema migration, write grant, provisioning, gateway activation or runtime-readiness claim is added. See [plan](plans/641-configuration-revision-navigation.md) and [contract](contracts/owned-route-configuration.md).
 
 ## Owned text stream composition (#1023 / THE-36)
 

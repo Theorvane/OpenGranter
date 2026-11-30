@@ -260,6 +260,47 @@ export function readOwnedConfiguration(
 ) {
   return execute(request, 'read', { revision }, (value) => read(value, revision), signal);
 }
+export interface ConfigurationRevisionPage {
+  readonly revisions: readonly { readonly revision: number; readonly createdAtMs: number }[];
+  readonly nextCursor: string | null;
+}
+export function listOwnedConfigurationRevisions(
+  request: CatalogRequest,
+  cursor: string | null,
+  signal: AbortSignal,
+) {
+  return execute(
+    request,
+    'read',
+    { view: 'revisions', limit: 20, cursor },
+    (value): ConfigurationRevisionPage => {
+      const row = object(value);
+      keys(row, ['revisions', 'nextCursor']);
+      if (!Array.isArray(row.revisions) || row.revisions.length > 20) throw new Error();
+      let previous =
+        cursor === null
+          ? Number.POSITIVE_INFINITY
+          : Number(/^v1:20:([1-9][0-9]*)$/u.exec(cursor)?.[1]);
+      if (Number.isNaN(previous)) throw new Error();
+      const revisions = row.revisions.map((value) => {
+        const item = object(value);
+        keys(item, ['revision', 'createdAtMs']);
+        const revision = integer(item.revision, 1);
+        if (revision >= previous) throw new Error();
+        previous = revision;
+        return { revision, createdAtMs: integer(item.createdAtMs, 0) };
+      });
+      const last = revisions.at(-1);
+      if (
+        row.nextCursor !== null &&
+        (revisions.length !== 20 || !last || row.nextCursor !== `v1:20:${last.revision}`)
+      )
+        throw new Error();
+      return { revisions, nextCursor: row.nextCursor === null ? null : String(row.nextCursor) };
+    },
+    signal,
+  );
+}
 export function publishOwnedConfiguration(
   request: CatalogRequest,
   revision: number,
