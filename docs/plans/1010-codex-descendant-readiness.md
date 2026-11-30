@@ -1,5 +1,14 @@
 # Codex descendant fixture readiness
 
+## November 30 current-main refresh
+
+- Resume existing PR #1018 and branch from historical head `47df603b879b2a9fc9d21318935de8c3c6deccae`; do not reuse its historical checks or COMMENT as refreshed-head certification.
+- Freeze current main `c7b1ea8c1a0b91868c4aaedc6f29bc9cf29f20f3` and merge it without rewriting branch history. Main has no intervening changes to the Codex authentication implementation or test; retain the test and its termination/storage-lock assertions byte for byte.
+- Authority checked independently: original owner room message `b3b89d64-db28-4223-a0bc-41becfdecc3c`, recorded November 29 at 13:32:53 UTC in the OpenGranter TF transcript, approves all three pending decisions; item238 records the prerequisite current-code integration, independent review and CI gate. This worker's narrower November 30 dispatch authorizes refresh and validation only, with no implementation-worker approval or merge of the PR.
+- Effective main rules require an up-to-date `check`, one approval and resolved review threads; preserve these gates and request a fresh independent `sjungwon03-ai` exact-head review through the coordinator after new CI completes.
+- No new product behavior or domain decision is proposed. Historical RED/GREEN below remains evidence for the unchanged fixture correction; refresh validation must run the focused Linux auth suite and required full checks against the newly integrated source, then record actual results and limitations in English. No production changes, live calls, deployment or activation are in scope.
+- Fresh full Linear context has no hold or additional dependency for this fixture refresh; THE-24 remains In Review and must not be marked Done. New checks and independent review are pending at preparation.
+
 ## Issue and problem
 
 - Issue: [#1010](https://github.com/Theorvane/OpenGranter/issues/1010), Linear THE-24.
