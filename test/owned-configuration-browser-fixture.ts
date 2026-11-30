@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { createManagementBrowserServer } from '../src/management/browser-http.ts';
 
 export async function startOwnedConfigurationPreview() {
   const javascript = await build({
@@ -31,6 +32,16 @@ export async function startOwnedConfigurationPreview() {
           if (mode === 'revoked') return new Response(null,{status:401});
           if (mode === 'unavailable') return new Response(null,{status:503});
           const input = JSON.parse(init.body);
+          if (input.view === 'approved-registry') {
+            if (mode === 'registration-denied') return new Response(null, {status:403});
+            return Response.json({registry:{version:'fixture-v1',providers:configuration.providers,mappings:configuration.routes.flatMap(route => route.candidates.map(candidate => ({alias:route.alias,transportProviderId:candidate.transportProviderId,providerId:candidate.providerId,upstreamModelId:candidate.upstreamModelId,providerSlug:candidate.providerSlug,verified:true})))}});
+          }
+          if (path.endsWith('/create')) {
+            if (mode === 'save-unavailable') return new Response(null, {status:503});
+            configuration.providers = input.configuration.providers;
+            configuration.routes = input.configuration.routes;
+            return Response.json({revision:3},{status:201});
+          }
           if (path.endsWith('/publish')) {
             if (mode === 'conflict') return new Response(null,{status:409});
             publication = {revision:input.revision,generation:publication.generation+1};
@@ -48,18 +59,22 @@ export async function startOwnedConfigurationPreview() {
   });
   const source = javascript.outputFiles[0]?.text;
   if (!source) throw new Error('Preview build failed');
-  const server = createServer((request, response) => {
-    response.setHeader('cache-control', 'no-store');
-    if (request.url === '/app.js') {
-      response.setHeader('content-type', 'application/javascript');
-      response.end(source);
-    } else {
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owned configuration fixture</title></head><body><h1>Local fixture preview</h1><p>Synthetic data only. This preview does not authenticate or change production configuration.</p><main id="app"></main><script type="module" src="/app.js"></script></body></html>',
-      );
-    }
+  const assets = createManagementBrowserServer({
+    javascript: source,
+    application: async () => new Response(null, { status: 404 }),
   });
+  await new Promise<void>((resolve) => assets.listen(0, '127.0.0.1', resolve));
+  const assetAddress = assets.address();
+  if (!assetAddress || typeof assetAddress === 'string') throw new Error('Assets unavailable');
+  const server = createServer(async (request, response) => {
+    response.setHeader('cache-control', 'no-store');
+    const path = request.url?.startsWith('/management/') ? request.url : '/management/';
+    const upstream = await fetch(`http://127.0.0.1:${assetAddress.port}${path}`);
+    for (const [key, value] of upstream.headers) response.setHeader(key, value);
+    response.statusCode = upstream.status;
+    response.end(Buffer.from(await upstream.arrayBuffer()));
+  });
+  server.on('close', () => assets.close());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Preview unavailable');
