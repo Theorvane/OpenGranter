@@ -45,7 +45,7 @@ export async function startOwnedConfigurationPreview() {
           }
           if (input.view === 'approved-registry') {
             if (mode === 'registration-denied') return new Response(null, {status:403});
-            return Response.json({registry:{version:'fixture-v1',providers:configuration.providers,mappings:configuration.routes.flatMap(route => route.candidates.map(candidate => ({alias:route.alias,transportProviderId:candidate.transportProviderId,providerId:candidate.providerId,upstreamModelId:candidate.upstreamModelId,providerSlug:candidate.providerSlug,verified:true})))}});
+            return Response.json({registry:{version:'fixture-v1',providers:configuration.providers,mappings:mode === 'copy-blocked' ? [] : configuration.routes.flatMap(route => route.candidates.map(candidate => ({alias:route.alias,transportProviderId:candidate.transportProviderId,providerId:candidate.providerId,upstreamModelId:candidate.upstreamModelId,providerSlug:candidate.providerSlug,verified:true})))}});
           }
           if (path.endsWith('/create')) {
             if (mode === 'save-unavailable') return new Response(null, {status:503});

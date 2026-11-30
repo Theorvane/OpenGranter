@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mountSessionManagementOperations } from '../src/management/operations-session.ts';
+import {
+  type RegistrationConfiguration,
+  registrationDisplay,
+} from '../src/management/owned-configuration-client.ts';
 import { mountOwnedConfigurationPanel } from '../src/management/owned-configuration-panel.ts';
+import { mountConfigurationRegistration } from '../src/management/owned-configuration-registration.ts';
 import { tick } from './account-token-dom-fixture.ts';
 import { Element, nodes, text } from './canonical-catalog-dom-fixture.ts';
 
@@ -27,6 +32,305 @@ function button(root: Element, label: string) {
   const result = nodes(root).find((node) => node.tag === 'button' && node.textContent === label);
   assert.ok(result, `Missing ${label}: ${text(root)}`);
   return result;
+}
+
+const copiedConfiguration = {
+  schemaVersion: 1,
+  providers: [provider, { ...provider, id: 'unused' }],
+  routes: [
+    {
+      id: 'stable-route',
+      alias: 'chat',
+      strategy: 'administrator-priority',
+      candidates: [
+        {
+          id: 'stable-candidate',
+          transportProviderId: 'direct',
+          providerId: 'direct',
+          upstreamModelId: 'z-model',
+          providerSlug: null,
+          priority: -17,
+        },
+      ],
+      research: { enabled: false, environment: 'research', sharePrompt: true },
+    },
+  ],
+} satisfies RegistrationConfiguration;
+async function copiedEditor(
+  options: {
+    registry?: unknown;
+    discoveryStatus?: number;
+    createStatus?: number;
+    enter?: boolean;
+  } = {},
+) {
+  const root = new Element();
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const panel = mountOwnedConfigurationPanel(root, async (path, init) => {
+    const body = JSON.parse(String(init.body));
+    calls.push({ path, body });
+    if (body.view === 'revisions')
+      return Response.json({ revisions: [{ revision: 2, createdAtMs: 0 }], nextCursor: null });
+    if (body.view === 'approved-registry')
+      return Response.json(
+        {
+          registry: options.registry ?? {
+            ...registry,
+            providers: copiedConfiguration.providers.map((p) => ({
+              ...p,
+              credentialRef: 'rotated-reference',
+            })),
+          },
+        },
+        { status: options.discoveryStatus ?? 200 },
+      );
+    if (path.endsWith('/create'))
+      return options.createStatus
+        ? new Response('private-error', { status: options.createStatus })
+        : Response.json({ revision: 9 }, { status: 201 });
+    return Response.json({
+      publication: { revision: 2, generation: 4 },
+      ...(body.revision ? { configuration: copiedConfiguration, provenance: null } : {}),
+    });
+  });
+  await tick();
+  const input = nodes(root).find((n) => n.tag === 'input');
+  assert.ok(input);
+  input.value = '2';
+  button(root, 'Read saved revision').listeners.click?.();
+  await tick();
+  const copy = button(root, 'Copy revision 2 to draft');
+  if (options.enter !== false) {
+    copy.listeners.click?.();
+    await tick();
+  }
+  return { root, calls, panel, copy };
+}
+for (const transition of ['list', 'read', 'refresh', 'dispose']) {
+  test(`old copy control is inert after ${transition}`, async () => {
+    const { root, panel, calls, copy } = await copiedEditor({ enter: false });
+    if (transition === 'list') button(root, 'Load saved revisions').listeners.click?.();
+    if (transition === 'refresh') button(root, 'Refresh publication').listeners.click?.();
+    if (transition === 'read') {
+      const input = nodes(root).find((n) => n.tag === 'input');
+      assert.ok(input);
+      input.value = '3';
+      button(root, 'Read saved revision').listeners.click?.();
+    }
+    if (transition === 'dispose') panel.dispose();
+    copy.listeners.click?.();
+    await tick();
+    const count = calls.length;
+    copy.listeners.click?.();
+    await tick();
+    assert.equal(calls.length, count);
+    assert.ok(!calls.some((call) => call.body.view === 'approved-registry'));
+    panel.dispose();
+  });
+}
+test('copied seed is isolated, erased on identity teardown and ignores late discovery', async () => {
+  const root = new Element();
+  const seed = registrationDisplay(copiedConfiguration);
+  let release!: (response: Response) => void;
+  let signal: AbortSignal | undefined;
+  let saves = 0;
+  const editor = mountConfigurationRegistration(
+    root,
+    async (_path, init) => {
+      signal = init.signal as AbortSignal;
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    },
+    {
+      saved() {
+        saves++;
+      },
+      denied() {
+        assert.fail('late denial');
+      },
+      cancel() {},
+    },
+    { revision: 2, configuration: seed },
+  );
+  editor.dispose();
+  assert.equal(signal?.aborted, true);
+  release(Response.json({ registry }));
+  await tick();
+  assert.equal(text(root).trim(), '');
+  assert.equal(saves, 0);
+});
+for (const changed of [
+  'none',
+  'alias',
+  'transportProviderId',
+  'providerId',
+  'upstreamModelId',
+  'providerSlug',
+]) {
+  test(`OpenRouter copy requires exact approved mapping: ${changed}`, async () => {
+    const root = new Element();
+    const providers = ['router', 'other-router'].map((id) => ({
+      id,
+      kind: 'openrouter',
+      origin: 'https://router.example',
+      credentialRef: 'synthetic-current-reference',
+    }));
+    const candidate = {
+      id: 'stable-router',
+      transportProviderId: 'router',
+      providerId: 'final-vendor',
+      upstreamModelId: 'vendor/model',
+      providerSlug: 'vendor',
+      priority: 8,
+    };
+    const configuration: RegistrationConfiguration = {
+      schemaVersion: 1,
+      providers,
+      routes: [
+        {
+          id: 'non-alias-id',
+          alias: 'chat',
+          strategy: 'administrator-priority',
+          candidates: [candidate],
+          research: { enabled: false, environment: 'research', sharePrompt: true },
+        },
+      ],
+    };
+    const mapping = {
+      alias: 'chat',
+      transportProviderId: 'router',
+      providerId: 'final-vendor',
+      upstreamModelId: 'vendor/model',
+      providerSlug: 'vendor',
+      verified: true,
+    };
+    if (changed !== 'none')
+      mapping[changed as keyof Omit<typeof mapping, 'verified'>] =
+        changed === 'transportProviderId' ? 'other-router' : 'changed';
+    let created: unknown;
+    const editor = mountConfigurationRegistration(
+      root,
+      async (path, init) => {
+        if (path.endsWith('/create')) {
+          created = JSON.parse(String(init.body));
+          return Response.json({ revision: 7 }, { status: 201 });
+        }
+        return Response.json({ registry: { version: 'fresh', providers, mappings: [mapping] } });
+      },
+      {
+        saved() {},
+        denied() {
+          assert.fail('unexpected denial');
+        },
+        cancel() {},
+      },
+      { revision: 2, configuration: registrationDisplay(configuration) },
+    );
+    await tick();
+    if (changed === 'none') {
+      button(root, 'Save new revision').listeners.click?.();
+      await tick();
+      assert.deepEqual(created, {
+        configuration: {
+          ...configuration,
+          routes: configuration.routes.map((route) => ({
+            ...route,
+            research: { ...route.research, sharePrompt: false },
+          })),
+        },
+      });
+    } else {
+      assert.match(text(root), /Copy blocked/);
+      assert.ok(!nodes(root).some((n) => n.textContent === 'Save new revision'));
+    }
+    assert.doesNotMatch(text(root), /synthetic-current-reference/);
+    editor.dispose();
+  });
+}
+test('copy preserves exact identities and membership, resets consent and uses current references without lineage', async () => {
+  const { root, calls, panel, copy } = await copiedEditor();
+  assert.match(text(root), /Source revision: 2/);
+  assert.match(text(root), /consent.*reset/i);
+  assert.doesNotMatch(text(root), /rotated-reference|fixture-reference/);
+  const count = calls.length;
+  copy.listeners.click?.();
+  assert.equal(calls.length, count);
+  button(root, 'Save new revision').listeners.click?.();
+  await tick();
+  assert.deepEqual(calls.find((c) => c.path.endsWith('/create'))?.body, {
+    configuration: {
+      ...copiedConfiguration,
+      providers: copiedConfiguration.providers.map((p) => ({
+        ...p,
+        credentialRef: 'rotated-reference',
+      })),
+      routes: copiedConfiguration.routes.map((r) => ({
+        ...r,
+        research: { ...r.research, sharePrompt: false },
+      })),
+    },
+  });
+  assert.doesNotMatch(text(root), /Source revision/);
+  assert.ok(!calls.some((c) => c.path.endsWith('/publish')));
+  assert.ok(!nodes(root).some((n) => n.textContent === 'Copy revision 9 to draft'));
+  panel.dispose();
+});
+for (const change of ['missing-provider', 'kind', 'origin', 'mapping', 'slug', 'unused-provider']) {
+  test(`copy blocks the entire draft for changed ${change}`, async () => {
+    const fresh = structuredClone({ ...registry, providers: copiedConfiguration.providers });
+    if (change === 'missing-provider') fresh.providers = [];
+    if (change === 'unused-provider') fresh.providers = [provider];
+    if (change === 'kind') fresh.providers[0]!.kind = 'anthropic';
+    if (change === 'origin') fresh.providers[0]!.origin = 'https://changed.example';
+    if (change === 'mapping')
+      fresh.mappings = fresh.mappings.filter((m) => m.upstreamModelId !== 'z-model');
+    const discovery =
+      change === 'slug'
+        ? { ...fresh, mappings: fresh.mappings.map((m) => ({ ...m, providerSlug: 'changed' })) }
+        : fresh;
+    const { root, calls, panel } = await copiedEditor({ registry: discovery });
+    assert.match(text(root), /Copy blocked/);
+    assert.ok(!nodes(root).some((n) => n.textContent === 'Save new revision'));
+    assert.doesNotMatch(text(root), /stable-candidate|fixture-reference/);
+    assert.ok(!calls.some((c) => c.path.endsWith('/create')));
+    panel.dispose();
+  });
+}
+test('copy allows explicit re-consent without enabling Jev', async () => {
+  const { root, calls, panel } = await copiedEditor();
+  button(root, 'Record prompt-sharing consent').listeners.click?.();
+  button(root, 'Save new revision').listeners.click?.();
+  await tick();
+  const body = calls.find((c) => c.path.endsWith('/create'))?.body;
+  assert.ok(body);
+  assert.deepEqual((body.configuration as typeof copiedConfiguration).routes[0]?.research, {
+    enabled: false,
+    environment: 'research',
+    sharePrompt: true,
+  });
+  panel.dispose();
+});
+for (const status of [401, 403, 422, 503]) {
+  for (const phase of ['discovery', 'create'] as const)
+    test(`copied draft handles ${phase} ${status} without retry or private errors`, async () => {
+      const { root, calls, panel } = await copiedEditor(
+        phase === 'discovery' ? { discoveryStatus: status } : { createStatus: status },
+      );
+      if (phase === 'create') {
+        const save = button(root, 'Save new revision');
+        save.listeners.click?.();
+        await tick();
+        save.listeners.click?.();
+      }
+      assert.doesNotMatch(text(root), /private-error|stable-candidate|rotated-reference/);
+      assert.ok(!nodes(root).some((n) => n.textContent === 'Save new revision'));
+      assert.equal(
+        calls.filter((c) => c.path.endsWith('/create')).length,
+        phase === 'create' ? 1 : 0,
+      );
+      panel.dispose();
+    });
 }
 test('first registration uses approved references, saves without publication and ignores detached save', async () => {
   const root = new Element();

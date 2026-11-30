@@ -18,7 +18,12 @@ export function mountConfigurationRegistration(
     denied(state: 'denied' | 'unauthenticated'): void;
     cancel(): void;
   },
+  source?: { readonly revision: number; readonly configuration: ConfigurationDisplay },
 ) {
+  // Only the already bounded display projection crosses from the saved viewer.
+  let seed = source ? structuredClone(source.configuration) : undefined;
+  let sourceRevision = source?.revision;
+  source = undefined;
   let stopped = false;
   let epoch = 0;
   let pending: AbortController | undefined;
@@ -53,6 +58,13 @@ export function mountConfigurationRegistration(
         'This is a complete replacement configuration, not a patch. Omitted routes will be absent from the new revision. Saving appends an immutable revision and does not publish or activate it. Runtime readiness: unknown.',
       ),
     );
+    if (sourceRevision !== undefined)
+      section.append(
+        element(
+          'p',
+          `Source revision: ${sourceRevision}. Jev prompt-sharing consent reset; all copied routes start private, disabled and research-only. This label is not saved.`,
+        ),
+      );
     const active = () => !stopped && !pending && epoch === turn;
     const button = (label: string, run: () => void) => {
       const node = element('button', label);
@@ -277,16 +289,22 @@ export function mountConfigurationRegistration(
           }));
           const configuration: RegistrationConfiguration = {
             schemaVersion: 1,
-            providers: registry.providers.filter((provider) =>
-              routes.some((route) =>
-                route.candidates.some((candidate) => candidate.transportProviderId === provider.id),
-              ),
+            providers: registry.providers.filter(
+              (provider) =>
+                copiedProviderIds.has(provider.id) ||
+                routes.some((route) =>
+                  route.candidates.some(
+                    (candidate) => candidate.transportProviderId === provider.id,
+                  ),
+                ),
             ),
             routes: configuredRoutes,
           };
           const display = registrationDisplay(configuration);
           const controller = new AbortController();
           pending = controller;
+          sourceRevision = undefined;
+          copiedProviderIds.clear();
           registry = undefined;
           routes = [];
           priorities.clear();
@@ -317,22 +335,70 @@ export function mountConfigurationRegistration(
     if (!pending) status.focus();
   }
   pending = new AbortController();
+  const copiedProviderIds = new Set<string>();
   const controller = pending;
   render('Loading approved registry choices…');
   void readRegistrationRegistry(request, controller.signal).then((result) => {
     if (stopped || pending !== controller) return;
     pending = undefined;
     if (result.state === 'ready') {
+      if (seed) {
+        const fresh = result.data;
+        const approved =
+          seed.providers.every((provider) =>
+            fresh.providers.some(
+              (current) =>
+                current.id === provider.id &&
+                current.kind === provider.kind &&
+                current.origin === provider.origin,
+            ),
+          ) &&
+          seed.routes.every((route) =>
+            route.candidates.every((candidate) =>
+              fresh.mappings.some(
+                (mapping) =>
+                  mapping.alias === route.alias &&
+                  mapping.transportProviderId === candidate.transportProviderId &&
+                  mapping.providerId === candidate.providerId &&
+                  mapping.upstreamModelId === candidate.upstreamModelId &&
+                  mapping.providerSlug === candidate.providerSlug,
+              ),
+            ),
+          );
+        if (!approved) {
+          seed = undefined;
+          sourceRevision = undefined;
+          render(
+            'Copy blocked: source destinations no longer match current approvals. No draft or choices retained. Cancel and refresh, or create a blank revision.',
+            true,
+          );
+          return;
+        }
+        for (const provider of seed.providers) copiedProviderIds.add(provider.id);
+        routes = seed.routes.map((route) => ({
+          id: route.id,
+          alias: route.alias,
+          strategy: route.strategy,
+          candidates: route.candidates.map((candidate) => ({ ...candidate })),
+          research: { enabled: false, environment: 'research', sharePrompt: false },
+        }));
+        seed = undefined;
+      }
       registry = result.data;
       render('Select approved routes. All routes start with private, disabled research settings.');
       return;
     }
+    const copying = sourceRevision !== undefined;
+    seed = undefined;
+    sourceRevision = undefined;
     if (result.state === 'denied' || result.state === 'unauthenticated') {
       actions.denied(result.state);
       return;
     }
     render(
-      'Approved registry unavailable. No choices or draft retained. Cancel and refresh before trying again.',
+      copying
+        ? 'Copy blocked: approved registry unavailable or invalid. No choices or draft retained. Cancel and refresh before trying again.'
+        : 'Approved registry unavailable. No choices or draft retained. Cancel and refresh before trying again.',
       true,
     );
   });
@@ -343,6 +409,9 @@ export function mountConfigurationRegistration(
       pending?.abort();
       pending = undefined;
       registry = undefined;
+      seed = undefined;
+      sourceRevision = undefined;
+      copiedProviderIds.clear();
       routes = [];
       priorities.clear();
       clearFields();
