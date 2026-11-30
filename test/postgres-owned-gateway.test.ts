@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay, setImmediate as immediate } from 'node:timers/promises';
+import { createOpenRouter } from '@openrouter/ai-sdk-provider';
+import { APICallError, generateText, stepCountIs, streamText, tool } from 'ai';
 import OpenAI from 'openai';
+import { z } from 'zod';
 import { createNodeRequestServer } from '../src/gateway/node-request-server.ts';
 import {
   createPostgresOwnedChatHandler,
@@ -321,6 +324,407 @@ const functionBody = () => ({
   ...requestBody(),
   tools: [{ type: 'function', function: { name: 'weather', parameters: { type: 'object' } } }],
 });
+
+// Actual installed consumer over the owned authenticated socket, never the delegated handler.
+function ownedAiSdk(f: Awaited<ReturnType<typeof fixture>>, base: string, token = f.issued.token) {
+  let calls = 0;
+  const provider = createOpenRouter({
+    apiKey: token,
+    baseURL: `${f.origin}${base}`,
+    fetch: async (input, init) => {
+      const url = new URL(
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      );
+      assert.equal(url.origin, f.origin);
+      assert.equal(url.pathname, `${base}/chat/completions`);
+      assert.ok(++calls <= 2, 'Unexpected SDK retry or continuation');
+      return fetch(input, init);
+    },
+  });
+  return { model: provider.chat('chat'), calls: () => calls };
+}
+
+async function consumeOwnedAiSdk(
+  f: Awaited<ReturnType<typeof fixture>>,
+  base: string,
+  stream: boolean,
+  token = f.issued.token,
+) {
+  const sdk = ownedAiSdk(f, base, token);
+  const options = {
+    model: sdk.model,
+    prompt: 'PRIVATE SDK PROMPT',
+    tools: {
+      weather: tool({ inputSchema: z.object({}), execute: async () => 'PRIVATE TOOL RESULT' }),
+    },
+    maxRetries: 0,
+    abortSignal: AbortSignal.timeout(10000),
+  };
+  if (!stream) return generateText(options);
+  const result = streamText({ ...options, onError: () => {} });
+  for await (const part of result.fullStream) if (part.type === 'error') throw part.error;
+  return result.text;
+}
+
+for (const base of ['/v1', '/api/v1'])
+  for (const stream of [false, true]) {
+    for (const denial of [
+      'authentication',
+      'default',
+      'model:chat',
+      'provider:direct',
+      'provider:router',
+      'provider:final-openai',
+      'quota',
+      'capability',
+      'expired',
+      'audit',
+    ] as const)
+      test(`owned AI SDK denial ${denial} ${base} stream=${stream}`, {
+        timeout: 15000,
+      }, async () => {
+        const f = await fixture({ functions: true, stream });
+        try {
+          if (denial.startsWith('provider:')) {
+            const router = denial !== 'provider:direct';
+            await f.publish({
+              ...f.configuration,
+              routes: f.configuration.routes.map((r) => ({
+                ...r,
+                candidates: r.candidates.filter(
+                  (c) => (c.transportProviderId === 'router') === router,
+                ),
+              })),
+            });
+          }
+          if (denial === 'default' || denial.includes(':'))
+            await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+              JSON.stringify(
+                denial === 'default'
+                  ? []
+                  : [...allow, { effect: 'Deny', actions: ['llm:*'], resources: [denial] }],
+              ),
+            ]);
+          if (denial === 'quota') await f.db.exec('UPDATE reservation_principals SET blocked=true');
+          if (denial === 'expired') f.setNow(10001);
+          if (denial === 'capability')
+            f.updateApproval((a) => {
+              for (const entry of a.entries as Record<string, unknown>[])
+                entry.capability = stream ? 'text-stream-v1' : 'nonstream-text-v1';
+            });
+          if (denial === 'audit') f.failAudit(undefined, 'intent');
+          await assert.rejects(
+            consumeOwnedAiSdk(
+              f,
+              base,
+              stream,
+              denial === 'authentication' ? 'fixture-invalid-token' : f.issued.token,
+            ),
+            (error: unknown) => {
+              assert.ok(APICallError.isInstance(error));
+              assert.equal(
+                error.statusCode,
+                denial === 'authentication'
+                  ? 401
+                  : denial === 'quota'
+                    ? 429
+                    : denial === 'capability'
+                      ? 400
+                      : denial === 'expired' || denial === 'audit'
+                        ? 503
+                        : 403,
+              );
+              return true;
+            },
+          );
+          assert.equal(f.contacts.length, 0);
+          assert.equal(f.secrets.length, 0);
+          assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 0);
+          assert.doesNotMatch(
+            JSON.stringify((await f.db.query('SELECT * FROM gateway_audit_events')).rows),
+            /PRIVATE|fixture-invalid-token|secret:/,
+          );
+        } finally {
+          await f.close();
+        }
+      });
+
+    for (const failure of ['audit', 'expiry', 'malformed'] as const)
+      test(`owned AI SDK post-response ${failure} ${base} stream=${stream} never replays`, {
+        timeout: 15000,
+      }, async () => {
+        const f = await fixture({ functions: true, stream });
+        try {
+          f.setFetcher(async (url, init) => {
+            f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+            if (failure === 'expiry') f.setNow(10001);
+            if (failure === 'malformed') {
+              if (!stream) return Response.json({ ...functionCompletion(), choices: [] });
+              const valid = await functionResponse().text();
+              return new Response(
+                valid.slice(0, valid.indexOf('\n\n') + 2) + 'data: {"invalid":true}\n\n',
+                { headers: { 'content-type': 'text/event-stream' } },
+              );
+            }
+            return stream ? functionResponse() : Response.json(functionCompletion());
+          });
+          if (failure === 'audit') f.failAudit(undefined, 'completed');
+          await assert.rejects(consumeOwnedAiSdk(f, base, stream));
+          assert.equal(f.contacts.length, 1);
+          const usage = (await f.db.query('SELECT record FROM usage_records')).rows as {
+            record: { outcome: string };
+          }[];
+          assert.equal(usage.length, 1);
+          if (failure === 'malformed') assert.equal(usage[0]?.record.outcome, 'unknown');
+          assert.ok(
+            (
+              await f.db.query(
+                'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+              )
+            ).rows.length,
+          );
+        } finally {
+          await f.close();
+        }
+      });
+  }
+
+for (const base of ['/v1', '/api/v1']) {
+  for (const functions of [false, true])
+    test(`owned AI SDK cancellation ${base} functions=${functions} preserves unknown without replay`, {
+      timeout: 15000,
+    }, async () => {
+      const f = await fixture({ stream: true, functions });
+      try {
+        let cancelled = false;
+        const valid = await (functions ? functionResponse() : textResponse()).text();
+        f.setFetcher(async (url, init) => {
+          f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+          return new Response(
+            new ReadableStream({
+              start(c) {
+                c.enqueue(new TextEncoder().encode(valid.slice(0, valid.indexOf('\n\n') + 2)));
+              },
+              cancel() {
+                cancelled = true;
+              },
+            }),
+            { headers: { 'content-type': 'text/event-stream' } },
+          );
+        });
+        const cancellation = new AbortController();
+        const sdk = ownedAiSdk(f, base);
+        const result = streamText({
+          model: sdk.model,
+          prompt: 'PRIVATE SDK PROMPT',
+          maxRetries: 0,
+          abortSignal: AbortSignal.any([cancellation.signal, AbortSignal.timeout(10000)]),
+          onError: () => {},
+          ...(functions
+            ? {
+                tools: {
+                  weather: tool({
+                    inputSchema: z.object({}),
+                    execute: async (): Promise<string> =>
+                      assert.fail('Incomplete call must not execute'),
+                  }),
+                },
+              }
+            : {}),
+        });
+        let delivered = false;
+        for await (const part of result.fullStream) {
+          if (part.type === 'text-delta' || part.type === 'tool-input-start') {
+            delivered = true;
+            cancellation.abort();
+          }
+        }
+        assert.equal(delivered, true);
+        for (
+          let i = 0;
+          i < 100 && !(await f.db.query('SELECT record FROM usage_records')).rows.length;
+          i++
+        )
+          await delay(10);
+        const usage = (await f.db.query('SELECT record FROM usage_records')).rows as {
+          record: { outcome: string };
+        }[];
+        assert.equal(usage.length, 1);
+        assert.equal(usage[0]?.record.outcome, 'unknown');
+        assert.equal(cancelled, true);
+        assert.equal(sdk.calls(), 1);
+        assert.equal(f.contacts.length, 1);
+        assert.ok(
+          (
+            await f.db.query(
+              'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+            )
+          ).rows.length,
+        );
+      } finally {
+        await f.close();
+      }
+    });
+
+  for (const stream of [false, true])
+    test(`owned AI SDK continuation reauth ${base} stream=${stream}`, {
+      timeout: 15000,
+    }, async () => {
+      const f = await fixture({ stream, functions: true });
+      try {
+        f.setFetcher(async (url, init) => {
+          f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+          return stream ? functionResponse() : Response.json(functionCompletion());
+        });
+        const sdk = ownedAiSdk(f, base);
+        let executions = 0;
+        const options = {
+          model: sdk.model,
+          prompt: 'PRIVATE SDK PROMPT',
+          maxRetries: 0,
+          abortSignal: AbortSignal.timeout(10000),
+          stopWhen: stepCountIs(2),
+          tools: {
+            weather: tool({
+              inputSchema: z.object({}),
+              execute: async () => {
+                executions++;
+                await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', ['[]']);
+                return 'PRIVATE TOOL RESULT';
+              },
+            }),
+          },
+        };
+        await assert.rejects(async () => {
+          if (!stream) return generateText(options);
+          const result = streamText({ ...options, onError: () => {} });
+          for await (const part of result.fullStream) if (part.type === 'error') throw part.error;
+        });
+        assert.equal(executions, 1);
+        assert.equal(sdk.calls(), 2);
+        assert.equal(f.contacts.length, 1);
+        assert.equal(f.secrets.length, 1);
+        assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+        assert.equal(
+          (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+          1,
+        );
+      } finally {
+        await f.close();
+      }
+    });
+}
+
+for (const base of ['/v1', '/api/v1'])
+  for (const router of [false, true])
+    for (const stream of [false, true])
+      for (const functions of [false, true])
+        test(`owned AI SDK ${base} router=${router} stream=${stream} functions=${functions}`, {
+          timeout: 15000,
+        }, async () => {
+          const f = await fixture({ stream, functions });
+          try {
+            if (router)
+              await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+                JSON.stringify([
+                  ...allow,
+                  { effect: 'Deny', actions: ['llm:UseProvider'], resources: ['provider:direct'] },
+                ]),
+              ]);
+            f.setFetcher(async (url, init) => {
+              const body = JSON.parse(String(init?.body));
+              f.contacts.push({ url: String(url), body });
+              const model = router ? 'openai/gpt-fixture' : 'gpt-fixture';
+              const provider = router ? 'OpenAI' : undefined;
+              const firstFunction = functions && f.contacts.length === 1;
+              return stream
+                ? firstFunction
+                  ? functionResponse(model, provider)
+                  : textResponse(model, provider)
+                : Response.json({
+                    ...(firstFunction ? functionCompletion() : complete),
+                    model,
+                    ...(provider ? { provider } : {}),
+                  });
+            });
+            const sdk = ownedAiSdk(f, base);
+            let executions = 0;
+            const options = {
+              model: sdk.model,
+              prompt: 'PRIVATE SDK PROMPT',
+              maxRetries: 0,
+              abortSignal: AbortSignal.timeout(10000),
+              stopWhen: stepCountIs(2),
+              ...(functions
+                ? {
+                    tools: {
+                      weather: tool({
+                        inputSchema: z.object({}),
+                        execute: async () => {
+                          executions++;
+                          return 'PRIVATE TOOL RESULT';
+                        },
+                      }),
+                    },
+                  }
+                : {}),
+            };
+            if (stream) {
+              const result = streamText({ ...options, onError: () => {} });
+              for await (const part of result.fullStream)
+                if (part.type === 'error') throw part.error;
+              assert.equal(await result.text, 'hello');
+              assert.equal((await result.steps).length, functions ? 2 : 1);
+              assert.equal((await result.totalUsage).totalTokens, functions ? 10 : 5);
+            } else {
+              const result = await generateText(options);
+              assert.equal(result.text, 'PRIVATE RESPONSE');
+              assert.equal(result.steps.length, functions ? 2 : 1);
+              assert.equal(result.totalUsage.totalTokens, functions ? 10 : 5);
+            }
+            const count = functions ? 2 : 1;
+            assert.equal(executions, functions ? 1 : 0);
+            assert.equal(sdk.calls(), count);
+            assert.equal(f.contacts.length, count);
+            assert.deepEqual(
+              f.secrets,
+              Array(count).fill(router ? 'secret:router' : 'secret:direct'),
+            );
+            if (functions) {
+              const continuation = f.contacts[1];
+              assert.ok(continuation);
+              assert.deepEqual((continuation.body.messages as Record<string, unknown>[]).at(-1), {
+                role: 'tool',
+                content: 'PRIVATE TOOL RESULT',
+                tool_call_id: 'call-1',
+              });
+            }
+            if (router)
+              for (const contact of f.contacts)
+                assert.deepEqual(contact.body.provider, { only: ['OpenAI'] });
+            const usage = (await f.db.query('SELECT record FROM usage_records')).rows as {
+              record: { outcome: string; usage: { totalTokens: number } };
+            }[];
+            assert.equal(usage.length, count);
+            assert.ok(
+              usage.every(
+                (r) => r.record.outcome === 'succeeded' && r.record.usage.totalTokens === 5,
+              ),
+            );
+            const reservations = (await f.db.query('SELECT request_id FROM routing_reservations'))
+              .rows;
+            assert.equal(reservations.length, count);
+            assert.doesNotMatch(
+              JSON.stringify([
+                usage,
+                (await f.db.query('SELECT * FROM gateway_audit_events')).rows,
+              ]),
+              /PRIVATE|secret:|Bearer/,
+            );
+          } finally {
+            await f.close();
+          }
+        });
 
 for (const stream of [false, true]) {
   for (const capability of [
