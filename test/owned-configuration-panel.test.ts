@@ -136,7 +136,7 @@ test('session expiry after publication review prevents detached confirmation fro
 test('publication and known saved revision render safe ordered destinations and pending prerequisites', async () => {
   const { root, panel, calls } = await loaded();
   assert.match(text(root), /Published revision: 2/);
-  assert.match(text(root), /First registration pending/);
+  assert.match(text(root), /First registration uses approved registry choices/);
   assert.match(text(root), /Runtime readiness: unknown/);
   assert.ok(nodes(root).every((n) => !n.focused));
   await select(root);

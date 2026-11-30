@@ -4,7 +4,7 @@ export interface ConfigurationPublication {
   readonly revision: number | null;
   readonly generation: number;
 }
-interface Destination {
+export interface Destination {
   readonly id: string;
   readonly transportProviderId: string;
   readonly providerId: string;
@@ -78,21 +78,22 @@ function publication(value: unknown): ConfigurationPublication {
   if (generation > Number.MAX_SAFE_INTEGER - 1) throw new Error();
   return { revision: row.revision === null ? null : integer(row.revision, 1), generation };
 }
+function providerDisplay(value: unknown) {
+  const item = object(value);
+  const origin = item.origin;
+  if (typeof origin !== 'string' || origin.length > 2048) throw new Error();
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password)
+    throw new Error();
+  if (!['openai', 'anthropic', 'google', 'openrouter'].includes(String(item.kind)))
+    throw new Error();
+  return { id: id(item.id), kind: String(item.kind), origin };
+}
 /** Project only display fields; never retain a credential reference in UI state. */
 function display(value: unknown): ConfigurationDisplay {
   const row = object(value);
   if (row.schemaVersion !== 1) throw new Error();
-  const providers = list(row.providers).map((value) => {
-    const item = object(value);
-    const origin = item.origin;
-    if (typeof origin !== 'string' || origin.length > 2048) throw new Error();
-    const url = new URL(origin);
-    if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password)
-      throw new Error();
-    if (!['openai', 'anthropic', 'google', 'openrouter'].includes(String(item.kind)))
-      throw new Error();
-    return { id: id(item.id), kind: String(item.kind), origin };
-  });
+  const providers = list(row.providers).map(providerDisplay);
   unique(providers.map((p) => p.id));
   const routes = list(row.routes).map((value) => {
     const route = object(value);
@@ -166,7 +167,7 @@ function read(value: unknown, revision: number | null): ConfigurationRead {
 }
 async function execute<T>(
   request: CatalogRequest,
-  operation: 'read' | 'publish',
+  operation: 'read' | 'publish' | 'create',
   input: unknown,
   decode: (value: unknown) => T,
   signal: AbortSignal,
@@ -214,7 +215,7 @@ async function execute<T>(
       if (response.status === 404) return { state: 'missing' };
       if (response.status === 409) return { state: 'conflict' };
       if (
-        response.status !== 200 ||
+        response.status !== (operation === 'create' ? 201 : 200) ||
         response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !==
           'application/json' ||
         !response.body
@@ -281,4 +282,147 @@ export function publishOwnedConfiguration(
     },
     signal,
   );
+}
+
+export interface RegistrationProvider {
+  readonly id: string;
+  readonly kind: string;
+  readonly origin: string;
+  readonly credentialRef: string;
+}
+export interface RegistrationMapping {
+  readonly alias: string;
+  readonly transportProviderId: string;
+  readonly providerId: string;
+  readonly upstreamModelId: string;
+  readonly providerSlug: string | null;
+  readonly verified: true;
+}
+export interface RegistrationRegistry {
+  readonly version: string;
+  readonly providers: readonly RegistrationProvider[];
+  readonly mappings: readonly RegistrationMapping[];
+}
+export interface RegistrationConfiguration {
+  readonly schemaVersion: 1;
+  readonly providers: readonly RegistrationProvider[];
+  readonly routes: readonly {
+    readonly id: string;
+    readonly alias: string;
+    readonly strategy: 'administrator-priority';
+    readonly candidates: readonly Destination[];
+    readonly research: {
+      readonly enabled: false;
+      readonly environment: 'research';
+      readonly sharePrompt: boolean;
+    };
+  }[];
+}
+function keys(row: Record<string, unknown>, expected: readonly string[]) {
+  if (Object.keys(row).length !== expected.length || expected.some((key) => !(key in row)))
+    throw new Error();
+}
+function registry(value: unknown): RegistrationRegistry {
+  const envelope = object(value);
+  keys(envelope, ['registry']);
+  const row = object(envelope.registry);
+  keys(row, ['version', 'providers', 'mappings']);
+  if (
+    !Array.isArray(row.providers) ||
+    row.providers.length > 128 ||
+    !Array.isArray(row.mappings) ||
+    row.mappings.length > 16384
+  )
+    throw new Error();
+  const providers = row.providers.map((value) => {
+    const provider = object(value);
+    keys(provider, ['id', 'kind', 'origin', 'credentialRef']);
+    const checked = providerDisplay(provider);
+    if (
+      !checked ||
+      typeof provider.credentialRef !== 'string' ||
+      provider.credentialRef.length < 1 ||
+      provider.credentialRef.length > 1024 ||
+      /[\s\p{Cc}]/u.test(provider.credentialRef)
+    )
+      throw new Error();
+    return { ...checked, credentialRef: provider.credentialRef };
+  });
+  unique(providers.map((provider) => provider.id));
+  const mappings = row.mappings.map((value) => {
+    const item = object(value);
+    keys(item, [
+      'alias',
+      'transportProviderId',
+      'providerId',
+      'upstreamModelId',
+      'providerSlug',
+      'verified',
+    ]);
+    if (item.verified !== true) throw new Error();
+    const mapping = {
+      alias: id(item.alias),
+      transportProviderId: id(item.transportProviderId),
+      providerId: id(item.providerId),
+      upstreamModelId: id(item.upstreamModelId),
+      providerSlug: item.providerSlug === null ? null : id(item.providerSlug),
+      verified: true as const,
+    };
+    const provider = providers.find((provider) => provider.id === mapping.transportProviderId);
+    if (
+      !provider ||
+      (provider.kind === 'openrouter'
+        ? mapping.providerSlug === null ||
+          !/^[A-Za-z0-9][A-Za-z0-9._/+:-]*$/u.test(mapping.providerSlug) ||
+          !/^[A-Za-z0-9][A-Za-z0-9._/+:-]*$/u.test(mapping.upstreamModelId)
+        : mapping.providerId !== provider.id || mapping.providerSlug !== null)
+    )
+      throw new Error();
+    return mapping;
+  });
+  unique(
+    mappings.map((mapping) =>
+      JSON.stringify([
+        mapping.alias,
+        mapping.transportProviderId,
+        mapping.providerId,
+        mapping.upstreamModelId,
+      ]),
+    ),
+  );
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  mappings.sort(
+    (a, b) =>
+      compare(a.alias, b.alias) ||
+      compare(a.transportProviderId, b.transportProviderId) ||
+      compare(a.providerId, b.providerId) ||
+      compare(a.upstreamModelId, b.upstreamModelId),
+  );
+  return { version: id(row.version), providers, mappings };
+}
+export function readRegistrationRegistry(request: CatalogRequest, signal: AbortSignal) {
+  return execute(request, 'read', { view: 'approved-registry' }, registry, signal);
+}
+export function createOwnedConfiguration(
+  request: CatalogRequest,
+  configuration: RegistrationConfiguration,
+  signal: AbortSignal,
+) {
+  return execute(
+    request,
+    'create',
+    { configuration },
+    (value) => {
+      const row = object(value);
+      keys(row, ['revision']);
+      return { revision: integer(row.revision, 1) };
+    },
+    signal,
+  );
+}
+
+export function registrationDisplay(
+  configuration: RegistrationConfiguration,
+): ConfigurationDisplay {
+  return display(configuration);
 }

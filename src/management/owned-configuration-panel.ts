@@ -8,6 +8,7 @@ import {
   publishOwnedConfiguration,
   readOwnedConfiguration,
 } from './owned-configuration-client.ts';
+import { mountConfigurationRegistration } from './owned-configuration-registration.ts';
 
 type FocusTarget = 'none' | 'status' | 'review-trigger';
 
@@ -93,11 +94,14 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
   let pending: AbortController | undefined;
   let current: ConfigurationPublication | undefined;
   let acknowledged: ConfigurationPublication | undefined;
-  let selected: { revision: number; data: ConfigurationRead } | undefined;
+  let selected:
+    | { revision: number; data: Pick<ConfigurationRead, 'configuration' | 'provenance'> }
+    | undefined;
   let inputDraft = '';
   let validationError: string | undefined;
   let clearInput = () => {};
   let releaseEscape = () => {};
+  let registration: ReturnType<typeof mountConfigurationRegistration> | undefined;
   const page = (
     root.ownerDocument as typeof root.ownerDocument & {
       readonly defaultView?: {
@@ -226,7 +230,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
       element('h3', 'Scope and pending prerequisites', 'og-cfg-section-heading'),
       element(
         'p',
-        'First registration pending: approved provider, secret-reference and model-mapping discovery is unavailable. Configuration editing and import creation are pending; no credentials can be entered here.',
+        'First registration uses approved registry choices. New revisions are complete replacement configurations; editing an existing revision and import creation remain pending. No credentials can be entered here.',
       ),
       element(
         'p',
@@ -245,6 +249,8 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     focusTarget: FocusTarget = 'none',
   ) {
     if (stopped) return;
+    registration?.dispose();
+    registration = undefined;
     releaseEscape();
     releaseEscape = () => {};
     clearInput();
@@ -336,6 +342,40 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
         }),
       );
       toolbar.append(pubRow);
+      toolbar.append(
+        makeButton('Create new revision', () => {
+          current = undefined;
+          acknowledged = undefined;
+          selected = undefined;
+          inputDraft = '';
+          clearInput();
+          ++epoch;
+          registration = mountConfigurationRegistration(root, request, {
+            saved(revision, configuration) {
+              selected = {
+                revision,
+                data: {
+                  configuration,
+                  provenance: null,
+                },
+              };
+              render(
+                `Saved revision: ${revision}. Not published by this save. Refresh or read this saved revision to obtain current publication metadata. Runtime readiness: unknown.`,
+                false,
+                'status',
+              );
+            },
+            denied: deny,
+            cancel() {
+              render(
+                'Registration closed. Any saved revision remains immutable; refresh publication before publishing.',
+                false,
+                'status',
+              );
+            },
+          });
+        }),
+      );
 
       const lookup = element('div', undefined, 'og-cfg-lookup');
       const label = element('label', undefined, 'og-cfg-field');
@@ -522,6 +562,8 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     inputDraft = '';
     validationError = undefined;
     clearInput();
+    registration?.dispose();
+    registration = undefined;
     const target = selected.revision;
     const inspected = selected.data;
     const expected = current;
@@ -628,6 +670,8 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     inputDraft = '';
     validationError = undefined;
     clearInput();
+    registration?.dispose();
+    registration = undefined;
     pending?.abort();
     pending = undefined;
     current = undefined;
