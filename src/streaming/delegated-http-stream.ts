@@ -130,23 +130,38 @@ export function createManagedFunctionHttpStreamResponse(
   return createControlledHttpStreamResponse(input, invokeManagedFunctionStream);
 }
 
-function createControlledHttpStreamResponse<
-  T extends
-    | HttpStreamInput
-    | FunctionHttpStreamInput
-    | ManagedHttpStreamInput
-    | ManagedFunctionHttpStreamInput,
->(
+export interface ControlledHttpStreamInput {
+  /** Audit observation only; never authorizes terminal success or replay. */
+  readonly isUpstreamCompleted?: () => boolean;
+  readonly signal: AbortSignal;
+  readonly format: ClientErrorFormat;
+  readonly principalId: string;
+  readonly credentialId: string;
+  readonly policyVersions: ManagedTextStreamInput['policyVersions'];
+  readonly requestId: string;
+  readonly routeVersion: string;
+  readonly modelAlias: string;
+  readonly ports: {
+    readonly writeAudit: (event: GatewayAuditEvent) => Promise<void>;
+    readonly writeUsage?: (record: UsageRecord) => Promise<void>;
+  };
+}
+
+export function createControlledHttpStreamResponse<T extends ControlledHttpStreamInput>(
   input: T,
   invokeStream: (
     input: T & {
       readonly onFrame: (frame: string, identity: StreamChunkIdentity) => void | Promise<void>;
     },
   ) => Promise<
-    | DelegatedTextStreamResult
-    | DelegatedFunctionStreamResult
-    | ManagedTextStreamResult
-    | ManagedFunctionStreamResult
+    | Exclude<
+        | DelegatedTextStreamResult
+        | DelegatedFunctionStreamResult
+        | ManagedTextStreamResult
+        | ManagedFunctionStreamResult,
+        { status: 'invoked' }
+      >
+    | { readonly status: 'invoked'; readonly finalFrames: readonly string[] }
   >,
 ): Promise<Response> {
   const writeUsage = input.ports.writeUsage;
@@ -237,7 +252,7 @@ function createControlledHttpStreamResponse<
         routeVersion: input.routeVersion,
         modelAlias: input.modelAlias,
         outcome: cancellation.signal.aborted ? 'cancelled' : 'failed',
-        upstreamCompleted,
+        upstreamCompleted: upstreamCompleted || input.isUpstreamCompleted?.() === true,
       });
       return true;
     } catch {

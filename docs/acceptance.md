@@ -1,5 +1,13 @@
 # Acceptance and Verification Scenarios
 
+## Bounded authenticated owned text streams (#1023 / THE-36)
+
+- Real loopback HTTP on both bases delivers approved text SSE through current IAM, persisted publication, health, real reservations and existing adapters. A nonstream-only approval cannot admit a stream.
+- Verify model/transport/final-provider Default and explicit Deny before secrets/contact; singleton OpenRouter provider bounds and one managed usage identity per attempt. Proven unbilled pre-contact timeout may select another admitted slot; response-started/malformed failure never does.
+- Cancel before intent and after delivered data; abort provider consumption, reject late completion, retain unknown usage and liability. Missing token usage never becomes zero.
+- Fail usage handoff, outcome audit or active completion after deltas: no final usage or DONE, sanitized error and no replay. Revoke credentials/publication/runtime/health during a stream: retain known usage but withhold terminal success.
+- Tools/function streams and operational/live acceptance remain THE-20 follow-up. Embedded, installed PostgreSQL, hosted and independent-review evidence remain separate. See [plan](plans/1023-owned-text-stream.md) and [contract](../contracts/owned-runtime-gateway.md).
+
 ## Bounded authenticated owned nonstream gateway (#1021 / THE-33)
 
 - Real loopback HTTP and pinned OpenAI SDK calls on both bases use actual persisted publication, issued proxy credentials/current IAM, approved runtime/health evidence, exact adapter destinations and durable aggregate admission/intent/handoff. Model list/detail/count/user shapes remain authorized and no-store with zero reservations even when actual quota is exhausted. Unsupported streams/tools/images/richer controls and caller authority fail before admission/contact.
