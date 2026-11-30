@@ -1683,3 +1683,7 @@ The runner validates the lineage-specific source schema before016, both families
 ## Bounded owned-routing audit projection (#1014)
 
 Owned-routing audit metadata reuses the existing shared projector, parameterized INSERT, acknowledgement barrier and principal history reader. Its closed metadata records reject unknown fields before persistence; no parallel ledger or automatic failure replay is introduced. The owned core and configuration are merged; durable reservation composition and authenticated HTTP/stream integration remain separate activation prerequisites. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
+
+## Owned function execution composition (#1029 / THE-41)
+
+A separate owned function-stream port enables the existing validated function profile at the common HTTP boundary. The owned composition selects registered direct/OpenRouter function adapters and shares managed function framing/identity checks without nesting its accounting lifecycle. Runtime approval explicitly distinguishes nonstream-function-v1 and function-stream-v1 from both text modes; full bounded request, capability and destination scope remain bound to the reservation. Tool fragments stay on response delivery; content-free completion summaries alone reach routing/accounting. Existing freshness, cancellation, mandatory persistence and no-replay fences remain authoritative. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
