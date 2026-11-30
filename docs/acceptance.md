@@ -30,6 +30,8 @@ Verify missing/insufficient/stale passive samples, explicit ratio and capacity, 
 
 ## Owned-configuration API and persistence (#641 / THE-17)
 
+- Approved-registry discovery (#1026 / THE-40): `read` with `{ view: 'approved-registry' }` returns deterministic direct/OpenRouter registrations and verified model/final-provider choices, including empty arrays before first registration. Reference IDs only; no secret resolution, external discovery, provisioning or routing changes. Fresh IAM Default/explicit Deny and wrong action/resource reject before registry loading; expired/revoked signed sessions reject. Malformed/secret-bearing registry and required audit failure withhold all discovery data with fixed errors. Successful reads commit content/reference-free audit with registry version; stale discovered choices fail current write attestation. See [plan](plans/1026-approved-configuration-discovery.md) and the discovery cases in `test/owned-configuration.test.ts`.
+
 - Verify authenticated admin create/read/import/publication, fresh IAM and inactive/revoked identity, implicit/explicit Deny and action/resource mismatch. Authorization must precede body access; neither admin status nor OpenRouter transport permission grants another right.
 - Reject duplicate IDs/destinations, raw key fields, unsafe priorities, unknown strategy settings and unapproved host/reference/model/final-provider/slug mappings. Disabled/private research defaults and separate consent metadata cause no external calls.
 - Concurrent stale publication and ABA fail without overwrite; revalidated rollback increments generation. Audit/database failures roll back writes and pointer updates with fixed private errors. Caller mutation across awaits cannot change the authorized operation.
