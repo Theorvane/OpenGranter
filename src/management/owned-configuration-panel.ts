@@ -5,6 +5,8 @@ import {
   type ConfigurationOutcome,
   type ConfigurationPublication,
   type ConfigurationRead,
+  type ConfigurationRevisionPage,
+  listOwnedConfigurationRevisions,
   publishOwnedConfiguration,
   readOwnedConfiguration,
 } from './owned-configuration-client.ts';
@@ -94,6 +96,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
   let pending: AbortController | undefined;
   let current: ConfigurationPublication | undefined;
   let acknowledged: ConfigurationPublication | undefined;
+  let revisionPage: ConfigurationRevisionPage | undefined;
   let selected:
     | { revision: number; data: Pick<ConfigurationRead, 'configuration' | 'provenance'> }
     | undefined;
@@ -234,7 +237,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
       ),
       element(
         'p',
-        'Revision listing is unavailable. Enter a saved revision number obtained from your approved administration workflow.',
+        'Load saved revisions to inspect an existing revision, or enter a known revision number. Listing grants no publication or runtime authority.',
       ),
       element(
         'p',
@@ -342,8 +345,54 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
         }),
       );
       toolbar.append(pubRow);
+      const revisions = element('div', undefined, 'og-cfg-card');
+      revisions.append(element('h3', 'Saved revisions', 'og-cfg-subheading'));
+      revisions.append(
+        makeButton(revisionPage ? 'Refresh saved revisions' : 'Load saved revisions', () => {
+          void loadRevisions(null);
+        }),
+      );
+      if (revisionPage) {
+        if (!revisionPage.revisions.length)
+          revisions.append(element('p', 'No saved revisions.', 'og-cfg-muted'));
+        const items = element('ul', undefined, 'og-cfg-list');
+        for (const item of revisionPage.revisions) {
+          const row = element('li', undefined, 'og-cfg-item');
+          const created = new Date(item.createdAtMs);
+          row.append(
+            makeButton(`Inspect revision ${item.revision}`, () => {
+              void load(item.revision, false);
+            }),
+            element(
+              'p',
+              Number.isFinite(created.getTime())
+                ? `Created: ${created.toISOString()}`
+                : 'Creation time unavailable.',
+              'og-cfg-muted',
+            ),
+          );
+          items.append(row);
+        }
+        revisions.append(
+          items,
+          element(
+            'p',
+            'Newest revisions appear on refresh. Older pages are not a historical snapshot.',
+            'og-cfg-muted',
+          ),
+        );
+        const cursor = revisionPage.nextCursor;
+        if (cursor !== null)
+          revisions.append(
+            makeButton('Older revisions', () => {
+              void loadRevisions(cursor);
+            }),
+          );
+      }
+      toolbar.append(revisions);
       toolbar.append(
         makeButton('Create new revision', () => {
+          revisionPage = undefined;
           current = undefined;
           acknowledged = undefined;
           selected = undefined;
@@ -493,6 +542,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     current = undefined;
     acknowledged = undefined;
     selected = undefined;
+    revisionPage = undefined;
     inputDraft = '';
     validationError = undefined;
     render('', true, 'status');
@@ -552,6 +602,40 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     if (revision !== null) selected = { revision, data: result.data };
     else selected = undefined;
     render('Read publication or a known saved revision.', false, initial ? 'none' : 'status');
+  }
+  async function loadRevisions(cursor: string | null) {
+    if (stopped || locked || pending) return;
+    const controller = new AbortController();
+    pending = controller;
+    revisionPage = undefined;
+    // A list read cannot supply or refresh publication authority.
+    current = undefined;
+    selected = undefined;
+    acknowledged = undefined;
+    render('Loading saved revisions…', false, 'none');
+    const result = await listOwnedConfigurationRevisions(request, cursor, controller.signal);
+    if (stopped || pending !== controller) return;
+    pending = undefined;
+    if (result.state !== 'ready') {
+      if (result.state === 'invalid' || result.state === 'missing' || result.state === 'conflict') {
+        render(
+          'Saved revision page is stale or invalid. Load saved revisions again.',
+          true,
+          'status',
+        );
+        return;
+      }
+      failure(result.state, false);
+      return;
+    }
+    revisionPage = result.data;
+    render(
+      result.data.revisions.length
+        ? 'Saved revisions loaded. Select a revision to read current publication metadata.'
+        : 'No saved revisions.',
+      false,
+      'status',
+    );
   }
   function review() {
     if (stopped || locked || pending || !selected || !current) return;
@@ -677,6 +761,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     current = undefined;
     acknowledged = undefined;
     selected = undefined;
+    revisionPage = undefined;
     page?.removeEventListener('pagehide', dispose);
     root.replaceChildren();
   }

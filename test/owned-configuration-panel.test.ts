@@ -97,6 +97,160 @@ async function select(root: Element, revision = '1') {
   await tick();
 }
 
+test('invalid revision continuation offers a focused refresh recovery instead of stale choices', async () => {
+  const { root, panel } = await loaded(async (_path, init) =>
+    JSON.parse(String(init.body)).view === 'revisions'
+      ? new Response(null, { status: 400 })
+      : Response.json({ publication }),
+  );
+  button(root, 'Load saved revisions').listeners.click?.();
+  await tick();
+  assert.match(text(root), /Saved revision page is stale or invalid. Load saved revisions again/);
+  assert.ok(nodes(root).some((node) => node.attributes.role === 'alert' && node.focused));
+  panel.dispose();
+});
+
+test('revision list selects through actual read request, supports native keyboard controls and clears on revoked continuation', async () => {
+  const calls: unknown[] = [];
+  const { root, panel } = await loaded(async (_path, init) => {
+    const body = JSON.parse(String(init.body));
+    calls.push(body);
+    if (body.view === 'revisions')
+      return body.cursor === null
+        ? Response.json({
+            revisions: Array.from({ length: 20 }, (_, i) => ({
+              revision: 22 - i,
+              createdAtMs: 1000,
+            })),
+            nextCursor: 'v1:20:3',
+          })
+        : new Response(null, { status: 401 });
+    return body.revision === null ? Response.json({ publication }) : saved();
+  });
+  button(root, 'Load saved revisions').listeners.click?.();
+  await tick();
+  const choice = button(root, 'Inspect revision 3');
+  assert.match(text(root), /Created: 1970-01-01T00:00:01.000Z/);
+  assert.equal(choice.attributes.type, 'button');
+  choice.listeners.click?.();
+  await tick();
+  assert.match(text(root), /Saved revision: 3/);
+  assert.deepEqual(calls.at(-1), { revision: 3 });
+  button(root, 'Older revisions').listeners.click?.();
+  await tick();
+  assert.match(text(root), /Sign in required/);
+  assert.doesNotMatch(text(root), /Inspect revision|Saved revision: 3|fixture-private/);
+  choice.listeners.click?.();
+  await tick();
+  assert.equal(calls.length, 4);
+  panel.dispose();
+});
+
+test('revision list suppresses late responses after disposal', async () => {
+  let resolve!: (response: Response) => void;
+  let signal: AbortSignal | undefined;
+  const { root, panel } = await loaded(async (_path, init) => {
+    if (JSON.parse(String(init.body)).view === 'revisions') {
+      signal = init.signal ?? undefined;
+      return new Promise<Response>((done) => {
+        resolve = done;
+      });
+    }
+    return Response.json({ publication });
+  });
+  button(root, 'Load saved revisions').listeners.click?.();
+  await tick();
+  assert.match(text(root), /Loading saved revisions/);
+  panel.dispose();
+  assert.equal(signal?.aborted, true);
+  resolve(Response.json({ revisions: [{ revision: 3, createdAtMs: 1000 }], nextCursor: null }));
+  await tick();
+  assert.equal(text(root), '');
+});
+
+test('in-flight revision navigation disables competing operations and invalidates detached controls', async () => {
+  let calls = 0;
+  let finish!: (response: Response) => void;
+  const { root, panel } = await loaded(async (_path, init) => {
+    calls++;
+    if (JSON.parse(String(init.body)).view === 'revisions')
+      return new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+    return Response.json({ publication });
+  });
+  const oldLoad = button(root, 'Load saved revisions');
+  const oldCreate = button(root, 'Create new revision');
+  oldLoad.listeners.click?.();
+  await tick();
+  oldLoad.listeners.click?.();
+  oldCreate.listeners.click?.();
+  assert.equal(calls, 2);
+  assert.ok(
+    nodes(root)
+      .filter((n) => n.tag === 'button')
+      .every((n) => 'disabled' in n.attributes),
+  );
+  finish(Response.json({ revisions: [], nextCursor: null }));
+  await tick();
+  oldLoad.listeners.click?.();
+  assert.equal(calls, 2);
+  assert.match(text(root), /No saved revisions/);
+  panel.dispose();
+});
+
+for (const response of [
+  () => Response.json({ revisions: [], nextCursor: null }),
+  () =>
+    Response.json({
+      revisions: [{ revision: 1, createdAtMs: 0, credentialRef: 'private-fixture' }],
+      nextCursor: null,
+    }),
+  () =>
+    Response.json({
+      revisions: [
+        { revision: 1, createdAtMs: 0 },
+        { revision: 2, createdAtMs: 0 },
+      ],
+      nextCursor: null,
+    }),
+  () => Response.json({ revisions: [{ revision: 1, createdAtMs: 0 }], nextCursor: 'v1:20:1' }),
+  () => new Response('private-fixture', { status: 409 }),
+  () => new Response('private-fixture', { status: 503 }),
+])
+  test('revision navigation handles empty, malformed and stale/error results without private data or publish authority', async () => {
+    const { root, panel } = await loaded(async (_path, init) =>
+      JSON.parse(String(init.body)).view === 'revisions'
+        ? response()
+        : Response.json({ publication }),
+    );
+    const detached = button(root, 'Load saved revisions');
+    detached.listeners.click?.();
+    await tick();
+    assert.doesNotMatch(
+      text(root),
+      /Inspect revision|private-fixture|Review rollback|Review publication/,
+    );
+    assert.match(
+      text(root),
+      /No saved revisions|Configuration unavailable|Saved revision page is stale/,
+    );
+    assert.ok(
+      nodes(root).some(
+        (n) => n.focused && (n.attributes.role === 'status' || n.attributes.role === 'alert'),
+      ),
+    );
+    assert.ok(
+      nodes(root).some(
+        (n) =>
+          n.tag === 'button' &&
+          /^(Load|Refresh) saved revisions$/u.test(n.textContent ?? '') &&
+          n.attributes.type === 'button',
+      ),
+    );
+    panel.dispose();
+  });
+
 test('session expiry after publication review prevents detached confirmation from reaching HTTP', async () => {
   const root = new Element();
   let now = 1000;

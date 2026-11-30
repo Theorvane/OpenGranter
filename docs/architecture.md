@@ -1,5 +1,9 @@
 # Architecture Draft
 
+## Configuration revision navigation (#641 / THE-48)
+
+The opt-in configuration read service exposes bounded descending keyset metadata pages under the existing active-human SSO, explicit ReadConfiguration policy and mandatory audit transaction. Only numeric revision IDs and creation times are selected; list reads do not load configuration JSON or registry secrets. Cursors carry a validated page size and existing revision position, grant no authority and provide no multi-page snapshot guarantee. The management panel replaces each page, invalidates stale controls and requires an exact revision read to obtain current publication CAS metadata. No schema migration, write grant, provisioning, gateway activation or runtime-readiness claim is added. See [plan](plans/641-configuration-revision-navigation.md) and [contract](contracts/owned-route-configuration.md).
+
 ## Owned text stream composition (#1023 / THE-36)
 
 The owned lifecycle supplies authorized direct/OpenRouter attempts to shared text delivery checks and the existing bounded HTTP coordinator. It never nests a second routing executor. Runtime capability is mode-specific and captured in the existing immutable request/approval binding; final usage/DONE follows real handoff, required audit, current authority and active completion. Client cancellation aborts upstream and pending output, retaining uncertain usage/liability without replay. Function streams/tool continuations and operational provisioning remain separate. See [plan](plans/1023-owned-text-stream.md) and [contract](../contracts/owned-runtime-gateway.md).
