@@ -30,7 +30,9 @@ const complete = {
   ],
   usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 },
 };
-async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } = {}) {
+async function fixture(
+  options: { keyByte?: number; fixedRequestId?: boolean; stream?: boolean } = {},
+) {
   const db = await openMigrationTestDatabase();
   let now = 1000,
     request = 0,
@@ -162,7 +164,7 @@ async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } =
       providerSlug: c.providerSlug,
       origin: providers.find((p) => p.id === c.transportProviderId)?.origin,
       registryVersion: 'registry-v1',
-      capability: 'nonstream-text-v1',
+      capability: options.stream ? 'text-stream-v1' : 'nonstream-text-v1',
       maxInputBytes: 4096,
       maxMessages: 8,
       defaultOutputTokens: 16,
@@ -295,7 +297,7 @@ async function fixture(options: { keyByte?: number; fixedRequestId?: boolean } =
 }
 const requestBody = () => ({
   model: 'chat',
-  messages: [{ role: 'user', content: 'PRIVATE PROMPT' }],
+  messages: [{ role: 'user' as const, content: 'PRIVATE PROMPT' }],
   max_tokens: 8,
 });
 const firstEntry = (value: Record<string, unknown>) => {
@@ -983,58 +985,67 @@ for (const [kind, action] of [
   });
 }
 
-test('real client cancellation before intent cannot let late configuration create an admission', {
-  timeout: 15000,
-}, async () => {
-  const f = await fixture();
-  let enter: (() => void) | undefined,
-    release: (() => void) | undefined,
-    closed: (() => void) | undefined;
-  const entered = new Promise<void>((resolve) => {
-    enter = resolve;
-  });
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const disconnected = new Promise<void>((resolve) => {
-    closed = resolve;
-  });
-  try {
-    f.server.on('request', (_request, response) => response.once('close', () => closed?.()));
-    f.setSourceGate(async () => {
-      enter?.();
-      await gate;
+for (const stream of [false, true]) {
+  test(`real client cancellation before intent (${stream}) cannot let late configuration create an admission`, {
+    timeout: 15000,
+  }, async () => {
+    const f = await fixture({ stream });
+    let enter: (() => void) | undefined,
+      release: (() => void) | undefined,
+      closed: (() => void) | undefined;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
     });
-    const controller = new AbortController();
-    const pending = f
-      .call('/v1/chat/completions', requestBody(), controller.signal)
-      .catch((error: unknown) => error);
-    await Promise.race([
-      entered,
-      pending.then(() => {
-        throw new Error('Request ended before configuration entry');
-      }),
-    ]);
-    controller.abort();
-    await pending;
-    await disconnected;
-    release?.();
-    for (
-      let i = 0;
-      i < 100 &&
-      (await f.db.query("SELECT event_id FROM gateway_audit_events WHERE request_id='request-1'"))
-        .rows.length === 0;
-      i++
-    )
-      await delay(10);
-    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
-    assert.deepEqual(f.secrets, []);
-    assert.deepEqual(f.contacts, []);
-  } finally {
-    release?.();
-    await f.close();
-  }
-});
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const disconnected = new Promise<void>((resolve) => {
+      closed = resolve;
+    });
+    try {
+      f.server.on('request', (_request, response) => response.once('close', () => closed?.()));
+      f.setSourceGate(async () => {
+        enter?.();
+        await gate;
+      });
+      const controller = new AbortController();
+      const pending = f
+        .call(
+          '/v1/chat/completions',
+          { ...requestBody(), ...(stream ? { stream: true } : {}) },
+          controller.signal,
+        )
+        .catch((error: unknown) => error);
+      await Promise.race([
+        entered,
+        pending.then(() => {
+          throw new Error('Request ended before configuration entry');
+        }),
+      ]);
+      controller.abort();
+      await pending;
+      await disconnected;
+      release?.();
+      for (
+        let i = 0;
+        i < 100 &&
+        (await f.db.query("SELECT event_id FROM gateway_audit_events WHERE request_id='request-1'"))
+          .rows.length === 0;
+        i++
+      )
+        await delay(10);
+      assert.equal(
+        (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+        0,
+      );
+      assert.deepEqual(f.secrets, []);
+      assert.deepEqual(f.contacts, []);
+    } finally {
+      release?.();
+      await f.close();
+    }
+  });
+}
 
 test('real client cancellation after provider start persists unknown and never retries a late response', {
   timeout: 15000,
@@ -1091,6 +1102,408 @@ test('real client cancellation after provider start persists unknown and never r
     assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
   } finally {
     release?.();
+    await f.close();
+  }
+});
+
+function textResponse(model = 'gpt-fixture', provider?: string) {
+  const chunk = (delta: object, finish_reason: string | null) => ({
+    id: 'stream-fixture',
+    object: 'chat.completion.chunk',
+    created: 1,
+    model,
+    ...(provider ? { provider } : {}),
+    choices: [{ index: 0, delta, finish_reason }],
+  });
+  return new Response(
+    `${[
+      chunk({ role: 'assistant', content: 'hello' }, null),
+      chunk({}, 'stop'),
+      {
+        id: 'stream-fixture',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model,
+        ...(provider ? { provider } : {}),
+        choices: [],
+        usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 },
+      },
+    ]
+      .map((c) => `data: ${JSON.stringify(c)}\n\n`)
+      .join('')}data: [DONE]\n\n`,
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+
+for (const change of ['credential', 'publication', 'runtime', 'health']) {
+  test(`owned stream ${change} revocation after delivered data withholds terminal success`, async () => {
+    const f = await fixture({ stream: true });
+    let release: (() => void) | undefined;
+    try {
+      const valid = await textResponse().text();
+      const split = valid.indexOf('\n\n') + 2;
+      let contacts = 0;
+      f.setFetcher(async () => {
+        contacts++;
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(new TextEncoder().encode(valid.slice(0, split)));
+              release = () => {
+                c.enqueue(new TextEncoder().encode(valid.slice(split)));
+                c.close();
+              };
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
+      });
+      const response = await f.call('/api/v1/chat/completions', { ...requestBody(), stream: true });
+      const reader = response.body?.getReader();
+      assert.ok(reader);
+      assert.match(new TextDecoder().decode((await reader.read()).value), /hello/);
+      if (change === 'credential')
+        await f.db.exec('UPDATE proxy_credentials SET revoked_at_ms=1001');
+      if (change === 'publication')
+        await f.db.exec('UPDATE owned_configuration_publication SET generation=generation+1');
+      if (change === 'runtime')
+        f.updateApproval((a) => {
+          a.version = 'revoked';
+        });
+      if (change === 'health') f.health.close();
+      release?.();
+      release = undefined;
+      let text = '';
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        text += new TextDecoder().decode(chunk.value);
+      }
+      assert.doesNotMatch(text, /\[DONE\]|prompt_tokens/);
+      assert.match(text, /error/);
+      assert.equal(contacts, 1);
+      const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+        record: { outcome: string };
+      }[];
+      assert.equal(rows[0]?.record.outcome, 'succeeded');
+    } finally {
+      release?.();
+      await f.close();
+    }
+  });
+}
+
+test('owned stream pre-contact timeout falls back only within admitted destinations', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    f.updateApproval((a) => {
+      a.providerTimeoutMs = 500;
+    });
+    f.setSecret(async (ref) =>
+      ref === 'secret:direct' ? new Promise<string>(() => {}) : 'PRIVATE ROUTER SECRET',
+    );
+    f.setFetcher(async (url, init) => {
+      f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return textResponse('openai/gpt-fixture', 'OpenAI');
+    });
+    const response = await f.call('/v1/chat/completions', { ...requestBody(), stream: true });
+    assert.match(await response.text(), /\[DONE\]/);
+    assert.equal(f.contacts.length, 1);
+    const rows = (await f.db.query('SELECT attempt_id FROM usage_records ORDER BY attempt_id'))
+      .rows as { attempt_id: string }[];
+    assert.deepEqual(
+      rows.map((r) => r.attempt_id),
+      ['request-1/managed/1', 'request-1/managed/2'],
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test('owned stream without reported tokens preserves missing usage and liability', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    const text = (await textResponse().text()).replace(/"usage":\{[^}]+\}/u, '"usage":null');
+    f.setFetcher(
+      async () => new Response(text, { headers: { 'content-type': 'text/event-stream' } }),
+    );
+    const response = await f.call('/v1/chat/completions', { ...requestBody(), stream: true });
+    const output = await response.text();
+    assert.match(output, /\[DONE\]/);
+    assert.doesNotMatch(output, /prompt_tokens/);
+    const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+      record: { usage: { status: string; promptTokens: unknown } };
+    }[];
+    assert.equal(rows[0]?.record.usage.status, 'missing');
+    assert.equal(rows[0]?.record.usage.promptTokens, null);
+    assert.ok(
+      (
+        await f.db.query(
+          'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+        )
+      ).rows.length > 0,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test('owned text streams cross both HTTP bases after durable completion', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    let contacts = 0;
+    f.setFetcher(async () => {
+      contacts++;
+      return textResponse();
+    });
+    for (const path of ['/v1/chat/completions', '/api/v1/chat/completions']) {
+      const response = await f.call(path, { ...requestBody(), stream: true });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/);
+      const text = await response.text();
+      assert.match(text, /hello/);
+      assert.match(text, /data: \[DONE\]/);
+      assert.match(text, /prompt_tokens/);
+    }
+    assert.equal(contacts, 2);
+    const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+      record: { outcome: string };
+    }[];
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((r) => r.record.outcome === 'succeeded'));
+  } finally {
+    await f.close();
+  }
+});
+
+test('pinned OpenAI SDK consumes owned text SSE and final usage on both bases', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    f.setFetcher(async () => textResponse());
+    for (const base of ['/v1', '/api/v1']) {
+      const sdk = new OpenAI({
+        apiKey: f.issued.token,
+        baseURL: `${f.origin}${base}`,
+        maxRetries: 0,
+        organization: null,
+        project: null,
+      });
+      const stream = await sdk.chat.completions.create({
+        ...requestBody(),
+        stream: true,
+        stream_options: { include_usage: true },
+      });
+      let content = '',
+        total: number | undefined;
+      for await (const chunk of stream) {
+        content += chunk.choices[0]?.delta.content ?? '';
+        if (chunk.usage) total = chunk.usage.total_tokens;
+      }
+      assert.equal(content, 'hello');
+      assert.equal(total, 5);
+    }
+    assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 2);
+  } finally {
+    await f.close();
+  }
+});
+
+test('owned stream capability does not authorize tools, continuations or richer controls', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    for (const body of [
+      {
+        ...requestBody(),
+        stream: true,
+        tools: [{ type: 'function', function: { name: 'x', parameters: { type: 'object' } } }],
+      },
+      {
+        ...requestBody(),
+        stream: true,
+        messages: [{ role: 'tool', tool_call_id: 'call-1', content: 'result' }],
+      },
+      { ...requestBody(), stream: true, temperature: 0.5 },
+      requestBody(),
+    ])
+      assert.equal((await f.call('/v1/chat/completions', body)).status, 400);
+    assert.deepEqual(f.secrets, []);
+    assert.deepEqual(f.contacts, []);
+    assert.equal((await f.db.query('SELECT request_id FROM routing_reservations')).rows.length, 0);
+  } finally {
+    await f.close();
+  }
+});
+
+test('owned OpenRouter text streaming enforces one final-provider slug and one usage row', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+      JSON.stringify([
+        ...allow,
+        { effect: 'Deny', actions: ['llm:UseProvider'], resources: ['provider:direct'] },
+      ]),
+    ]);
+    f.setFetcher(async (url, init) => {
+      f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return textResponse('openai/gpt-fixture', 'OpenAI');
+    });
+    const response = await f.call('/api/v1/chat/completions', { ...requestBody(), stream: true });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /data: \[DONE\]/);
+    assert.equal(f.contacts.length, 1);
+    assert.deepEqual(f.contacts[0]?.body.provider, { only: ['OpenAI'] });
+    const rows = (await f.db.query('SELECT attempt_id,record FROM usage_records')).rows as {
+      attempt_id: string;
+      record: { actualInferenceProviderId: string };
+    }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.attempt_id, 'request-1/managed/1');
+    assert.equal(rows[0]?.record.actualInferenceProviderId, 'final-openai');
+  } finally {
+    await f.close();
+  }
+});
+
+for (const [kind, action] of [
+  ['attempt', undefined],
+  [undefined, 'handoff'],
+  [undefined, 'completed'],
+] as const) {
+  test(`owned stream mandatory ${kind ?? action} failure withholds usage and DONE`, async () => {
+    const f = await fixture({ stream: true });
+    try {
+      let contacts = 0;
+      f.setFetcher(async () => {
+        contacts++;
+        return textResponse();
+      });
+      f.failAudit(kind, action);
+      const response = await f.call('/api/v1/chat/completions', { ...requestBody(), stream: true });
+      const text = await response.text();
+      assert.match(text, /hello/);
+      assert.doesNotMatch(text, /\[DONE\]|prompt_tokens|PRIVATE/);
+      assert.match(text, /error/);
+      assert.equal(contacts, 1);
+      const interruption = (
+        await f.db.query("SELECT details FROM gateway_audit_events WHERE kind='stream-interrupted'")
+      ).rows as { details: { upstreamCompleted: boolean } }[];
+      assert.equal(interruption[0]?.details.upstreamCompleted, true);
+      assert.ok(
+        (
+          await f.db.query(
+            'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+          )
+        ).rows.length > 0,
+      );
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+for (const resource of ['model:chat', 'provider:router', 'provider:final-openai', 'default-deny']) {
+  test(`owned stream ${resource} denial contacts no provider or secret`, async () => {
+    const f = await fixture({ stream: true });
+    try {
+      const statements =
+        resource === 'default-deny'
+          ? []
+          : [
+              ...allow,
+              { effect: 'Deny', actions: ['llm:UseProvider'], resources: ['provider:direct'] },
+              { effect: 'Deny', actions: ['llm:*'], resources: [resource] },
+            ];
+      await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+        JSON.stringify(statements),
+      ]);
+      const response = await f.call('/v1/chat/completions', { ...requestBody(), stream: true });
+      assert.equal(response.status, 403);
+      assert.deepEqual(f.contacts, []);
+      assert.deepEqual(f.secrets, []);
+      assert.equal(
+        (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+        0,
+      );
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+test('owned stream malformed response after delta stays unknown without fallback', async () => {
+  const f = await fixture({ stream: true });
+  try {
+    let contacts = 0;
+    const valid = await textResponse().text();
+    f.setFetcher(async () => {
+      contacts++;
+      return new Response(`${valid.slice(0, valid.indexOf('\n\n') + 2)}data: INVALID\n\n`, {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    });
+    const response = await f.call('/api/v1/chat/completions', { ...requestBody(), stream: true });
+    const text = await response.text();
+    assert.match(text, /hello/);
+    assert.doesNotMatch(text, /\[DONE\]|prompt_tokens|INVALID/);
+    assert.equal(contacts, 1);
+    const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+      record: { outcome: string; latencyMs: unknown; actualInferenceProviderId: unknown };
+    }[];
+    assert.equal(rows[0]?.record.outcome, 'unknown');
+    assert.equal(rows[0]?.record.latencyMs, null);
+    assert.equal(rows[0]?.record.actualInferenceProviderId, null);
+  } finally {
+    await f.close();
+  }
+});
+
+test('owned streaming cancellation after delivered delta retains unknown and aborts upstream', {
+  timeout: 15000,
+}, async () => {
+  const f = await fixture({ stream: true });
+  let upstreamCancelled = false;
+  try {
+    let contacts = 0;
+    const valid = await textResponse().text();
+    f.setFetcher(async () => {
+      contacts++;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(valid.slice(0, valid.indexOf('\n\n') + 2)));
+          },
+          cancel() {
+            upstreamCancelled = true;
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    });
+    const cancellation = new AbortController();
+    const response = await f.call(
+      '/v1/chat/completions',
+      { ...requestBody(), stream: true },
+      cancellation.signal,
+    );
+    const reader = response.body?.getReader();
+    assert.ok(reader);
+    assert.match(new TextDecoder().decode((await reader.read()).value), /hello/);
+    cancellation.abort();
+    await reader.cancel().catch(() => {});
+    for (
+      let i = 0;
+      i < 100 && !(await f.db.query('SELECT record FROM usage_records')).rows.length;
+      i++
+    )
+      await delay(10);
+    const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+      record: { outcome: string };
+    }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.record.outcome, 'unknown');
+    assert.equal(contacts, 1);
+    assert.equal(upstreamCancelled, true);
+  } finally {
     await f.close();
   }
 });

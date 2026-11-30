@@ -1,5 +1,9 @@
 # Architecture Draft
 
+## Owned text stream composition (#1023 / THE-36)
+
+The owned lifecycle supplies authorized direct/OpenRouter attempts to shared text delivery checks and the existing bounded HTTP coordinator. It never nests a second routing executor. Runtime capability is mode-specific and captured in the existing immutable request/approval binding; final usage/DONE follows real handoff, required audit, current authority and active completion. Client cancellation aborts upstream and pending output, retaining uncertain usage/liability without replay. Function streams/tool continuations and operational provisioning remain separate. See [plan](plans/1023-owned-text-stream.md) and [contract](../contracts/owned-runtime-gateway.md).
+
 ## Explicit owned nonstream composition (#1021 / THE-33)
 
 The separately selected PostgreSQL owned handler reuses the common HTTP parser, current proxy/IAM attachments, discovery formatter and completion/error projection. A coherent publication/revision read is re-attested against a strictly copied administrator runtime artifact; fixed origins, destination/capability/input/output/limit evidence and matching automatic health govern eligibility. Private single-use references and a keyed bounded-request binding are internal authority. Discovery branches before admission and never consumes quota/money; actual invocation reserves the complete eligible set once, commits exact candidate intent before secrets/fetch and rechecks authority across awaits. Existing adapters dispatch one fixed direct destination or singleton-bounded OpenRouter attempt, with one managed usage identity per real durable slot.

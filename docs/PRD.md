@@ -1,5 +1,9 @@
 ## Automatic routing health collection (#1019)
 
+## Bounded owned text streaming (#1023 / THE-36)
+
+The explicitly selected owned gateway additionally supports authenticated text SSE on both chat bases with a separately approved text-stream-v1 capability. Existing nonstream approvals grant no stream authority. Shared text adapters/framing and bounded HTTP delivery preserve cancellation, all model/transport/final-provider IAM, real admission/intent and per-attempt durable usage/audit. Final usage/DONE requires fresh active completion; partial output may already have escaped and failure never replays. Unknown usage and liability remain unknown/held. Tool continuations/function streams, richer controls, deployment provisioning and installed/operational acceptance remain THE-20 work. See [plan](plans/1023-owned-text-stream.md) and [contract](../contracts/owned-runtime-gateway.md).
+
 An opt-in collector derives timestamped destination health from trusted passive telemetry and an optional non-inference status reader, with explicit administrator policy and no numeric production defaults. Missing/stale/insufficient evidence fails closed; timeout, cancellation and bounded backoff prevent optimistic restoration. Health grants no IAM, capability, quota, monetary or replay authority. Default gateways remain unchanged; provider-specific sources and THE-20 composition remain open. See [plan](plans/1019-automatic-health.md) and [contract](../contracts/automatic-routing-health.md).
 
 ## Durable owned-routing reservations (#1016 / THE-18)

@@ -32,4 +32,15 @@
 - Commit plan before code; implement RED/GREEN; update docs and record evidence here.
 - Rollback disables opt-in admission, retains full migration bundle and all unresolved holds/history; no silent default-route conversion.
 - Risks: point-in-time freshness is not atomic distributed revocation; fixtures do not certify installed deployments or live providers.
-- Verification: pending.
+- Verification record follows; hosted CI and independent exact-head review remain pending.
+
+## Verification evidence
+
+- Plan committed before production code as 08734a5 on fresh main74a62bf. GitHub API actor sjungwon03 verified all prerequisite PR merges; THE-33/32/29/17/18/19 moved Done after bounded acceptance review, while THE-10 stayed open with the broader remaining scope recorded. THE-20 description and all34 comments were read without pagination gaps.
+- Initial real-HTTP RED: approved streaming request returned400 rather than200/SSE; smallest stream composition made the both-base case pass.
+- Expanded focused embedded gateway/dispatch/shared stream suites:127/127 PASS before the later audit-observation correction. Separate PostgreSQL17.12 Unix-socket fixture owned gateway suite:66/66 PASS, with no retained database reset or provider calls.
+- Incremental audit RED:3/3 mandatory-barrier cases incorrectly recorded upstreamCompleted=false after a validated upstream completion. Added a private audit-only observation, preserving all terminal barriers; embedded3/3 and installed PostgreSQL3/3 GREEN. The isolated installed fixture was stopped afterward.
+- Retained test/setup corrections: initial strict-type errors in stream/request/optional-usage/transport ports and SDK role typing were corrected without weakening strictness; the first expanded run had an incorrect extra allow_fallbacks field expectation (the existing adapter uses singleton provider.only), and a missing-usage fixture omitted the required terminal usage event. Corrected to the established adapter encoding and an explicit null-usage event, retaining missing token counts and held liability.
+- Full Node22.23.2 npm run check is in progress. The first run used the noncanonical macOS /tmp spelling and exposed existing Codex OAuth fixture failures; canonical /private/tmp verification is separate and the failed run is retained at /tmp/1023-full-check.log.
+- No dependency or license changes; existing MIT notices and all migration bytes/history remain unchanged. No merge/deployment/activation/live or paid experiments.
+- Tool continuations/function streams, richer controls, deployment provisioning, distributed and installed operational acceptance remain THE-20 work; no new owner policy is inferred.

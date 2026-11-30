@@ -34,100 +34,112 @@ export async function invokeManagedTextStream(
 ): Promise<ManagedTextStreamResult> {
   if (!input.ports.writeUsage)
     return { status: 'failed', reason: 'usage-unavailable', possiblyBilled: false };
-  const state: {
-    terminal?: StreamChunkIdentity & { readonly finishReason: Complete['finishReason'] };
-  } = {};
-  let usageLogprobs: ChatLogprobs | null | undefined;
-  const getTerminal = () => state.terminal;
+  const delivery = createTextStreamDelivery(input);
   const { invokeDirectTextStream, ...ports } = input.ports;
   const result = await invokeManagedRoute({
     ...input,
     ports: {
       ...ports,
-      invokeDirect: async (candidate) => {
-        let emitted = false;
-        let identity: StreamChunkIdentity | undefined;
-        delete state.terminal;
-        usageLogprobs = undefined;
-        try {
-          if (input.signal?.aborted) throw new DirectProviderFailure('other', false, false);
-          const complete = await invokeDirectTextStream(
-            candidate,
-            input.request,
-            async (delta) => {
-              emitted = true;
-              if (
-                input.signal?.aborted ||
-                state.terminal ||
-                delta.model !== input.modelAlias ||
-                (identity &&
-                  (identity.id !== delta.id ||
-                    identity.created !== delta.created ||
-                    identity.model !== delta.model))
-              )
-                throw new DirectProviderFailure('other', true, true);
-              identity ??= Object.freeze({
-                id: delta.id,
-                created: delta.created,
-                model: delta.model,
-              });
-              const frame = encodeOpenRouterTextSse(delta);
-              if (frame === undefined) throw new DirectProviderFailure('other', true, true);
-              if (delta.finishReason !== null)
-                state.terminal = { ...identity, finishReason: delta.finishReason };
-              await input.onFrame(frame, identity);
-            },
-            input.signal,
-          );
-          const terminal = getTerminal();
-          if (
-            input.signal?.aborted ||
-            !terminal ||
-            terminal.id !== complete.id ||
-            terminal.model !== complete.model ||
-            terminal.finishReason !== complete.finishReason
-          )
-            throw new DirectProviderFailure('other', true, true);
-          usageLogprobs = snapshotChatLogprobs(complete.usageLogprobs);
-          return {
-            status: 'complete' as const,
-            id: complete.id,
-            model: complete.model,
-            finishReason: complete.finishReason,
-            usage: snapshotChatUsage(complete.usage),
-            ...(complete.serviceTier === undefined ? {} : { serviceTier: complete.serviceTier }),
-            ...(complete.systemFingerprint === undefined
-              ? {}
-              : { systemFingerprint: complete.systemFingerprint }),
-          };
-        } catch (error) {
-          if (emitted || input.signal?.aborted)
-            throw new DirectProviderFailure(
-              'other',
-              emitted,
-              emitted || (error instanceof DirectProviderFailure && error.possiblyBilled),
-            );
-          throw error;
-        }
-      },
+      invokeDirect: (candidate) =>
+        delivery.invoke((onDelta) =>
+          invokeDirectTextStream(candidate, input.request, onDelta, input.signal),
+        ),
     },
   });
   if (result.status !== 'invoked') return result;
-  if (!state.terminal) throw new DirectProviderFailure('other', true, true);
-  const usage = encodeOpenRouterTextSse({
-    kind: 'usage',
-    ...state.terminal,
-    usage: result.response.usage,
-    ...(usageLogprobs === undefined ? {} : { logprobs: usageLogprobs }),
-    ...(result.response.serviceTier === undefined
-      ? {}
-      : { serviceTier: result.response.serviceTier }),
-    ...(result.response.systemFingerprint === undefined
-      ? {}
-      : { systemFingerprint: result.response.systemFingerprint }),
-  });
+  return { ...result, finalFrames: delivery.finalFrames(result.response) };
+}
+
+/** Shared framing/identity checks; the caller supplies the authorized execution lifecycle. */
+export function createTextStreamDelivery(input: {
+  readonly modelAlias: string;
+  readonly signal?: AbortSignal;
+  readonly onFrame: ManagedTextStreamInput['onFrame'];
+}) {
+  const state: {
+    terminal?: StreamChunkIdentity & { readonly finishReason: Complete['finishReason'] };
+  } = {};
+  let usageLogprobs: ChatLogprobs | null | undefined;
+  const getTerminal = () => state.terminal;
   return {
-    ...result,
-    finalFrames: Object.freeze([...(usage === undefined ? [] : [usage]), 'data: [DONE]\n\n']),
+    invoke: async (
+      operation: (
+        onDelta: Parameters<ManagedTextStreamInput['ports']['invokeDirectTextStream']>[2],
+      ) => Promise<DirectOpenAITextStreamCompletion>,
+    ): Promise<Complete> => {
+      let emitted = false;
+      let identity: StreamChunkIdentity | undefined;
+      delete state.terminal;
+      usageLogprobs = undefined;
+      try {
+        if (input.signal?.aborted) throw new DirectProviderFailure('other', false, false);
+        const complete = await operation(async (delta) => {
+          emitted = true;
+          if (
+            input.signal?.aborted ||
+            state.terminal ||
+            delta.model !== input.modelAlias ||
+            (identity &&
+              (identity.id !== delta.id ||
+                identity.created !== delta.created ||
+                identity.model !== delta.model))
+          )
+            throw new DirectProviderFailure('other', true, true);
+          identity ??= Object.freeze({
+            id: delta.id,
+            created: delta.created,
+            model: delta.model,
+          });
+          const frame = encodeOpenRouterTextSse(delta);
+          if (frame === undefined) throw new DirectProviderFailure('other', true, true);
+          if (delta.finishReason !== null)
+            state.terminal = { ...identity, finishReason: delta.finishReason };
+          await input.onFrame(frame, identity);
+        });
+        const terminal = getTerminal();
+        if (
+          input.signal?.aborted ||
+          !terminal ||
+          terminal.id !== complete.id ||
+          terminal.model !== complete.model ||
+          terminal.finishReason !== complete.finishReason
+        )
+          throw new DirectProviderFailure('other', true, true);
+        usageLogprobs = snapshotChatLogprobs(complete.usageLogprobs);
+        return {
+          status: 'complete' as const,
+          id: complete.id,
+          model: complete.model,
+          finishReason: complete.finishReason,
+          usage: snapshotChatUsage(complete.usage),
+          ...(complete.serviceTier === undefined ? {} : { serviceTier: complete.serviceTier }),
+          ...(complete.systemFingerprint === undefined
+            ? {}
+            : { systemFingerprint: complete.systemFingerprint }),
+        };
+      } catch (error) {
+        if (emitted || input.signal?.aborted)
+          throw new DirectProviderFailure(
+            'other',
+            emitted,
+            emitted || (error instanceof DirectProviderFailure && error.possiblyBilled),
+          );
+        throw error;
+      }
+    },
+    finalFrames(response: Complete): readonly string[] {
+      if (!state.terminal) throw new DirectProviderFailure('other', true, true);
+      const usage = encodeOpenRouterTextSse({
+        kind: 'usage',
+        ...state.terminal,
+        usage: response.usage,
+        ...(usageLogprobs === undefined ? {} : { logprobs: usageLogprobs }),
+        ...(response.serviceTier === undefined ? {} : { serviceTier: response.serviceTier }),
+        ...(response.systemFingerprint === undefined
+          ? {}
+          : { systemFingerprint: response.systemFingerprint }),
+      });
+      return Object.freeze([...(usage === undefined ? [] : [usage]), 'data: [DONE]\n\n']);
+    },
   };
 }

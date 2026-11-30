@@ -1,5 +1,11 @@
 # OpenRouter external-client compatibility
 
+## Explicit owned text streaming (#1023 / THE-36)
+
+With separate administrator text-stream-v1 approval, the opt-in owned handler accepts the existing bounded text request and stream:true/validated stream_options on both chat bases. Existing text adapter normalization, identity checks, client SSE formatting, bounded delivery/cancellation and pre/post-stream errors are reused with owned IAM, real reservations and mandatory per-attempt usage/audit. OpenRouter stays fixed to one model and one verified provider.only slug. Final usage/DONE waits for active durable completion; response-started failures/cancellation never replay and unknown usage remains unknown.
+
+This extends only the earlier nonstream profile exclusion below; nonstream-text-v1 approvals do not authorize streams. Tools/function-call continuations and function streams, richer controls, external-client completeness and installed/operational acceptance remain open under THE-20/#116. Fixtures make no live-provider certification. No schema pin/dependency/default route changes. See [plan](plans/1023-owned-text-stream.md), [contract](../contracts/owned-runtime-gateway.md) and test/postgres-owned-gateway.test.ts.
+
 ## Explicit owned nonstream text composition (#1021 / THE-33)
 
 The separately selected owned handler supports authenticated nonstream plain-text system/user/assistant history, one completion and existing output-limit alias normalization on both chat bases. Omitted limits are explicitly bounded by administrator-approved candidate defaults. Existing discovery list/detail/count/user validation, privacy, pagination, no-store and audit are reused without consuming request budgets. Real local HTTP and pinned OpenAI SDK calls with retries disabled exercise both bases and discovery; all provider transports in those tests are local fixture fetchers, not live inference.
