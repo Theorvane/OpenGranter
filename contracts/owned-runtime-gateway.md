@@ -1,4 +1,4 @@
-# Authenticated owned text gateway (#1021 / THE-33, #1023 / THE-36)
+# Authenticated owned gateway (#1021 / THE-33, #1023 / THE-36, #1029 / THE-41)
 
 ## Boundary
 
@@ -75,7 +75,7 @@ Started liability remains held until separately authorized final evidence settle
 
 ## Text stream delivery (#1023 / THE-36)
 
-Owned execution reuses the managed text coordinator's framing, immutable stream identity/terminal validation and final-frame encoding, and the existing direct/OpenRouter text adapters and bounded HTTP delivery/cancellation coordinator. It calls the owned executor once, not a nested managed/delegated executor. Content deltas and finish-reason chunks may escape before accounting finishes; final usage and `[DONE]` are withheld until durable handoff, outcome audit, fresh authority and active completion succeed. After started output, failures retain HTTP200 and emit the existing sanitized stream error where delivery remains available, never successful DONE or fallback. A private completion summary carries usage without buffering response text.
+Owned text execution uses the existing direct/OpenRouter text adapters and shared function framing's text subset, immutable stream identity/terminal validation and final-frame encoding, with the bounded HTTP delivery/cancellation coordinator. It calls the owned executor once, not a nested managed/delegated executor. Content deltas and finish-reason chunks may escape before accounting finishes; final usage and `[DONE]` are withheld until durable handoff, outcome audit, fresh authority and active completion succeed. After started output, failures retain HTTP200 and emit the existing sanitized stream error where delivery remains available, never successful DONE or fallback. A private completion summary carries usage without buffering response text.
 
 Client disconnection aborts provider consumption and pending delivery; late responses cannot resume it. Before intent, cancellation creates no contact; after possible contact it records unknown outcome, null latency/actual provider and missing tokens where no complete validated response exists. Null reported usage remains missing, never zero. A proven unbilled pre-contact timeout alone can select another already-admitted slot. Upstream response start, malformed streams, cancellation and mandatory write failures never authorize another attempt. Started liability remains held for authoritative settlement. No new schema, dependency, default listener, operational threshold or activation is added.
 
