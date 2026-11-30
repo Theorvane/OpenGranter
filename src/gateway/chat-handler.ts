@@ -267,6 +267,7 @@ export type GatewayAuditEvent =
     });
 
 export interface ChatHandlerPorts<T> {
+  readonly invokeOwnedFunctionStream?: ChatHandlerPorts<T>['invokeOwnedTextStream'];
   readonly invokeOwnedTextStream?: (input: {
     readonly route: OwnedChatRoute;
     readonly principal: AuthenticatedPrincipal;
@@ -1256,9 +1257,11 @@ export function createChatHandler<T>(
         typeof ports.invokeDirectFunctionStream === 'function' ||
         typeof ports.invokeOpenRouterTextStream === 'function' ||
         typeof ports.invokeOpenRouterFunctionStream === 'function' ||
-        typeof ports.invokeOwnedTextStream === 'function',
+        typeof ports.invokeOwnedTextStream === 'function' ||
+        typeof ports.invokeOwnedFunctionStream === 'function',
       typeof ports.invokeDirectFunctionStream === 'function' ||
-        typeof ports.invokeOpenRouterFunctionStream === 'function',
+        typeof ports.invokeOpenRouterFunctionStream === 'function' ||
+        typeof ports.invokeOwnedFunctionStream === 'function',
       request.headers.get('x-session-id'),
     );
     if (!chat) {
@@ -1333,8 +1336,16 @@ export function createChatHandler<T>(
 
     if (route.kind === 'owned') {
       try {
-        if (chat.stream && ports.invokeOwnedTextStream)
-          return await ports.invokeOwnedTextStream({
+        const hasFunctions =
+          chat.tools !== undefined ||
+          chat.tool_choice !== undefined ||
+          chat.parallel_tool_calls !== undefined ||
+          chat.messages.some((message) => message.role === 'tool' || 'tool_calls' in message);
+        const ownedStream = hasFunctions
+          ? ports.invokeOwnedFunctionStream
+          : ports.invokeOwnedTextStream;
+        if (chat.stream && ownedStream)
+          return await ownedStream({
             route,
             principal,
             requestId,
