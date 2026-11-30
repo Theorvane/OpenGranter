@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresModelCatalogReader } from '../src/gateway/postgres-model-catalog.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import {
   descriptiveFields,
   descriptiveModel,
@@ -238,7 +238,7 @@ test('PostgreSQL reader captures descriptive fields but retains the same route f
 test('migrated JSONB stores descriptive values without backfill and retains64KiB cap', async () => {
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(
       "INSERT INTO catalog_models (alias,created_at_seconds,enabled) VALUES ('one',42,false)",
     );

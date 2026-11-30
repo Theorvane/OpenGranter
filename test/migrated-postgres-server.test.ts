@@ -1,18 +1,12 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createMigratedNodePostgresDirectChatServer } from '../src/gateway/migrated-postgres-server.ts';
+import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
 import type { MigrationSource } from '../src/storage/postgres-migrations.ts';
 
-const directory = new URL('../migrations/', import.meta.url);
-const sources = await Promise.all(
-  (await readdir(directory)).sort().map(async (name) => ({
-    version: name.slice(0, 3),
-    sql: await readFile(new URL(name, directory), 'utf8'),
-  })),
-);
+const sources = await loadPostgresMigrationSources();
 
 function fixture() {
   const db = new PGlite();

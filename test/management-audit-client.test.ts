@@ -257,7 +257,7 @@ test('audit invalidation, supersession and invalid queries cancel uncooperative 
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
 import { createPostgresSsoAuditHistoryHandler } from '../src/gateway/postgres-sso-audit-history-http.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 test('audit client traverses signed SSO Fetch, migrated SQL, scope denial and mandatory durable audit', async () => {
@@ -265,7 +265,7 @@ test('audit client traverses signed SSO Fetch, migrated SQL, scope denial and ma
   const token = await jwt.token();
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(`INSERT INTO iam_principals VALUES ('human', 'human', true);
       INSERT INTO iam_policies VALUES ('reader', 'v1', '[{"effect":"Allow","actions":["audit:Read"],"resources":["principal:human"]}]');
       INSERT INTO iam_principal_policies VALUES ('human', 'reader');`);

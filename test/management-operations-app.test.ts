@@ -57,6 +57,30 @@ function reviewRevoke(root: Element) {
   click(root, 'Review revocation');
 }
 const empty = () => Response.json({ object: 'list', data: [], has_more: false, next_cursor: null });
+test('owned configuration navigation reads publication and denies current access without mutation', async () => {
+  const root = new Element();
+  const calls: string[] = [];
+  const app = mountManagementOperations(
+    root,
+    async (path, init) => {
+      calls.push(path);
+      if (path.endsWith('/routing-configurations/read')) {
+        assert.equal(init.method, 'POST');
+        assert.deepEqual(JSON.parse(String(init.body)), { revision: null });
+        return new Response(null, { status: 403 });
+      }
+      return empty();
+    },
+    adapter,
+  );
+  await tick();
+  click(root, 'Routing configuration');
+  await tick();
+  assert.match(text(root), /Access denied/);
+  assert.equal(nodes(root).filter((n) => n.tag === 'button').length, 0);
+  assert.equal(calls.filter((p) => p.includes('routing-configurations')).length, 1);
+  app.dispose();
+});
 function adapter() {
   return {
     disposed: 0,
@@ -422,3 +446,32 @@ for (const status of [200, 401, 403]) {
     app.dispose();
   });
 }
+
+test('operations shell applies responsive semantic class hooks without inline styles', async () => {
+  const root = new Element();
+  const app = mountManagementOperations(
+    root,
+    async (path) => {
+      if (path.endsWith('/routing-configurations/read'))
+        return Response.json({ publication: { revision: 2, generation: 7 } });
+      return empty();
+    },
+    adapter,
+  );
+  await tick();
+  click(root, 'Routing configuration');
+  await tick();
+  const all = nodes(root);
+  assert.ok(all.some((n) => (n.attributes.class ?? '').includes('og-ops-shell')));
+  assert.ok(all.some((n) => n.tag === 'nav' && (n.attributes.class ?? '').includes('og-ops-nav')));
+  const activeTab = all.find(
+    (n) => n.tag === 'button' && n.textContent === 'Routing configuration',
+  );
+  assert.equal(activeTab?.attributes['aria-pressed'], 'true');
+  assert.ok((activeTab?.attributes.class ?? '').includes('og-ops-nav-button'));
+  assert.equal(
+    all.some((n) => 'style' in n.attributes),
+    false,
+  );
+  app.dispose();
+});

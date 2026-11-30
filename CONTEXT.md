@@ -1,8 +1,26 @@
 # OpenGranter
 
+**Reservation**:
+A temporary allocation of request allowance and potential monetary exposure before model inference.
+
+**Liability ceiling**:
+An administrator-attested maximum monetary exposure for one bounded inference attempt.
+
+**Uncertain hold**:
+Reserved monetary exposure whose final charge or absence of charge has not been established.
+
+**Settlement evidence**:
+An authoritative attestation of the final monetary liability for a particular inference attempt.
+
 Shared domain language for the product that controls access to company-provided LLM resources and records their use.
 
 ## Language
+
+**Configuration revision**:
+An immutable complete set of approved provider registrations and owned-route settings saved for review or publication.
+
+**Configuration publication**:
+The explicit administrative selection of a saved configuration revision for future use; publication alone does not activate inference routing.
 
 **OpenGranter**:
 The product that evaluates access to approved LLM services through a unified API and records their use.
@@ -21,7 +39,7 @@ The ability of an external model client to use OpenGranter with OpenRouter reque
 The OpenGranter API boundary that authenticates a proxy token and routes an authorized model request to an approved upstream.
 
 **Route**:
-An administrator-approved path from an OpenGranter model alias to an upstream and upstream model. A route may delegate model selection to OpenRouter or use OpenGranter's own selection.
+An administrator-approved path from an OpenGranter model alias to an upstream and upstream model.
 
 **Route policy**:
 The administrator-defined candidate restrictions, selection preference, and fallback boundary for a model alias.
@@ -36,10 +54,19 @@ A route that sends an authorized request to OpenRouter, which selects the eventu
 A route for which OpenGranter selects a registered direct provider and model before making the upstream call.
 
 **Route decision service**:
-An optional service that recommends one candidate from a managed route's already eligible direct destinations. OpenGranter remains responsible for the final selection boundary and the inference call.
+An optional service that recommends one candidate from already eligible destinations. OpenGranter remains responsible for selection and the inference call.
 
 **Jev-assisted selection**:
-A managed-route selection strategy that asks TypeSafe Jev to recommend one eligible direct destination.
+A routing strategy that asks Jev to recommend one eligible destination.
+
+**Owned route**:
+A route for which OpenGranter selects and retries registered destinations, including OpenRouter and direct providers.
+
+**Routing strategy**:
+A recommendation rule over the eligible destinations of an owned route.
+
+**Reservation**:
+An admission commitment that holds sufficient quota or budget for the bounded attempts of a request until their usage is reconciled.
 
 **Model alias**:
 A model name exposed by OpenGranter that resolves to one or more approved routes.
@@ -88,6 +115,18 @@ An administrator-approved association between a company SSO issuer and subject i
 A company SSO token intended to identify a human caller of the OpenGranter management API before policy evaluation.
 _Avoid_: Proxy API token
 
+
+**Runtime approval**:
+Administrator-approved, versioned evidence binding a registered inference destination to its permitted request capabilities, enforcement bounds and validity period.
+
+**Request binding**:
+An immutable association between one authenticated model request, its approved routing scope and the exact bounded input it can execute.
+
+**Active execution completion**:
+Confirmation that an admitted model request finished successfully under its active execution authority with its required usage and audit retained.
+
+**Reservation cleanup**:
+Closing execution authority without asserting a successful model result or erasing unresolved monetary liability.
 
 ## Bounded Gemini root anchor metadata (#618)
 

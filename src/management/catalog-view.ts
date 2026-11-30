@@ -16,7 +16,10 @@ export interface CatalogElement {
   setAttribute(name: string, value: string): void;
   append(...nodes: CatalogElement[]): void;
   replaceChildren(...nodes: CatalogElement[]): void;
-  addEventListener(type: string, listener: (event?: { preventDefault(): void }) => void): void;
+  addEventListener(
+    type: string,
+    listener: (event?: { preventDefault(): void; readonly key?: string }) => void,
+  ): void;
   focus(): void;
 }
 export type CatalogViewState = ManagementCatalogSnapshot;
