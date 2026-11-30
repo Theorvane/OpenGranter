@@ -51,9 +51,13 @@ export function mountManagementOperations(
       return response;
     };
     const main = element('section');
-    main.append(element('h1', 'Management operations'));
+    main.setAttribute('class', 'og-ops-shell');
+    const heading = element('h1', 'Management operations');
+    heading.setAttribute('class', 'og-ops-title');
+    main.append(heading);
     const navigation = element('nav');
     navigation.setAttribute('aria-label', 'Management operations');
+    navigation.setAttribute('class', 'og-ops-nav');
     for (const [target, label] of [
       ['history', 'History'],
       ['tokens', 'Proxy tokens'],
@@ -62,21 +66,21 @@ export function mountManagementOperations(
     ] as const) {
       const button = element('button', label);
       button.setAttribute('type', 'button');
+      button.setAttribute('class', 'og-ops-nav-button');
       button.setAttribute('aria-pressed', String(kind === target));
       button.addEventListener('click', () => {
         if (active()) navigate(target);
       });
       navigation.append(button);
     }
-    const content = element('div');
-    main.append(
-      navigation,
-      element(
-        'p',
-        'Switching screens clears displayed tokens and cancels local requests. A pending mutation may still complete; verify its outcome before resubmitting. Clearing does not revoke tokens.',
-      ),
-      content,
+    const notice = element(
+      'p',
+      'Switching screens clears displayed tokens and cancels local requests. A pending mutation may still complete; verify its outcome before resubmitting. Clearing does not revoke tokens.',
     );
+    notice.setAttribute('class', 'og-ops-notice');
+    const content = element('div');
+    content.setAttribute('class', 'og-ops-content');
+    main.append(navigation, notice, content);
     root.replaceChildren(main);
     let mounted: { dispose(): void };
     if (kind === 'history') {

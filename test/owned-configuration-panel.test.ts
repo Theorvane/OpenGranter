@@ -121,8 +121,8 @@ test('session expiry after publication review prevents detached confirmation fro
   button(root, 'Routing configuration').listeners.click?.();
   await tick();
   await select(root);
-  button(root, 'Review publication or rollback').listeners.click?.();
-  const confirm = button(root, 'Confirm publication');
+  button(root, 'Review rollback to revision 1').listeners.click?.();
+  const confirm = button(root, 'Confirm rollback to revision 1');
   const before = calls;
   now = 2000;
   confirm.listeners.click?.();
@@ -138,8 +138,9 @@ test('publication and known saved revision render safe ordered destinations and 
   assert.match(text(root), /Published revision: 2/);
   assert.match(text(root), /First registration pending/);
   assert.match(text(root), /Runtime readiness: unknown/);
-  assert.ok(nodes(root).some((n) => n.attributes.role === 'status' && n.focused));
+  assert.ok(nodes(root).every((n) => !n.focused));
   await select(root);
+  assert.ok(nodes(root).some((n) => n.attributes.role === 'status' && n.focused));
   const display = text(root);
   assert.match(display, /Saved revision: 1/);
   assert.match(display, /administrator-priority/);
@@ -202,20 +203,21 @@ test('explicit review/cancel and confirmation use captured target with CAS, then
     return body.revision === null ? Response.json({ publication }) : saved();
   });
   await select(root);
-  button(root, 'Review publication or rollback').listeners.click?.();
+  button(root, 'Review rollback to revision 1').listeners.click?.();
   assert.match(text(root), /Target saved revision: 1/);
-  button(root, 'Cancel publication').listeners.click?.();
+  button(root, 'Cancel rollback').listeners.click?.();
   assert.equal(requests.length, 2);
-  button(root, 'Review publication or rollback').listeners.click?.();
-  const confirm = button(root, 'Confirm publication');
+  button(root, 'Review rollback to revision 1').listeners.click?.();
+  const confirm = button(root, 'Confirm rollback to revision 1');
   confirm.listeners.click?.();
   confirm.listeners.click?.();
   await tick();
   assert.deepEqual(requests[2], { revision: 1, expectedRevision: 2, expectedGeneration: 7 });
   assert.equal(requests.length, 3);
   assert.match(text(root), /Publication acknowledged/);
+  assert.match(text(root), /Last acknowledged publication: revision 1, generation 8/);
   assert.equal(
-    nodes(root).filter((n) => n.textContent === 'Review publication or rollback').length,
+    nodes(root).filter((n) => n.tag === 'button' && /Review /.test(n.textContent ?? '')).length,
     0,
   );
   panel.dispose();
@@ -234,15 +236,15 @@ for (const status of [400, 404, 409, 503, 401, 403])
         : saved();
     });
     await select(root);
-    button(root, 'Review publication or rollback').listeners.click?.();
-    const confirm = button(root, 'Confirm publication');
+    button(root, 'Review rollback to revision 1').listeners.click?.();
+    const confirm = button(root, 'Confirm rollback to revision 1');
     confirm.listeners.click?.();
     await tick();
     confirm.listeners.click?.();
     assert.equal(mutations, 1);
     assert.doesNotMatch(text(root), /Publication acknowledged|raw-private-error/);
     assert.equal(
-      nodes(root).filter((n) => n.textContent === 'Review publication or rollback').length,
+      nodes(root).filter((n) => n.tag === 'button' && /Review /.test(n.textContent ?? '')).length,
       0,
     );
     if (status === 401 || status === 403)
@@ -288,10 +290,10 @@ test('import provenance and separate prompt consent are read-only; cancelled con
   assert.match(text(root), /Imported from legacy delegated route legacy, version v1/);
   assert.match(text(root), /Prompt-sharing consent: recorded/);
   assert.match(text(root), /Jev disabled/);
-  button(root, 'Review publication or rollback').listeners.click?.();
-  const confirm = button(root, 'Confirm publication');
+  button(root, 'Review rollback to revision 1').listeners.click?.();
+  const confirm = button(root, 'Confirm rollback to revision 1');
   assert.ok(nodes(root).some((n) => n.tag === 'h2' && n.focused));
-  button(root, 'Cancel publication').listeners.click?.();
+  button(root, 'Cancel rollback').listeners.click?.();
   confirm.listeners.click?.();
   await tick();
   assert.equal(mutations, 0);
@@ -307,8 +309,8 @@ test('malformed publication acknowledgement and oversized read are sanitized una
       : saved();
   });
   await select(root);
-  button(root, 'Review publication or rollback').listeners.click?.();
-  button(root, 'Confirm publication').listeners.click?.();
+  button(root, 'Review rollback to revision 1').listeners.click?.();
+  button(root, 'Confirm rollback to revision 1').listeners.click?.();
   await tick();
   assert.match(text(root), /unavailable/);
   assert.doesNotMatch(text(root), /never show|acknowledged/);
@@ -340,8 +342,225 @@ for (const response of [
     assert.match(text(root), /unavailable/);
     assert.doesNotMatch(text(root), /fixture-private|private error/);
     assert.equal(
-      nodes(root).filter((n) => n.textContent === 'Review publication or rollback').length,
+      nodes(root).filter((n) => n.tag === 'button' && /Review /.test(n.textContent ?? '')).length,
       0,
     );
     panel.dispose();
   });
+
+test('classifies initial publish, forward publish, rollback, and already-published no-op distinctly', async () => {
+  // 1. Initial publish: current.revision === null
+  const initial = await loaded(async (_path, init) => {
+    const body = JSON.parse(String(init.body)) as { revision: number | null };
+    return body.revision === null
+      ? Response.json({ publication: { revision: null, generation: 0 } })
+      : Response.json({
+          publication: { revision: null, generation: 0 },
+          configuration,
+          provenance: null,
+        });
+  });
+  await select(initial.root, '1');
+  button(initial.root, 'Review initial publication').listeners.click?.();
+  assert.ok(button(initial.root, 'Confirm initial publication'));
+  assert.doesNotMatch(text(initial.root), /Rollback warning/i);
+  initial.panel.dispose();
+
+  // 2. Forward publish: selected.revision (3) > current.revision (2)
+  const forward = await loaded();
+  await select(forward.root, '3');
+  button(forward.root, 'Review publication of revision 3').listeners.click?.();
+  assert.ok(button(forward.root, 'Confirm publication of revision 3'));
+  assert.doesNotMatch(text(forward.root), /Rollback warning/i);
+  forward.panel.dispose();
+
+  // 3. Rollback: selected.revision (1) < current.revision (2)
+  const rollback = await loaded();
+  await select(rollback.root, '1');
+  button(rollback.root, 'Review rollback to revision 1').listeners.click?.();
+  const confirmText = text(rollback.root);
+  assert.match(confirmText, /Rollback warning/i);
+  assert.match(confirmText, /revision 2/);
+  assert.match(confirmText, /revision 1/);
+  assert.ok(button(rollback.root, 'Confirm rollback to revision 1'));
+  assert.ok(button(rollback.root, 'Cancel rollback'));
+  rollback.panel.dispose();
+
+  // 4. Safe no-op: selected.revision (2) === current.revision (2)
+  const noop = await loaded();
+  await select(noop.root, '2');
+  assert.equal(
+    nodes(noop.root).filter((n) => n.tag === 'button' && /Review /.test(n.textContent ?? ''))
+      .length,
+    0,
+  );
+  assert.match(text(noop.root), /Revision 2 is currently published\./);
+  noop.panel.dispose();
+});
+
+test('confirmation retains compact secret-free target revision summary', async () => {
+  const { root, panel } = await loaded(async (_path, init) => {
+    const body = JSON.parse(String(init.body)) as { revision: number | null };
+    if (body.revision === null) return Response.json({ publication });
+    return saved({
+      provenance: { routeId: 'legacy-r', version: 'v2', kind: 'managed', policyVersions: [] },
+    });
+  });
+  await select(root, '1');
+  button(root, 'Review rollback to revision 1').listeners.click?.();
+  const display = text(root);
+  assert.match(display, /Target saved revision: 1/);
+  assert.match(display, /direct/);
+  assert.match(display, /router/);
+  assert.match(display, /Route route: chat/);
+  assert.ok(display.indexOf('Candidate a') < display.indexOf('Candidate b'));
+  assert.ok(display.indexOf('Candidate b') < display.indexOf('Candidate z'));
+  assert.match(display, /Prompt-sharing consent: not given/);
+  assert.match(display, /Imported from legacy managed route legacy-r, version v2/);
+  assert.doesNotMatch(display, /fixture-private-reference|fixture-other-reference|credentialRef/);
+  panel.dispose();
+});
+
+test('keyboard Enter submits lookup, Escape cancels confirmation and restores trigger focus, initial mount does not steal focus', async () => {
+  const { root, panel, calls } = await loaded();
+  // Passive initial mount must NOT steal focus onto role="status"
+  assert.equal(
+    nodes(root).some((n) => n.focused),
+    false,
+  );
+
+  // Enter inside revision input submits read with preventDefault()
+  const field = nodes(root).find((n) => n.tag === 'input');
+  assert.ok(field);
+  field.value = '1';
+  let prevented = false;
+  field.listeners.keydown?.({
+    key: 'Enter',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  await tick();
+  assert.equal(prevented, true);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1]?.body, { revision: 1 });
+
+  // Open confirmation and press Escape on confirmation section
+  button(root, 'Review rollback to revision 1').listeners.click?.();
+  const confirmSection = nodes(root).find(
+    (n) =>
+      n.tag === 'section' && n.attributes['aria-label'] === 'Confirm configuration publication',
+  );
+  assert.ok(confirmSection);
+  let escapePrevented = false;
+  confirmSection.listeners.keydown?.({
+    key: 'Escape',
+    preventDefault() {
+      escapePrevented = true;
+    },
+  });
+  assert.equal(escapePrevented, true);
+  assert.equal(calls.length, 2);
+  assert.match(text(root), /cancelled locally/i);
+  const restoredTrigger = button(root, 'Review rollback to revision 1');
+  assert.equal(restoredTrigger.focused, true);
+
+  // Clicking Cancel button also restores focus to trigger
+  restoredTrigger.listeners.click?.();
+  button(root, 'Cancel rollback').listeners.click?.();
+  assert.equal(button(root, 'Review rollback to revision 1').focused, true);
+  panel.dispose();
+});
+
+test('pending loading disables controls without wiping DOM and 404/400 preserves known publication summary', async () => {
+  let finish!: (response: Response) => void;
+  let calls = 0;
+  const root = new Element();
+  const panel = mountOwnedConfigurationPanel(root, async (_path, init) => {
+    calls++;
+    const body = JSON.parse(String(init.body)) as { revision: number | null };
+    if (body.revision === null) {
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    }
+    if (body.revision === 999) return new Response(null, { status: 404 });
+    if (body.revision === 888) return new Response(null, { status: 400 });
+    return saved();
+  });
+  // During initial pending load, section is aria-busy="true" and controls exist in disabled state
+  const busySection = nodes(root).find((n) => n.tag === 'section');
+  assert.equal(busySection?.attributes['aria-busy'], 'true');
+  const pendingButtons = nodes(root).filter((n) => n.tag === 'button');
+  assert.ok(pendingButtons.length >= 2);
+  assert.ok(pendingButtons.every((n) => n.attributes.disabled === ''));
+  assert.equal(nodes(root).find((n) => n.tag === 'input')?.attributes.disabled, '');
+  // Clicking disabled button while pending sends no extra HTTP
+  pendingButtons[0]?.listeners.click?.();
+  assert.equal(calls, 1);
+
+  finish(Response.json({ publication }));
+  await tick();
+  assert.match(text(root), /Published revision: 2\. Publication generation: 7\./);
+
+  // 404 lookup preserves known publication summary while clearing selected revision
+  await select(root, '999');
+  assert.match(text(root), /Saved revision not found/);
+  assert.match(text(root), /Published revision: 2\. Publication generation: 7\./);
+  assert.equal(
+    nodes(root).filter((n) => n.tag === 'button' && /Review /.test(n.textContent ?? '')).length,
+    0,
+  );
+
+  // 400 lookup also preserves known publication summary
+  await select(root, '888');
+  assert.match(text(root), /Validation failed/);
+  assert.match(text(root), /Published revision: 2\. Publication generation: 7\./);
+  panel.dispose();
+});
+
+test('heading hierarchy, validation aria links, direct routing copy, and zero inline styles', async () => {
+  const { root, panel } = await loaded();
+  // Numeric typo retains non-secret draft and sets aria-invalid + aria-describedby
+  await select(root, '0');
+  const invalidInput = nodes(root).find((n) => n.tag === 'input');
+  assert.ok(invalidInput);
+  assert.equal(invalidInput.attributes['aria-invalid'], 'true');
+  const errorId = invalidInput.attributes['aria-describedby'];
+  assert.ok(errorId);
+  const errorNode = nodes(root).find((n) => n.attributes.id === errorId);
+  assert.ok(errorNode);
+  assert.match(errorNode.textContent ?? '', /Enter a positive safe integer revision/);
+  assert.equal(invalidInput.value, '0');
+
+  // Non-numeric arbitrary input clears input value instead of retaining accidental paste
+  await select(root, ' private ');
+  const clearedInput = nodes(root).find((n) => n.tag === 'input');
+  assert.equal(clearedInput?.value, '');
+  assert.equal(clearedInput?.attributes['aria-invalid'], 'true');
+
+  // Valid read clears aria-invalid, renders h2 -> h3 -> h4 hierarchy and direct-provider copy
+  await select(root, '1');
+  const validInput = nodes(root).find((n) => n.tag === 'input');
+  assert.equal(validInput?.attributes['aria-invalid'], undefined);
+  const headings = nodes(root)
+    .filter((n) => /^h[1-6]$/.test(n.tag))
+    .map((n) => `${n.tag}:${n.textContent}`);
+  assert.ok(headings.includes('h2:Owned routing configuration'));
+  assert.ok(headings.includes('h3:Saved revision: 1'));
+  assert.ok(headings.includes('h4:Registered destinations'));
+  assert.ok(headings.includes('h4:Route route: chat'));
+
+  const display = text(root);
+  assert.match(display, /routing: direct \(no OpenRouter slug\)/);
+  assert.match(display, /OpenRouter provider slug: vendor/);
+  assert.doesNotMatch(display, /provider slug direct/);
+
+  // Zero inline style attributes anywhere and semantic class hooks present
+  assert.equal(
+    nodes(root).some((n) => 'style' in n.attributes),
+    false,
+  );
+  assert.ok(nodes(root).some((n) => (n.attributes.class ?? '').includes('og-cfg-panel')));
+  panel.dispose();
+});

@@ -446,3 +446,32 @@ for (const status of [200, 401, 403]) {
     app.dispose();
   });
 }
+
+test('operations shell applies responsive semantic class hooks without inline styles', async () => {
+  const root = new Element();
+  const app = mountManagementOperations(
+    root,
+    async (path) => {
+      if (path.endsWith('/routing-configurations/read'))
+        return Response.json({ publication: { revision: 2, generation: 7 } });
+      return empty();
+    },
+    adapter,
+  );
+  await tick();
+  click(root, 'Routing configuration');
+  await tick();
+  const all = nodes(root);
+  assert.ok(all.some((n) => (n.attributes.class ?? '').includes('og-ops-shell')));
+  assert.ok(all.some((n) => n.tag === 'nav' && (n.attributes.class ?? '').includes('og-ops-nav')));
+  const activeTab = all.find(
+    (n) => n.tag === 'button' && n.textContent === 'Routing configuration',
+  );
+  assert.equal(activeTab?.attributes['aria-pressed'], 'true');
+  assert.ok((activeTab?.attributes.class ?? '').includes('og-ops-nav-button'));
+  assert.equal(
+    all.some((n) => 'style' in n.attributes),
+    false,
+  );
+  app.dispose();
+});

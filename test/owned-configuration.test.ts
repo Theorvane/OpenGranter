@@ -90,7 +90,7 @@ test('configuration UI crosses reviewed HTTP/IAM/audit boundary and cannot publi
     click('Read saved revision');
     await until(/Saved revision: 1/);
     assert.doesNotMatch(text(root), /secret:openai/);
-    click('Review publication or rollback');
+    click('Review initial publication');
     await f.db.query(
       'UPDATE iam_policies SET version=$1, statements=$2::jsonb WHERE policy_id=$3',
       [
@@ -101,7 +101,7 @@ test('configuration UI crosses reviewed HTTP/IAM/audit boundary and cannot publi
         'configuration',
       ],
     );
-    click('Confirm publication');
+    click('Confirm initial publication');
     await until(/Access denied/);
     assert.equal(nodes(root).filter((n) => n.tag === 'button').length, 0);
     assert.deepEqual(

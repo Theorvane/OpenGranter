@@ -41,10 +41,17 @@ test('shell and module expose only explicit public assets with restrictive heade
       assert.match(body, /[.]management-model-description\s*\{/);
       assert.match(body, /white-space:\s*pre-wrap/);
       assert.match(body, /overflow-wrap:\s*anywhere/);
+      assert.match(body, /box-sizing:\s*border-box/);
+      assert.match(body, /min-height:\s*44px/);
+      assert.match(body, /min-height:\s*36px/);
+      assert.match(body, /[.]og-cfg-panel/);
+      assert.match(body, /[.]og-ops-nav/);
+      assert.match(body, /aria-pressed="true"/);
       assert.doesNotMatch(body, /@import|url\(/);
     } else {
       assert.match(body, /<link rel="stylesheet" href="\/management\/app.css">/);
-      assert.match(body, /id="app"/);
+      assert.match(body, /<main id="app">/);
+      assert.doesNotMatch(body, /<main id="app"[^>]*aria-live=/);
       assert.match(body, /type="module" src="\/management\/app.js"/);
       assert.ok(!body.includes(javascript));
     }
