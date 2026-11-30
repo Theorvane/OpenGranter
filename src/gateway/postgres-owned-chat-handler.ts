@@ -14,10 +14,12 @@ import { createPostgresIdentitySnapshotStore } from '../identity/postgres-snapsh
 import { evaluate } from '../policy/evaluate.ts';
 import { resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import { type ChatCompletion, createDirectChatInvoker } from '../providers/direct-chat.ts';
+import { createRegisteredDirectTextStreamInvoker } from '../providers/direct-text-stream.ts';
 import {
   createOpenRouterChatInvoker,
   OpenRouterChatFailure,
 } from '../providers/openrouter-chat.ts';
+import { createOpenRouterTextStreamInvoker } from '../providers/openrouter-stream.ts';
 import type { HealthDestination, HealthEvidence } from '../routing/automatic-health.ts';
 import {
   DirectProviderFailure,
@@ -25,6 +27,11 @@ import {
 } from '../routing/invoke-jev-managed-route.ts';
 import { invokeOwnedRoute, type OwnedCandidate } from '../routing/owned-route.ts';
 import type { MigrationConnection } from '../storage/postgres-migrations.ts';
+import { createControlledHttpStreamResponse } from '../streaming/delegated-http-stream.ts';
+import {
+  createTextStreamDelivery,
+  type ManagedTextStreamInput,
+} from '../streaming/invoke-managed-text-stream.ts';
 import { waitForStreamOperation } from '../streaming/wait-for-stream-operation.ts';
 import {
   createDurableReservations,
@@ -122,10 +129,19 @@ function permitted(principal: AuthenticatedPrincipal, action: string, resource: 
 function boundedRequest(
   request: ChatRequest,
   destinations: readonly Destination[],
+  stream = false,
 ): { request: ChatRequest; destinations: readonly Destination[] } {
   if (
     Object.keys(request).some(
-      (key) => !['model', 'messages', 'max_tokens', 'max_completion_tokens', 'n'].includes(key),
+      (key) =>
+        ![
+          'model',
+          'messages',
+          'max_tokens',
+          'max_completion_tokens',
+          'n',
+          ...(stream ? ['stream', 'stream_options'] : []),
+        ].includes(key),
     ) ||
     request.messages.some(
       (message) =>
@@ -144,6 +160,7 @@ function boundedRequest(
   const bytes = Buffer.byteLength(canonical(captured));
   const eligible = destinations.filter(
     (d) =>
+      d.entry.capability === (stream ? 'text-stream-v1' : 'nonstream-text-v1') &&
       output <= d.entry.maxOutputTokens &&
       bytes <= d.entry.maxInputBytes &&
       captured.messages.length <= d.entry.maxMessages,
@@ -294,7 +311,11 @@ export function createPostgresOwnedChatHandler(
     readonly requestId: string;
     readonly request: ChatRequest;
     readonly signal: AbortSignal;
-  }): Promise<JevManagedRouteResult<ChatCompletion>> {
+    readonly onFrame?: ManagedTextStreamInput['onFrame'];
+    readonly onStreamComplete?: () => void;
+  }): Promise<
+    JevManagedRouteResult<ChatCompletion> & { readonly finalFrames?: readonly string[] }
+  > {
     const scope = scopes.get(input.route.reference);
     scopes.delete(input.route.reference);
     if (
@@ -319,10 +340,14 @@ export function createPostgresOwnedChatHandler(
       await audit.append({ ...base, kind: 'owned-denied', reason: 'no-candidates' });
       return { status: 'denied', reason: 'no-candidates' };
     }
-    const bounded = boundedRequest(input.request, scope.destinations);
+    const bounded = boundedRequest(input.request, scope.destinations, !!input.onFrame);
     const selected = bounded.destinations,
       approval = scope.snapshot.approval;
     const request = bounded.request;
+    const delivery = input.onFrame
+      ? createTextStreamDelivery({ modelAlias: request.model, signal, onFrame: input.onFrame })
+      : undefined;
+    let streamCompletion: Awaited<ReturnType<NonNullable<typeof delivery>['invoke']>> | undefined;
     const expiresAt = Math.min(
       clock(now) + approval.executionLeaseMs,
       approval.validUntil,
@@ -449,6 +474,60 @@ export function createPostgresOwnedChatHandler(
         },
       };
       try {
+        if (delivery) {
+          streamCompletion = await delivery.invoke((onDelta) =>
+            destination.provider.kind === 'openrouter'
+              ? createOpenRouterTextStreamInvoker({
+                  ...upstream,
+                  credentialRef: destination.provider.credentialRef,
+                })(
+                  {
+                    upstreamModelId: destination.candidate.upstreamModelId,
+                    authorizedProviderSlugs: [destination.candidate.providerSlug ?? ''],
+                  },
+                  request,
+                  onDelta,
+                  cancellation,
+                )
+              : createRegisteredDirectTextStreamInvoker({
+                  ...upstream,
+                  registrations: [
+                    {
+                      providerId: destination.provider.id,
+                      kind: destination.provider.kind,
+                      credentialRef: destination.provider.credentialRef,
+                      maxOutputTokens: destination.entry.maxOutputTokens,
+                    },
+                  ],
+                })(
+                  {
+                    id: destination.candidate.id,
+                    kind: 'managed',
+                    providerId: destination.candidate.providerId,
+                    upstreamModelId: destination.candidate.upstreamModelId,
+                  },
+                  request,
+                  onDelta,
+                  cancellation,
+                ),
+          );
+          input.onStreamComplete?.();
+          successfulDestination = destination;
+          return {
+            id: streamCompletion.id,
+            object: 'chat.completion',
+            created: 0,
+            model: streamCompletion.model,
+            choices: [
+              {
+                index: 0,
+                message: { role: 'assistant', content: null },
+                finish_reason: streamCompletion.finishReason,
+              },
+            ],
+            ...(streamCompletion.usage === undefined ? {} : { usage: streamCompletion.usage }),
+          };
+        }
         const operation =
           destination.provider.kind === 'openrouter'
             ? createOpenRouterChatInvoker({
@@ -596,6 +675,8 @@ export function createPostgresOwnedChatHandler(
           reason: 'usage-unavailable',
           possiblyBilled: result.possiblyBilled,
         };
+      if (result.status === 'invoked' && delivery && streamCompletion)
+        return { ...result, finalFrames: delivery.finalFrames(streamCompletion) };
       return result as JevManagedRouteResult<ChatCompletion>;
     } finally {
       if (!completion) await complete();
@@ -635,6 +716,37 @@ export function createPostgresOwnedChatHandler(
     }),
     resolveRoute,
     invokeOwned,
+    invokeOwnedTextStream: async (input) => {
+      const scope = scopes.get(input.route.reference);
+      if (!scope) throw new OwnedRuntimeUnavailable();
+      if (scope.destinations.length) boundedRequest(input.request, scope.destinations, true);
+      let upstreamCompleted = false;
+      return createControlledHttpStreamResponse(
+        {
+          ...input,
+          principalId: input.principal.id,
+          credentialId: input.principal.credentialId,
+          policyVersions: input.principal.policyVersions,
+          routeVersion: input.route.version,
+          modelAlias: input.request.model,
+          isUpstreamCompleted: () => upstreamCompleted,
+          ports: { writeAudit: audit.append },
+        },
+        async ({ signal, onFrame }) => {
+          const result = await invokeOwned({
+            ...input,
+            signal,
+            onFrame,
+            onStreamComplete: () => {
+              upstreamCompleted = true;
+            },
+          });
+          if (result.status !== 'invoked') return result;
+          if (!result.finalFrames) throw new OwnedRuntimeUnavailable();
+          return { status: 'invoked', finalFrames: result.finalFrames };
+        },
+      );
+    },
     listPublishedModels: async (input) => {
       if (!input) throw new OwnedRuntimeUnavailable();
       const principal = structuredClone(input),

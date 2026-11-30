@@ -23,7 +23,7 @@ const entrySchema = z.strictObject({
   providerSlug: id.nullable(),
   origin: z.string().max(2048),
   registryVersion: id,
-  capability: z.literal('nonstream-text-v1'),
+  capability: z.enum(['nonstream-text-v1', 'text-stream-v1']),
   maxInputBytes: positive.max(1048576),
   maxMessages: positive.max(1024),
   defaultOutputTokens: positive,
