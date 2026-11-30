@@ -116,8 +116,11 @@ export function mountConfigurationRegistration(
             );
             return;
           }
+          let routeId = alias;
+          for (let suffix = 1; routes.some((route) => route.id === routeId); suffix++)
+            routeId = `route-${suffix}`;
           routes.push({
-            id: alias,
+            id: routeId,
             alias,
             strategy: 'administrator-priority',
             candidates: mappings.map((mapping, index) => ({

@@ -56,6 +56,94 @@ const copiedConfiguration = {
     },
   ],
 } satisfies RegistrationConfiguration;
+
+async function collisionEditor() {
+  const root = new Element();
+  const configuration: RegistrationConfiguration = {
+    ...copiedConfiguration,
+    providers: [provider],
+    routes: ['first', 'third'].map((alias, index) => ({
+      ...copiedConfiguration.routes[0]!,
+      id: index === 0 ? 'second' : 'route-1',
+      alias,
+    })),
+  };
+  let created: RegistrationConfiguration | undefined;
+  const editor = mountConfigurationRegistration(
+    root,
+    async (path, init) => {
+      if (path.endsWith('/create')) {
+        created = JSON.parse(String(init.body)).configuration;
+        return Response.json({ revision: 9 }, { status: 201 });
+      }
+      return Response.json({
+        registry: {
+          ...registry,
+          mappings: ['first', 'second', 'third'].map((alias) => ({
+            ...registry.mappings[0]!,
+            alias,
+          })),
+        },
+      });
+    },
+    {
+      saved() {},
+      denied() {
+        assert.fail('unexpected denial');
+      },
+      cancel() {},
+    },
+    { revision: 2, configuration: registrationDisplay(configuration) },
+  );
+  await tick();
+  button(root, 'Add approved route').listeners.click?.();
+  return { root, editor, created: () => created };
+}
+test('adding an alias matching a copied route ID isolates consent', async () => {
+  const { root, editor, created } = await collisionEditor();
+  const consent = nodes(root).filter(
+    (n) => n.tag === 'button' && n.textContent === 'Record prompt-sharing consent',
+  )[2];
+  assert.ok(consent);
+  consent.listeners.click?.();
+  assert.equal((text(root).match(/Prompt-sharing consent: recorded/g) ?? []).length, 1);
+  assert.equal((text(root).match(/Prompt-sharing consent: not given/g) ?? []).length, 2);
+  button(root, 'Save new revision').listeners.click?.();
+  await tick();
+  assert.deepEqual(
+    created()?.routes.map((route) => route.research.sharePrompt),
+    [false, false, true],
+  );
+  editor.dispose();
+});
+test('adding an alias matching copied IDs allocates a unique ID and saves', async () => {
+  const { root, editor, created } = await collisionEditor();
+  assert.doesNotThrow(() => button(root, 'Save new revision').listeners.click?.());
+  await tick();
+  assert.deepEqual(
+    created()?.routes.map((r) => [r.id, r.alias]),
+    [
+      ['second', 'first'],
+      ['route-1', 'third'],
+      ['route-2', 'second'],
+    ],
+  );
+  editor.dispose();
+});
+test('removing a newly added colliding alias preserves both copied routes', async () => {
+  const { root, editor, created } = await collisionEditor();
+  button(root, 'Remove route route-2').listeners.click?.();
+  button(root, 'Save new revision').listeners.click?.();
+  await tick();
+  assert.deepEqual(
+    created()?.routes.map((r) => [r.id, r.alias]),
+    [
+      ['second', 'first'],
+      ['route-1', 'third'],
+    ],
+  );
+  editor.dispose();
+});
 async function copiedEditor(
   options: {
     registry?: unknown;

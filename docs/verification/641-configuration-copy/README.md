@@ -14,3 +14,12 @@ Run the fixture on Node22 and open its printed loopback URL. Read revision 1, ch
 - [Unconfirmed save](../../../test/fixtures/owned-configuration-copy/mobile-unconfirmed.png), 360×800, `?mode=save-unavailable`: focused fixed alert, cleared source/draft/choices, cancel only and no retry.
 
 All eight captures were visually inspected. Measurements confirmed width/scrollWidth 1440/1440, 360/360 and 390/390, mobile buttons at least 44px high, no inline style attributes or synthetic credential references in DOM text, empty local/session storage, and focused status/alert completion. Browser console was empty during the normal copy/re-consent/save flow. Controls are native labeled inputs/buttons/fieldsets. Attempted Enter submission through the embedded browser did not dispatch; browser keyboard acceptance is therefore not claimed beyond the existing automated keydown tests. These are sampled rendering checks, not an assistive-technology audit or installed-product certification.
+
+## Independent-review collision remediation
+
+The additional synthetic `?mode=copy-collision` fixture contains copied routes `second`/alias `first` and `route-1`/alias `third`, plus approved alias `second`. Adding that alias allocated `route-2` without changing either copied ID. Native consent activation affected only the new route (DOM inspection: false/false/true); removing it preserved both copied routes. Re-adding and saving succeeded with all three distinct ID/alias pairs and a normal unpublished revision acknowledgement, no displayed reference, width/scrollWidth 390/390 and no browser console entries.
+
+- [Isolated new-route consent and controls](../../../test/fixtures/owned-configuration-copy/mobile-collision-consent.png), 390×800.
+- [Successful collision-case save](../../../test/fixtures/owned-configuration-copy/mobile-collision-saved.png), 390×800.
+
+Both additional captures were visually inspected. These observations and the three RED/GREEN automated regressions verify the review fix; the earlier eight captures remain evidence for the original copy flow.
