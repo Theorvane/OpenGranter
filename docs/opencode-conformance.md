@@ -1,5 +1,62 @@
 # OpenCode conformance
 
+## Authenticated owned gateway baseline (#1035 / THE-51)
+
+The separate opt-in owned-gateway gate measures actual OpenCode 1.18.5 on both
+`/v1` and `/api/v1`, using migrated PGlite storage, an issued proxy token,
+published owned configuration, administrator-approved text-stream capability,
+passive health evidence, real reservations and mandatory durable usage/audit.
+Direct OpenAI and singleton OpenRouter upstream responses are injected at their
+fixed approved hosts; no external model is called. The fixture's 128-KiB input,
+32-message and 1,000-output-token bounds accommodate the client's synthetic
+system preamble; these are fixture approvals, not deployment defaults.
+
+With Node22 dependencies installed, reproduce with an independently installed
+exact-version binary:
+
+```sh
+OPENGRANTER_OPENCODE=/absolute/path/to/opencode-1.18.5 \
+  node --experimental-strip-types --test --test-name-pattern='owned OpenCode' \
+  test/postgres-owned-gateway.test.ts
+```
+
+The gate checks the executable version in every isolated case and rejects other
+versions. It uses the existing environment allowlist, fresh temporary Git project,
+config/data/cache/state, disabled updates/model fetch/plugins/external skills,
+denied tools, 30-second process deadline and one-MiB output bound. `--pure` and a
+fixed `--title` suppress unrelated configuration and title inference; temporary
+state and loopback sockets are cleaned up. Default CI skips this explicit gate
+unless `OPENGRANTER_OPENCODE` is supplied; hosted ordinary checks are not evidence
+of installed OpenCode execution.
+
+The 24 cases cover two bases × two transport choices × six modes: successful
+text, Default Deny, explicit model Deny, transport-provider Deny, final-provider
+Deny, and required completion-audit failure. The client renders `hello` and a
+stop event only on success, after persisted successful usage. Denials emit an
+actual HTTP403 error with exit1 and no secret/upstream/usage. Completion-audit
+failure emits an error without a successful stop, retains usage and unresolved
+liability, and makes exactly one upstream attempt. Operational records exclude
+the synthetic prompt/response and credentials.
+
+Model discovery has a specific limitation: actual `opencode models opengranter`
+lists the locally configured alias and makes **zero HTTP requests**. A separate
+authenticated harness `GET /v1/models` or `GET /api/v1/models` verifies the exact
+visible alias without inference, usage or reservations. This is gateway discovery
+evidence, not automatic discovery by OpenCode. The client itself sends exactly
+one `POST <base>/chat/completions` with text streaming. Automatic catalog import,
+Responses/native-provider APIs, owned tool/image/signed-Gemini workflows,
+interactive cancellation and retry variants are not certified by this baseline;
+the earlier managed/delegated results below do not transfer to owned routing.
+Other versions, installed PostgreSQL, distributed/deployed and live-provider
+acceptance and complete #116 remain open. See the [plan](plans/1035-owned-opencode.md).
+
+The automatic-discovery blocker is the client's configured-provider model listing:
+it never requests the gateway catalog in this pinned workflow. The feasible
+current step is to obtain the administrator-approved catalog separately and
+register explicit aliases, as measured here. Automatic import needs a separately
+scoped client/configuration integration; it is not repaired by widening gateway
+permissions or pretending configured aliases came from HTTP discovery.
+
 OpenCode 1.18.5 is the first named external application used for a bounded,
 reproducible conformance probe. This selection can change without changing the
 product contract and does not make OpenCode the only required application.

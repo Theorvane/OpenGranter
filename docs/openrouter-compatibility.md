@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Offline owned OpenCode baseline (#1035 / THE-51)
+
+The explicit offline gate measures actual OpenCode 1.18.5 text streaming against the authenticated owned gateway on both bases with fixed-host direct OpenAI and singleton OpenRouter fixtures, real reservations and mandatory usage/audit. Its 24 cases preserve Default Deny and model/transport/final-provider Deny, and withhold successful client completion after mandatory audit failure without replay. OpenCode's configured model listing performs no HTTP discovery; separate authenticated harness GET models checks the exact visible alias without admission. No runtime capability or API behavior is expanded; owned tools/images/signed Gemini, interactive cancellation/retry variants, automatic discovery, other versions and deployed/live/full #116 acceptance remain open. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
+
 ## Explicit owned text streaming (#1023 / THE-36)
 
 With separate administrator text-stream-v1 approval, the opt-in owned handler accepts the existing bounded text request and stream:true/validated stream_options on both chat bases. Existing text adapter normalization, identity checks, client SSE formatting, bounded delivery/cancellation and pre/post-stream errors are reused with owned IAM, real reservations and mandatory per-attempt usage/audit. OpenRouter stays fixed to one model and one verified provider.only slug. Final usage/DONE waits for active durable completion; response-started failures/cancellation never replay and unknown usage remains unknown.
