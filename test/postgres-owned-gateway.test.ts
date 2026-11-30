@@ -31,7 +31,12 @@ const complete = {
   usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 },
 };
 async function fixture(
-  options: { keyByte?: number; fixedRequestId?: boolean; stream?: boolean } = {},
+  options: {
+    keyByte?: number;
+    fixedRequestId?: boolean;
+    stream?: boolean;
+    functions?: boolean;
+  } = {},
 ) {
   const db = await openMigrationTestDatabase();
   let now = 1000,
@@ -164,7 +169,13 @@ async function fixture(
       providerSlug: c.providerSlug,
       origin: providers.find((p) => p.id === c.transportProviderId)?.origin,
       registryVersion: 'registry-v1',
-      capability: options.stream ? 'text-stream-v1' : 'nonstream-text-v1',
+      capability: options.functions
+        ? options.stream
+          ? 'function-stream-v1'
+          : 'nonstream-function-v1'
+        : options.stream
+          ? 'text-stream-v1'
+          : 'nonstream-text-v1',
       maxInputBytes: 4096,
       maxMessages: 8,
       defaultOutputTokens: 16,
@@ -305,6 +316,439 @@ const firstEntry = (value: Record<string, unknown>) => {
   assert.ok(entry);
   return entry;
 };
+
+const functionBody = () => ({
+  ...requestBody(),
+  tools: [{ type: 'function', function: { name: 'weather', parameters: { type: 'object' } } }],
+});
+
+for (const stream of [false, true]) {
+  for (const capability of [
+    'nonstream-text-v1',
+    'text-stream-v1',
+    stream ? 'nonstream-function-v1' : 'function-stream-v1',
+  ]) {
+    test(`owned function capability ${capability} cannot authorize stream=${stream}`, async () => {
+      const f = await fixture({ functions: true, stream });
+      try {
+        f.updateApproval((a) => {
+          for (const entry of a.entries as Record<string, unknown>[]) entry.capability = capability;
+        });
+        const response = await f.call('/v1/chat/completions', {
+          ...functionBody(),
+          ...(stream ? { stream: true } : {}),
+        });
+        assert.equal(response.status, 400);
+        assert.equal(f.secrets.length, 0);
+        assert.equal(f.contacts.length, 0);
+        assert.equal(
+          (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+          0,
+        );
+      } finally {
+        await f.close();
+      }
+    });
+  }
+  for (const resource of [
+    'model:chat',
+    'provider:direct',
+    'provider:router',
+    'provider:final-openai',
+  ]) {
+    test(`owned function IAM ${resource} denial stream=${stream} never reaches denied destination`, async () => {
+      const f = await fixture({ functions: true, stream });
+      try {
+        await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+          JSON.stringify([...allow, { effect: 'Deny', actions: ['llm:*'], resources: [resource] }]),
+        ]);
+        f.setFetcher(async (url, init) => {
+          const router = String(url).includes('openrouter');
+          f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+          return stream
+            ? functionResponse(
+                router ? 'openai/gpt-fixture' : 'gpt-fixture',
+                router ? 'OpenAI' : undefined,
+              )
+            : Response.json({
+                ...functionCompletion(),
+                ...(router ? { model: 'openai/gpt-fixture', provider: 'OpenAI' } : {}),
+              });
+        });
+        const response = await f.call('/api/v1/chat/completions', {
+          ...functionBody(),
+          ...(stream ? { stream: true } : {}),
+        });
+        await response.text();
+        if (resource === 'model:chat') {
+          assert.equal(f.contacts.length, 0);
+          assert.equal(f.secrets.length, 0);
+        } else if (resource === 'provider:direct') {
+          assert.equal(response.status, 200);
+          assert.deepEqual(f.secrets, ['secret:router']);
+        } else {
+          assert.equal(response.status, 200);
+          assert.deepEqual(f.secrets, ['secret:direct']);
+        }
+      } finally {
+        await f.close();
+      }
+    });
+  }
+  test(`owned function DefaultDeny and malformed continuation stream=${stream} fail before contact`, async () => {
+    const f = await fixture({ functions: true, stream });
+    try {
+      const malformed = await f.call('/v1/chat/completions', {
+        ...functionBody(),
+        ...(stream ? { stream: true } : {}),
+        messages: [{ role: 'tool', tool_call_id: 'unknown', content: 'result' }],
+      });
+      assert.equal(malformed.status, 400);
+      await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', ['[]']);
+      const denied = await f.call('/api/v1/chat/completions', {
+        ...functionBody(),
+        ...(stream ? { stream: true } : {}),
+      });
+      assert.notEqual(denied.status, 200);
+      assert.equal(f.secrets.length, 0);
+      assert.equal(f.contacts.length, 0);
+      assert.equal(
+        (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+        0,
+      );
+    } finally {
+      await f.close();
+    }
+  });
+  test(`owned function pre-contact fallback stream=${stream} stays singleton bounded`, async () => {
+    const f = await fixture({ functions: true, stream });
+    try {
+      f.updateApproval((a) => {
+        a.providerTimeoutMs = 100;
+      });
+      f.setSecret(async (ref) =>
+        ref === 'secret:direct' ? new Promise<string>(() => {}) : 'PRIVATE PROVIDER SECRET',
+      );
+      f.setFetcher(async (url, init) => {
+        f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+        return stream
+          ? functionResponse('openai/gpt-fixture', 'OpenAI')
+          : Response.json({
+              ...functionCompletion(),
+              model: 'openai/gpt-fixture',
+              provider: 'OpenAI',
+            });
+      });
+      const response = await f.call('/api/v1/chat/completions', {
+        ...functionBody(),
+        ...(stream ? { stream: true } : {}),
+      });
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /weather/);
+      assert.equal(f.contacts.length, 1);
+      assert.deepEqual(f.contacts[0]?.body.provider, { only: ['OpenAI'] });
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 2);
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+for (const [kind, action] of [
+  ['attempt', undefined],
+  [undefined, 'handoff'],
+  [undefined, 'completed'],
+] as const) {
+  test(`owned function stream mandatory ${kind ?? action} withholds final usage and DONE`, async () => {
+    const f = await fixture({ functions: true, stream: true });
+    try {
+      let contacts = 0;
+      f.setFetcher(async () => {
+        contacts++;
+        return functionResponse();
+      });
+      f.failAudit(kind, action);
+      const response = await f.call('/v1/chat/completions', { ...functionBody(), stream: true });
+      const body = await response.text();
+      assert.match(body, /weather/);
+      assert.match(body, /error/);
+      assert.doesNotMatch(body, /\[DONE\]|prompt_tokens|PRIVATE/);
+      assert.equal(contacts, 1);
+      assert.ok(
+        (
+          await f.db.query(
+            'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+          )
+        ).rows.length,
+      );
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+test('owned function malformed response after first delta never replays or acknowledges', async () => {
+  const f = await fixture({ functions: true, stream: true });
+  try {
+    let contacts = 0;
+    const valid = await functionResponse().text();
+    f.setFetcher(async () => {
+      contacts++;
+      return new Response(
+        valid.slice(0, valid.indexOf('\n\n') + 2) + 'data: {"invalid":true}\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    });
+    const body = await (
+      await f.call('/api/v1/chat/completions', { ...functionBody(), stream: true })
+    ).text();
+    assert.match(body, /weather/);
+    assert.match(body, /error/);
+    assert.doesNotMatch(body, /\[DONE\]|prompt_tokens/);
+    assert.equal(contacts, 1);
+    const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+      record: { outcome: string };
+    }[];
+    assert.equal(rows[0]?.record.outcome, 'unknown');
+  } finally {
+    await f.close();
+  }
+});
+
+test('owned function cancellation after first delta aborts upstream and retains unknown usage', {
+  timeout: 15000,
+}, async () => {
+  const f = await fixture({ functions: true, stream: true });
+  try {
+    let contacts = 0,
+      cancelled = false;
+    const valid = await functionResponse().text();
+    f.setFetcher(async () => {
+      contacts++;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(valid.slice(0, valid.indexOf('\n\n') + 2)));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    });
+    const cancellation = new AbortController();
+    const response = await f.call(
+      '/v1/chat/completions',
+      { ...functionBody(), stream: true },
+      cancellation.signal,
+    );
+    const reader = response.body?.getReader();
+    assert.ok(reader);
+    assert.match(new TextDecoder().decode((await reader.read()).value), /weather/);
+    cancellation.abort();
+    await reader.cancel().catch(() => {});
+    for (
+      let i = 0;
+      i < 100 && !(await f.db.query('SELECT record FROM usage_records')).rows.length;
+      i++
+    )
+      await delay(10);
+    const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+      record: { outcome: string };
+    }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.record.outcome, 'unknown');
+    assert.equal(contacts, 1);
+    assert.equal(cancelled, true);
+  } finally {
+    await f.close();
+  }
+});
+const functionCompletion = (name = 'weather', args = '{}') => ({
+  ...complete,
+  choices: [
+    {
+      index: 0,
+      message: {
+        role: 'assistant',
+        content: null,
+        tool_calls: [{ id: 'call-1', type: 'function', function: { name, arguments: args } }],
+      },
+      finish_reason: 'tool_calls',
+    },
+  ],
+});
+function functionResponse(model = 'gpt-fixture', provider?: string, name = 'weather', args = '{}') {
+  const chunk = (delta: object, finish_reason: string | null) => ({
+    id: 'function-fixture',
+    object: 'chat.completion.chunk',
+    created: 1,
+    model,
+    ...(provider ? { provider } : {}),
+    choices: [{ index: 0, delta, finish_reason }],
+  });
+  return new Response(
+    [
+      chunk(
+        {
+          role: 'assistant',
+          tool_calls: [
+            { index: 0, id: 'call-1', type: 'function', function: { name, arguments: args } },
+          ],
+        },
+        null,
+      ),
+      chunk({}, 'tool_calls'),
+      {
+        id: 'function-fixture',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model,
+        ...(provider ? { provider } : {}),
+        choices: [],
+        usage: complete.usage,
+      },
+    ]
+      .map((c) => `data: ${JSON.stringify(c)}\n\n`)
+      .join('') + 'data: [DONE]\n\n',
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+
+test('pinned SDK consumes owned function streams on both bases and registered transports', async () => {
+  for (const router of [false, true]) {
+    const f = await fixture({ functions: true, stream: true });
+    try {
+      if (router)
+        await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+          JSON.stringify([
+            ...allow,
+            { effect: 'Deny', actions: ['llm:UseProvider'], resources: ['provider:direct'] },
+          ]),
+        ]);
+      f.setFetcher(async () =>
+        functionResponse(
+          router ? 'openai/gpt-fixture' : 'gpt-fixture',
+          router ? 'OpenAI' : undefined,
+        ),
+      );
+      for (const base of ['/v1', '/api/v1']) {
+        const sdk = new OpenAI({
+          apiKey: f.issued.token,
+          baseURL: `${f.origin}${base}`,
+          maxRetries: 0,
+        });
+        const stream = await sdk.chat.completions.create({
+          model: 'chat',
+          messages: [{ role: 'user', content: 'PRIVATE SDK PROMPT' }],
+          tools: [
+            { type: 'function', function: { name: 'weather', parameters: { type: 'object' } } },
+          ],
+          stream: true,
+          stream_options: { include_usage: true },
+        });
+        let name = '',
+          usage = 0;
+        for await (const chunk of stream) {
+          assert.equal(chunk.model, 'chat');
+          name += chunk.choices[0]?.delta.tool_calls?.[0]?.function?.name ?? '';
+          usage += chunk.usage?.total_tokens ?? 0;
+        }
+        assert.equal(name, 'weather');
+        assert.equal(usage, 5);
+      }
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 2);
+    } finally {
+      await f.close();
+    }
+  }
+});
+
+for (const stream of [false, true]) {
+  test(`owned function runtime expiry after response start stream=${stream} withholds success`, async () => {
+    const f = await fixture({ functions: true, stream });
+    try {
+      let contacts = 0;
+      f.setFetcher(async () => {
+        contacts++;
+        f.setNow(10001);
+        return stream ? functionResponse() : Response.json(functionCompletion());
+      });
+      const response = await f.call('/v1/chat/completions', {
+        ...functionBody(),
+        ...(stream ? { stream: true } : {}),
+      });
+      const body = await response.text();
+      if (stream) {
+        assert.match(body, /error/);
+        assert.doesNotMatch(body, /\[DONE\]|prompt_tokens/);
+      } else assert.equal(response.status, 503);
+      assert.equal(contacts, 1);
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 1);
+    } finally {
+      await f.close();
+    }
+  });
+  test(`owned function exhausted real quota stream=${stream} denies before secret lookup`, async () => {
+    const f = await fixture({ functions: true, stream });
+    try {
+      await f.db.exec("UPDATE reservation_principals SET blocked=true WHERE principal_id='person'");
+      const response = await f.call('/v1/chat/completions', {
+        ...functionBody(),
+        ...(stream ? { stream: true } : {}),
+      });
+      assert.equal(response.status, 429);
+      assert.equal(f.contacts.length, 0);
+      assert.equal(f.secrets.length, 0);
+    } finally {
+      await f.close();
+    }
+  });
+}
+
+for (const stream of [false, true]) {
+  test(`owned functions both bases and continuation (${stream}) preserve durable controls`, async () => {
+    const f = await fixture({ functions: true, stream });
+    try {
+      f.setFetcher(async (url, init) => {
+        f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+        return stream ? functionResponse() : Response.json(functionCompletion());
+      });
+      for (const path of ['/v1/chat/completions', '/api/v1/chat/completions']) {
+        const response = await f.call(path, {
+          ...functionBody(),
+          ...(stream ? { stream: true } : {}),
+        });
+        assert.equal(response.status, 200);
+        const body = await response.text();
+        assert.match(body, /weather/);
+        assert.match(body, /call-1/);
+        if (stream) assert.match(body, /\[DONE\]/);
+      }
+      const response = await f.call('/v1/chat/completions', {
+        ...functionBody(),
+        ...(stream ? { stream: true } : {}),
+        messages: [
+          ...requestBody().messages,
+          functionCompletion().choices[0]?.message,
+          { role: 'tool', tool_call_id: 'call-1', content: 'sunny' },
+        ],
+      });
+      assert.equal(response.status, 200);
+      await response.text();
+      assert.equal(f.contacts.length, 3);
+      assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 3);
+      assert.equal(
+        (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+        3,
+      );
+      assert.match(JSON.stringify(f.contacts[2]?.body.messages), /tool_call_id/);
+    } finally {
+      await f.close();
+    }
+  });
+}
 
 test('pinned OpenAI SDK reaches both owned bases and discovery without implicit retry or budget admission', async () => {
   const f = await fixture();

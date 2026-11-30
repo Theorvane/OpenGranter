@@ -16,7 +16,7 @@
 ## Design
 
 - Extend only gateway-owned runtime approval and owned composition, with a separate owned function-stream port in the common HTTP boundary. Share existing function framing/identity validation with its existing coordinator rather than nest another accounting lifecycle.
-- Reuse parser and adapter validation for declared function names, tool-call identifiers, complete JSON arguments and continuation matching; provider output cannot introduce an undeclared function.
+- Reuse parser and adapter validation for function definitions, structural tool-call identifiers and continuation matching. Arguments remain opaque strings under the existing function-stream contract; this gateway does not execute tools or infer JSON/schema validity or tool-dispatch permission. Unauthorized function requests are denied by current destination IAM and separate runtime capability approval.
 - Preserve conservative admission, usage and cleanup semantics and all immutable migrations. No dependencies or new domain terms are needed.
 - Coordinator approved additive tool/function-specific documentation edits in PRD, architecture, acceptance and OpenRouter compatibility, in separate commits. PR1027/1028 production/test/UI/viewer-contract files remain excluded. Rebase on latest main and obtain new exact-head independent review after any rebase.
 - No unresolved product decision is converted into a requirement.
@@ -36,4 +36,8 @@
 
 ## Verification evidence
 
-- Pending implementation and validation.
+- Plan5079c67 preceded production code on fresh main7b9b59a. Initial actual authenticated HTTP RED: both function and function-stream cases returned400 instead of200 (0pass/2fail); shared composition makes both bases and continuation histories pass.
+- Expanded fixture corrections retained: IAM denial tests initially used slash-separated resources rather than the established model:/provider: names; a thrown secret error correctly failed closed rather than establishing a retryable timeout. Corrected fixtures use the actual IAM grammar and a bounded never-resolving pre-contact secret timeout, without changing production security behavior. Initial strict type errors from extracting delivery were corrected without weakening strictness.
+- Embedded gateway/dispatch/managed-function focused suite106/106 PASS; later complete function/SDK selection30/30 PASS. Installed PostgreSQL17 gateway suite96/96 PASS on the existing isolated Unix-socket fixture, then fixture stopped. No live provider calls or retained schema resets; fixture schemas are created/dropped by the existing helper.
+- Node22 strict types and planning/link/contract/fixture-secret checks PASS. Canonical TMPDIR=/private/tmp npm run check is in progress; hosted CI and independent exact-head review remain pending.
+- No dependencies, license or migration changes; existing MIT notices and CLAUDE.md symlink preserved. Jev remains default-disabled without prompt transmission, deployment, activation or paid experiments.

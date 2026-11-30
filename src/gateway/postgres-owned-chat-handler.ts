@@ -14,11 +14,13 @@ import { createPostgresIdentitySnapshotStore } from '../identity/postgres-snapsh
 import { evaluate } from '../policy/evaluate.ts';
 import { resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import { type ChatCompletion, createDirectChatInvoker } from '../providers/direct-chat.ts';
+import { createRegisteredDirectFunctionStreamInvoker } from '../providers/direct-function-stream.ts';
 import { createRegisteredDirectTextStreamInvoker } from '../providers/direct-text-stream.ts';
 import {
   createOpenRouterChatInvoker,
   OpenRouterChatFailure,
 } from '../providers/openrouter-chat.ts';
+import { createOpenRouterFunctionStreamInvoker } from '../providers/openrouter-function-stream.ts';
 import { createOpenRouterTextStreamInvoker } from '../providers/openrouter-stream.ts';
 import type { HealthDestination, HealthEvidence } from '../routing/automatic-health.ts';
 import {
@@ -28,10 +30,8 @@ import {
 import { invokeOwnedRoute, type OwnedCandidate } from '../routing/owned-route.ts';
 import type { MigrationConnection } from '../storage/postgres-migrations.ts';
 import { createControlledHttpStreamResponse } from '../streaming/delegated-http-stream.ts';
-import {
-  createTextStreamDelivery,
-  type ManagedTextStreamInput,
-} from '../streaming/invoke-managed-text-stream.ts';
+import { createFunctionStreamDelivery } from '../streaming/function-stream-delivery.ts';
+import type { ManagedTextStreamInput } from '../streaming/invoke-managed-text-stream.ts';
 import { waitForStreamOperation } from '../streaming/wait-for-stream-operation.ts';
 import {
   createDurableReservations,
@@ -131,6 +131,7 @@ function boundedRequest(
   destinations: readonly Destination[],
   stream = false,
 ): { request: ChatRequest; destinations: readonly Destination[] } {
+  const functions = functionRequest(request);
   if (
     Object.keys(request).some(
       (key) =>
@@ -140,14 +141,21 @@ function boundedRequest(
           'max_tokens',
           'max_completion_tokens',
           'n',
+          ...(functions ? ['tools', 'tool_choice', 'parallel_tool_calls'] : []),
           ...(stream ? ['stream', 'stream_options'] : []),
         ].includes(key),
     ) ||
     request.messages.some(
       (message) =>
-        !['system', 'user', 'assistant'].includes(message.role) ||
-        typeof message.content !== 'string' ||
-        Object.keys(message).some((key) => !['role', 'content'].includes(key)),
+        !['system', 'user', 'assistant', ...(functions ? ['tool'] : [])].includes(message.role) ||
+        (typeof message.content !== 'string' &&
+          !(functions && message.role === 'assistant' && message.content === null)) ||
+        Object.keys(message).some(
+          (key) =>
+            !['role', 'content', ...(functions ? ['tool_calls', 'tool_call_id'] : [])].includes(
+              key,
+            ),
+        ),
     )
   )
     throw new OwnedRequestUnsupported();
@@ -160,13 +168,29 @@ function boundedRequest(
   const bytes = Buffer.byteLength(canonical(captured));
   const eligible = destinations.filter(
     (d) =>
-      d.entry.capability === (stream ? 'text-stream-v1' : 'nonstream-text-v1') &&
+      d.entry.capability ===
+        (functions
+          ? stream
+            ? 'function-stream-v1'
+            : 'nonstream-function-v1'
+          : stream
+            ? 'text-stream-v1'
+            : 'nonstream-text-v1') &&
       output <= d.entry.maxOutputTokens &&
       bytes <= d.entry.maxInputBytes &&
       captured.messages.length <= d.entry.maxMessages,
   );
   if (!eligible.length) throw new OwnedRequestUnsupported();
   return { request: captured, destinations: eligible };
+}
+
+function functionRequest(request: ChatRequest): boolean {
+  return (
+    request.tools !== undefined ||
+    request.tool_choice !== undefined ||
+    request.parallel_tool_calls !== undefined ||
+    request.messages.some((message) => message.role === 'tool' || 'tool_calls' in message)
+  );
 }
 
 /** Explicit opt-in only. Caller owns the migrated autocommit/transaction connection and provisioning. */
@@ -344,8 +368,9 @@ export function createPostgresOwnedChatHandler(
     const selected = bounded.destinations,
       approval = scope.snapshot.approval;
     const request = bounded.request;
+    const functions = functionRequest(request);
     const delivery = input.onFrame
-      ? createTextStreamDelivery({ modelAlias: request.model, signal, onFrame: input.onFrame })
+      ? createFunctionStreamDelivery({ modelAlias: request.model, signal, onFrame: input.onFrame })
       : undefined;
     let streamCompletion: Awaited<ReturnType<NonNullable<typeof delivery>['invoke']>> | undefined;
     const expiresAt = Math.min(
@@ -477,7 +502,9 @@ export function createPostgresOwnedChatHandler(
         if (delivery) {
           streamCompletion = await delivery.invoke((onDelta) =>
             destination.provider.kind === 'openrouter'
-              ? createOpenRouterTextStreamInvoker({
+              ? (functions
+                  ? createOpenRouterFunctionStreamInvoker
+                  : createOpenRouterTextStreamInvoker)({
                   ...upstream,
                   credentialRef: destination.provider.credentialRef,
                 })(
@@ -489,7 +516,9 @@ export function createPostgresOwnedChatHandler(
                   onDelta,
                   cancellation,
                 )
-              : createRegisteredDirectTextStreamInvoker({
+              : (functions
+                  ? createRegisteredDirectFunctionStreamInvoker
+                  : createRegisteredDirectTextStreamInvoker)({
                   ...upstream,
                   registrations: [
                     {
@@ -707,6 +736,39 @@ export function createPostgresOwnedChatHandler(
     )
       throw new OwnedRuntimeUnavailable();
   }
+  const invokeOwnedStream: NonNullable<
+    import('./chat-handler.ts').ChatHandlerPorts<ChatCompletion>['invokeOwnedTextStream']
+  > = async (input) => {
+    const scope = scopes.get(input.route.reference);
+    if (!scope) throw new OwnedRuntimeUnavailable();
+    if (scope.destinations.length) boundedRequest(input.request, scope.destinations, true);
+    let upstreamCompleted = false;
+    return createControlledHttpStreamResponse(
+      {
+        ...input,
+        principalId: input.principal.id,
+        credentialId: input.principal.credentialId,
+        policyVersions: input.principal.policyVersions,
+        routeVersion: input.route.version,
+        modelAlias: input.request.model,
+        isUpstreamCompleted: () => upstreamCompleted,
+        ports: { writeAudit: audit.append },
+      },
+      async ({ signal, onFrame }) => {
+        const result = await invokeOwned({
+          ...input,
+          signal,
+          onFrame,
+          onStreamComplete: () => {
+            upstreamCompleted = true;
+          },
+        });
+        if (result.status !== 'invoked') return result;
+        if (!result.finalFrames) throw new OwnedRuntimeUnavailable();
+        return { status: 'invoked', finalFrames: result.finalFrames };
+      },
+    );
+  };
   return createChatHandler<ChatCompletion>({
     newRequestId,
     now,
@@ -716,37 +778,8 @@ export function createPostgresOwnedChatHandler(
     }),
     resolveRoute,
     invokeOwned,
-    invokeOwnedTextStream: async (input) => {
-      const scope = scopes.get(input.route.reference);
-      if (!scope) throw new OwnedRuntimeUnavailable();
-      if (scope.destinations.length) boundedRequest(input.request, scope.destinations, true);
-      let upstreamCompleted = false;
-      return createControlledHttpStreamResponse(
-        {
-          ...input,
-          principalId: input.principal.id,
-          credentialId: input.principal.credentialId,
-          policyVersions: input.principal.policyVersions,
-          routeVersion: input.route.version,
-          modelAlias: input.request.model,
-          isUpstreamCompleted: () => upstreamCompleted,
-          ports: { writeAudit: audit.append },
-        },
-        async ({ signal, onFrame }) => {
-          const result = await invokeOwned({
-            ...input,
-            signal,
-            onFrame,
-            onStreamComplete: () => {
-              upstreamCompleted = true;
-            },
-          });
-          if (result.status !== 'invoked') return result;
-          if (!result.finalFrames) throw new OwnedRuntimeUnavailable();
-          return { status: 'invoked', finalFrames: result.finalFrames };
-        },
-      );
-    },
+    invokeOwnedTextStream: invokeOwnedStream,
+    invokeOwnedFunctionStream: invokeOwnedStream,
     listPublishedModels: async (input) => {
       if (!input) throw new OwnedRuntimeUnavailable();
       const principal = structuredClone(input),
