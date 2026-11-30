@@ -5,7 +5,8 @@ export class Element implements CatalogElement {
   value = '';
   attributes: Record<string, string> = {};
   children: Element[] = [];
-  listeners: Record<string, () => void> = {};
+  listeners: Record<string, (event?: { preventDefault(): void; readonly key?: string }) => void> =
+    {};
   focused = false;
   ownerDocument = { createElement: (tag: string) => new Element(tag) };
   constructor(tag = 'div') {
@@ -21,7 +22,10 @@ export class Element implements CatalogElement {
     this.children = nodes;
     this.textContent = null;
   }
-  addEventListener(type: string, listener: () => void) {
+  addEventListener(
+    type: string,
+    listener: (event?: { preventDefault(): void; readonly key?: string }) => void,
+  ) {
     this.listeners[type] = listener;
   }
   focus() {
