@@ -192,6 +192,236 @@ async function fixture() {
   };
 }
 
+test('approved registry discovery returns only current approved choices in deterministic order before first registration', async () => {
+  const f = await fixture();
+  try {
+    const router = {
+      id: 'router',
+      kind: 'openrouter' as const,
+      origin: 'https://openrouter.ai',
+      credentialRef: 'secret:router',
+    };
+    const routed = {
+      ...mapping,
+      transportProviderId: 'router',
+      upstreamModelId: 'openai/gpt-fixture',
+      providerSlug: 'OpenAI',
+    };
+    f.setRegistry({
+      version: 'choices-v1',
+      providers: [router, provider],
+      mappings: [routed, { ...mapping, alias: 'z-chat' }, mapping],
+    });
+    const handler = createOwnedConfigurationHandler({
+      service: f.service,
+      newRequestId: () => 'discovery',
+    });
+    const read = async () =>
+      handler(
+        new Request('https://management.example/management/v1/routing-configurations/read', {
+          method: 'POST',
+          headers: { authorization: 'Bearer admin', 'content-type': 'application/json' },
+          body: JSON.stringify({ view: 'approved-registry' }),
+        }),
+      );
+    const result = await read();
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+    const expected = {
+      registry: {
+        version: 'choices-v1',
+        providers: [provider, router],
+        mappings: [mapping, routed, { ...mapping, alias: 'z-chat' }],
+      },
+    };
+    assert.deepEqual(await result.json(), expected);
+    f.setRegistry({
+      ...f.registry(),
+      providers: [...f.registry().providers].reverse(),
+      mappings: [...f.registry().mappings].reverse(),
+    });
+    assert.deepEqual(await (await read()).json(), expected);
+    assert.deepEqual((await f.db.query('SELECT * FROM owned_configuration_revisions')).rows, []);
+    assert.deepEqual(
+      (await f.db.query('SELECT revision_id, generation FROM owned_configuration_publication'))
+        .rows,
+      [{ revision_id: null, generation: 0 }],
+    );
+    const events = await f.audit();
+    assert.equal(events.length, 2);
+    assert.equal(events[0]?.operation, 'read');
+    assert.equal(events[0]?.registry_version, 'choices-v1');
+    assert.equal(events[0]?.revision_id, null);
+    assert.doesNotMatch(JSON.stringify(events), /secret:|gpt-fixture|OpenAI/);
+    f.setRegistry({ version: 'empty-v2', providers: [], mappings: [] });
+    assert.deepEqual((await f.call('read', { view: 'approved-registry' })).body, {
+      registry: { version: 'empty-v2', providers: [], mappings: [] },
+    });
+    assert.equal((await f.call('create', { configuration: configuration() })).status, 400);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('approved registry discovery denies missing and current revoked authority before loading trusted data', async () => {
+  const f = await fixture();
+  try {
+    let loaded = 0;
+    const service = createOwnedConfigurationService({
+      connection: f.connection,
+      now: () => 1000,
+      verifyAccessToken: async (subject) => ({ issuer: 'https://sso.example', subject }),
+      loadRegistry: async () => {
+        loaded++;
+        return f.registry();
+      },
+    });
+    const call = (token?: string) =>
+      service.execute({
+        operation: 'read',
+        requestId: 'discovery',
+        ...(token === undefined ? {} : { accessToken: token }),
+        readInput: async () => ({ view: 'approved-registry' }),
+      });
+    assert.equal((await call()).status, 401);
+    assert.equal((await call('unattached')).status, 403);
+    for (const statements of [
+      [{ effect: 'Allow', actions: ['routing:WriteConfiguration'], resources: ['*'] }],
+      [{ effect: 'Allow', actions: ['routing:ReadConfiguration'], resources: ['other'] }],
+      [...allow, { effect: 'Deny', actions: ['routing:ReadConfiguration'], resources: ['*'] }],
+    ]) {
+      await f.db.query('UPDATE iam_policies SET version=$1, statements=$2::jsonb', [
+        'revoked',
+        JSON.stringify(statements),
+      ]);
+      assert.equal((await call('admin')).status, 403);
+    }
+    await f.db.exec("DELETE FROM iam_sso_identity_bindings WHERE subject='admin'");
+    assert.equal((await call('admin')).status, 401);
+    assert.equal(loaded, 0);
+    assert.equal((await f.audit()).length, 6);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('approved registry discovery fails closed on malformed registry, loader errors and required audit failure without secret leakage', async () => {
+  const f = await fixture();
+  try {
+    const registry = f.registry();
+    const malformed: unknown[] = [
+      { ...registry, token: 'sensitive-fixture' },
+      { ...registry, providers: [{ ...provider, apiKey: 'sensitive-fixture' }] },
+      { ...registry, mappings: [{ ...mapping, content: 'sensitive-fixture' }] },
+      { ...registry, providers: [provider, provider] },
+      { ...registry, mappings: [mapping, mapping] },
+      { ...registry, mappings: [{ ...mapping, transportProviderId: 'missing' }] },
+      { ...registry, mappings: [{ ...mapping, providerId: 'other' }] },
+      { ...registry, mappings: [{ ...mapping, providerSlug: 'wrong' }] },
+      { ...registry, mappings: [{ ...mapping, verified: false }] },
+    ];
+    for (const value of [...malformed, new Error('sensitive-fixture')]) {
+      const service = createOwnedConfigurationService({
+        connection: f.connection,
+        now: () => 1000,
+        verifyAccessToken: async () => ({ issuer: 'https://sso.example', subject: 'admin' }),
+        loadRegistry: async () => {
+          if (value instanceof Error) throw value;
+          return value;
+        },
+      });
+      assert.deepEqual(
+        await service.execute({
+          operation: 'read',
+          accessToken: 'admin',
+          requestId: 'discovery',
+          readInput: async () => ({ view: 'approved-registry' }),
+        }),
+        { status: 503, body: { error: 'configuration_unavailable' } },
+      );
+    }
+    assert.doesNotMatch(JSON.stringify(await f.audit()), /sensitive-fixture/);
+    await f.db.exec(
+      "CREATE FUNCTION reject_discovery_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'sensitive-fixture'; END $$; CREATE TRIGGER reject_discovery_audit BEFORE INSERT ON owned_configuration_audit FOR EACH ROW EXECUTE FUNCTION reject_discovery_audit();",
+    );
+    assert.deepEqual(await f.call('read', { view: 'approved-registry' }), {
+      status: 503,
+      body: { error: 'configuration_unavailable' },
+    });
+    assert.deepEqual(await f.call('read', { view: 'approved-registry' }, 'unattached'), {
+      status: 503,
+      body: { error: 'configuration_unavailable' },
+    });
+    assert.deepEqual(await f.call('read', { view: 'approved-registry' }, 'invalid'), {
+      status: 503,
+      body: { error: 'configuration_unavailable' },
+    });
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('approved registry discovery rejects ambiguous request variants', async () => {
+  const f = await fixture();
+  try {
+    for (const body of [
+      { view: 'approved-registry', revision: null },
+      { view: 'approved-registry', token: 'sensitive-fixture' },
+      { view: 'other' },
+    ])
+      assert.equal((await f.call('read', body)).status, 400);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('approved registry discovery checks signed session expiry and current binding on every HTTP request', async () => {
+  const f = await fixture();
+  try {
+    const jwt = await createSsoAccessTokenFixture();
+    const token = await jwt.token();
+    await f.db.query('INSERT INTO iam_sso_identity_bindings VALUES ($1,$2,$3)', [
+      jwt.issuer,
+      jwt.subject,
+      'admin',
+    ]);
+    let loads = 0;
+    const handler = createPostgresRfc9068OwnedConfigurationHandler({
+      ...jwt.config,
+      connection: f.connection,
+      loadRegistry: async () => {
+        loads++;
+        return f.registry();
+      },
+      newRequestId: () => 'signed-discovery',
+    });
+    const call = (accessToken: string) =>
+      handler(
+        new Request('https://management.example/management/v1/routing-configurations/read', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ view: 'approved-registry' }),
+        }),
+      );
+    assert.equal((await call(token)).status, 200);
+    assert.equal(
+      (await call(await jwt.token({ iat: jwt.nowSeconds - 120, exp: jwt.nowSeconds - 61 }))).status,
+      401,
+    );
+    await f.db.query('DELETE FROM iam_sso_identity_bindings WHERE issuer=$1 AND subject=$2', [
+      jwt.issuer,
+      jwt.subject,
+    ]);
+    const revoked = await call(token);
+    assert.equal(revoked.status, 401);
+    assert.deepEqual(await revoked.json(), { error: 'unauthorized' });
+    assert.equal(loads, 1);
+    assert.doesNotMatch(JSON.stringify(await f.audit()), new RegExp(token));
+  } finally {
+    await f.db.close();
+  }
+});
+
 test('authenticated authorized create/read/publish uses immutable snapshots and default-private disabled research settings', async () => {
   const f = await fixture();
   try {

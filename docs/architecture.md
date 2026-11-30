@@ -37,6 +37,8 @@ The opt-in service locks a permanent principal-policy row for admission, intent,
 
 ## Separate owned-configuration publication (#641 / THE-17)
 
+Approved-registry discovery (#1026 / THE-40) is a strict alternative body on the existing read operation. It reuses current SSO/IAM and the transaction-aware trusted loader, validates and deterministically orders reference-only metadata, and requires the existing read audit before returning the snapshot version and choices. No database migration, parallel permission path, secret resolution, external discovery or gateway behavior changes are introduced. Subsequent writes/publication retain current-registry attestation. See [discovery plan](plans/1026-approved-configuration-discovery.md).
+
 An opt-in SSO management handler/server composes current human bindings, IAM attachments and a dedicated transaction-capable PostgreSQL connection. Additive migration 015 stores immutable complete revisions, a singleton publication pointer with monotonic generation, and allowlisted administrative audit. Trusted deployment supplies a versioned exact provider/host/credential-reference/mapping registry through a transaction-aware loader; HTTP cannot self-attest. Mutation and audit commit atomically; CAS locks the pointer and rollback revalidates. No existing gateway, catalog/discovery or IAM pointer is changed. The merged owned core remains an opt-in library; activation, runtime translation, reservations and owned-event projection are separate prerequisites. See [contract](contracts/owned-route-configuration.md) and [plan](plans/641-owned-route-configuration.md).
 
 ## Opt-in owned routing core (#7 / THE-10)
