@@ -3,6 +3,7 @@ import type { CatalogRequest } from './catalog-client.ts';
 import type { CatalogElement } from './catalog-view.ts';
 import { mountCurrentPrincipalPanel } from './current-principal-panel.ts';
 import { type HistoryDownload, mountHistoryWorkspace } from './history-app.ts';
+import { mountOwnedConfigurationPanel } from './owned-configuration-panel.ts';
 import { mountTokenManagementPanel } from './token-management-panel.ts';
 
 /** Explicit approved-caller integration, not an authentication boundary.
@@ -28,7 +29,7 @@ export function mountManagementOperations(
     previous?.dispose();
     root.replaceChildren();
   }
-  function navigate(kind: 'history' | 'tokens' | 'account', principalId?: string) {
+  function navigate(kind: 'history' | 'tokens' | 'account' | 'routing', principalId?: string) {
     if (stopped) return;
     const current = ++epoch;
     clear();
@@ -57,6 +58,7 @@ export function mountManagementOperations(
       ['history', 'History'],
       ['tokens', 'Proxy tokens'],
       ['account', 'Account'],
+      ['routing', 'Routing configuration'],
     ] as const) {
       const button = element('button', label);
       button.setAttribute('type', 'button');
@@ -103,6 +105,8 @@ export function mountManagementOperations(
         return;
       }
       mounted = mountHistoryWorkspace(content, guarded, download, principalId);
+    } else if (kind === 'routing') {
+      mounted = mountOwnedConfigurationPanel(content, guarded);
     } else if (kind === 'account') {
       mounted = mountCurrentPrincipalPanel(
         content,

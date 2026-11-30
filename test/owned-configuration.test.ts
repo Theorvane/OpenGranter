@@ -8,7 +8,9 @@ import {
   createPostgresRfc9068OwnedConfigurationHandler,
 } from '../src/configuration/owned-configuration-http.ts';
 import { createOwnedConfigurationService } from '../src/configuration/owned-configuration-service.ts';
+import { mountOwnedConfigurationPanel } from '../src/management/owned-configuration-panel.ts';
 import type { MigrationTransaction } from '../src/storage/postgres-migrations.ts';
+import { Element, nodes, text } from './canonical-catalog-dom-fixture.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const permissions = ['Read', 'Write', 'Import', 'Publish'].map(
@@ -51,6 +53,69 @@ const configuration = () => ({
       ],
     },
   ],
+});
+
+test('configuration UI crosses reviewed HTTP/IAM/audit boundary and cannot publish after authority revocation', async () => {
+  const f = await fixture();
+  const root = new Element();
+  let requestId = 0;
+  const handler = createOwnedConfigurationHandler({
+    service: f.service,
+    newRequestId: () => `ui-${++requestId}`,
+  });
+  const panel = mountOwnedConfigurationPanel(root, async (path, init) =>
+    handler(
+      new Request(`http://management.local${path}`, {
+        ...init,
+        headers: { ...init.headers, authorization: 'Bearer admin' },
+      }),
+    ),
+  );
+  const until = async (pattern: RegExp) => {
+    for (let i = 0; i < 200 && !pattern.test(text(root)); i++)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.match(text(root), pattern);
+  };
+  const click = (label: string) => {
+    const button = nodes(root).find((n) => n.tag === 'button' && n.textContent === label);
+    assert.ok(button, label);
+    button.listeners.click?.();
+  };
+  try {
+    await until(/No published revision/);
+    assert.equal((await f.call('create', { configuration: configuration() })).status, 201);
+    const input = nodes(root).find((n) => n.tag === 'input');
+    assert.ok(input);
+    input.value = '1';
+    click('Read saved revision');
+    await until(/Saved revision: 1/);
+    assert.doesNotMatch(text(root), /secret:openai/);
+    click('Review publication or rollback');
+    await f.db.query(
+      'UPDATE iam_policies SET version=$1, statements=$2::jsonb WHERE policy_id=$3',
+      [
+        'revoked',
+        JSON.stringify([
+          { effect: 'Deny', actions: ['routing:PublishConfiguration'], resources: ['*'] },
+        ]),
+        'configuration',
+      ],
+    );
+    click('Confirm publication');
+    await until(/Access denied/);
+    assert.equal(nodes(root).filter((n) => n.tag === 'button').length, 0);
+    assert.deepEqual(
+      (await f.db.query('SELECT revision_id, generation FROM owned_configuration_publication'))
+        .rows,
+      [{ revision_id: null, generation: 0 }],
+    );
+    assert.ok(
+      (await f.audit()).some((row) => row.operation === 'publish' && row.outcome === 'denied'),
+    );
+  } finally {
+    panel.dispose();
+    await f.db.close();
+  }
 });
 
 async function fixture() {

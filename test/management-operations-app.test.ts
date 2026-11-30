@@ -57,6 +57,30 @@ function reviewRevoke(root: Element) {
   click(root, 'Review revocation');
 }
 const empty = () => Response.json({ object: 'list', data: [], has_more: false, next_cursor: null });
+test('owned configuration navigation reads publication and denies current access without mutation', async () => {
+  const root = new Element();
+  const calls: string[] = [];
+  const app = mountManagementOperations(
+    root,
+    async (path, init) => {
+      calls.push(path);
+      if (path.endsWith('/routing-configurations/read')) {
+        assert.equal(init.method, 'POST');
+        assert.deepEqual(JSON.parse(String(init.body)), { revision: null });
+        return new Response(null, { status: 403 });
+      }
+      return empty();
+    },
+    adapter,
+  );
+  await tick();
+  click(root, 'Routing configuration');
+  await tick();
+  assert.match(text(root), /Access denied/);
+  assert.equal(nodes(root).filter((n) => n.tag === 'button').length, 0);
+  assert.equal(calls.filter((p) => p.includes('routing-configurations')).length, 1);
+  app.dispose();
+});
 function adapter() {
   return {
     disposed: 0,

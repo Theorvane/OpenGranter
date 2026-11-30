@@ -1,0 +1,11 @@
+# Owned configuration viewer (#641 / THE-21)
+
+The exported management panel consumes an already-authorized request port. It does not obtain credentials or establish authority. The caller disposes it on logout, expiry and identity changes; each server request still evaluates current SSO/IAM and mandatory audit. A 401 or 403 clears private data and disables further operations until a new panel is mounted by its trusted caller.
+
+The panel reads publication with `{ revision: null }` and a known saved revision with `{ revision: number }`. There is no revision-list endpoint. Provider registrations, route candidates, administrator priority (ascending, then stable candidate ID), disabled research strategy metadata and verified legacy import provenance are displayed as text. Credential references and unrecognized response fields are never rendered. No raw configuration input or import mutation is exposed.
+
+Publication requires explicit review and confirmation of the saved target and expected current publication revision/generation. The server revalidates approvals and permissions. Republishing an older revision is rollback; the UI does not equate revision number with deployment state. Conflicts and uncertain outcomes clear local publication authority and require a fresh read. No automatic mutation retry is performed, and cancellation does not prove a mutation was rolled back.
+
+Saved, published and unknown runtime readiness are separate states. Publication is not gateway activation. Discovery, first registration, revision listing, import creation, current runtime readiness and production Jev remain pending prerequisites. Existing deployment must explicitly mount the API and provide the authorized request port; this UI adds no gateway wiring or public-entry grant.
+
+Response bodies are bounded, strictly decoded and projected to a secret-free display model. Safe fixed messages represent invalid input, missing revisions, malformed data, audit/API unavailability and publication conflicts. Native labeled inputs, buttons, confirmation focus and focused error alerts support keyboard use. Disposal erases private data, aborts local work and invalidates detached controls and stale completions.
