@@ -131,11 +131,7 @@ export function parseOwnedConfiguration(value: unknown): OwnedConfiguration {
   return configuration;
 }
 
-/** Registry is trusted deployment input, never a request-body attestation. */
-export function attestOwnedConfiguration(
-  configuration: OwnedConfiguration,
-  input: unknown,
-): string {
+function parseApprovedRegistry(input: unknown): ApprovedConfigurationRegistry {
   const parsed = registrySchema.safeParse(input);
   if (!parsed.success) throw new Error('Configuration registry unavailable');
   const registry = parsed.data;
@@ -153,6 +149,50 @@ export function attestOwnedConfiguration(
     ).size !== registry.mappings.length
   )
     throw new Error('Configuration registry unavailable');
+  return registry;
+}
+
+/** A validated, secret-reference-only snapshot; no provider or secret-manager calls. */
+export function discoverApprovedConfigurationRegistry(
+  input: unknown,
+): ApprovedConfigurationRegistry {
+  const registry = parseApprovedRegistry(input);
+  for (const mapping of registry.mappings) {
+    const provider = registry.providers.find((item) => item.id === mapping.transportProviderId);
+    if (
+      !provider ||
+      (provider.kind === 'openrouter'
+        ? !validOpenRouterSlug(mapping.providerSlug) ||
+          !validOpenRouterSlug(mapping.upstreamModelId)
+        : mapping.providerId !== provider.id || mapping.providerSlug !== null)
+    )
+      throw new Error('Configuration registry unavailable');
+  }
+  const compare = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+  return {
+    version: registry.version,
+    providers: registry.providers.sort((left, right) => compare(left.id, right.id)),
+    mappings: registry.mappings.sort((left, right) => {
+      for (const key of [
+        'alias',
+        'transportProviderId',
+        'providerId',
+        'upstreamModelId',
+      ] as const) {
+        const order = compare(left[key], right[key]);
+        if (order !== 0) return order;
+      }
+      return 0;
+    }),
+  };
+}
+
+/** Registry is trusted deployment input, never a request-body attestation. */
+export function attestOwnedConfiguration(
+  configuration: OwnedConfiguration,
+  input: unknown,
+): string {
+  const registry = parseApprovedRegistry(input);
   for (const provider of configuration.providers) {
     if (
       !registry.providers.some(

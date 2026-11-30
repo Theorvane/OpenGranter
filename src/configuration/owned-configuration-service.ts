@@ -9,7 +9,9 @@ import { evaluate } from '../policy/evaluate.ts';
 import { type PolicyVersion, resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import type { MigrationConnection, MigrationTransaction } from '../storage/postgres-migrations.ts';
 import {
+  type ApprovedConfigurationRegistry,
   attestOwnedConfiguration,
+  discoverApprovedConfigurationRegistry,
   generationNumber,
   InvalidOwnedConfiguration,
   type OwnedConfiguration,
@@ -38,6 +40,7 @@ export interface ConfigurationResult {
     readonly publication?: Publication;
     readonly configuration?: OwnedConfiguration;
     readonly provenance?: Provenance | null;
+    readonly registry?: ApprovedConfigurationRegistry;
   };
 }
 interface ExecuteInput {
@@ -47,7 +50,10 @@ interface ExecuteInput {
   /** Invoked only after authentication and authorization. */
   readonly readInput: () => Promise<unknown>;
 }
-const readSchema = z.strictObject({ revision: revisionNumber.nullable() });
+const readSchema = z.union([
+  z.strictObject({ revision: revisionNumber.nullable() }),
+  z.strictObject({ view: z.literal('approved-registry') }),
+]);
 const publishSchema = z.strictObject({
   revision: revisionNumber,
   expectedRevision: revisionNumber.nullable(),
@@ -290,6 +296,13 @@ export function createOwnedConfigurationService(ports: {
             if (input.operation === 'read') {
               const parsed = readSchema.safeParse(payload);
               if (!parsed.success) throw new InvalidOwnedConfiguration();
+              if ('view' in parsed.data) {
+                const registry = discoverApprovedConfigurationRegistry(
+                  await ports.loadRegistry(tx),
+                );
+                await audit('allowed', null, null, registry.version);
+                return { status: 200, body: { registry } };
+              }
               const current = await publication(tx);
               const target = parsed.data.revision;
               const saved = target === null ? undefined : await revision(tx, target);
