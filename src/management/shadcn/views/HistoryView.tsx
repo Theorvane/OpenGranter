@@ -5,18 +5,20 @@ import type { UsageRecord } from '../../../usage/record-usage.ts';
 import { createSsoAuditClient } from '../../audit-client.ts';
 import type { CatalogRequest } from '../../catalog-client.ts';
 import { createSsoUsageClient } from '../../usage-client.ts';
-import { Alert, AlertDescription, Label, Separator } from '../components/ui/alert.tsx';
+import { Alert, AlertDescription } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
 import { Input } from '../components/ui/input.tsx';
-import { TabsList, TabsTrigger } from '../components/ui/tabs.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Separator } from '../components/ui/separator.tsx';
 import { BoundaryCard } from './BoundaryCard.tsx';
 
 export interface HistoryViewProps {
@@ -154,25 +156,45 @@ export function HistoryView({
             explicit applied-scope filters.
           </p>
         </div>
-        <TabsList aria-label="History mode">
-          <TabsTrigger active={tab === 'usage'} onClick={() => setTab('usage')}>
+        <div
+          role="tablist"
+          aria-label="History mode"
+          className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted p-1"
+        >
+          <Button
+            role="tab"
+            aria-selected={tab === 'usage'}
+            variant={tab === 'usage' ? 'default' : 'ghost'}
+            size="sm"
+            className="min-h-11 md:min-h-9 px-4"
+            onClick={() => setTab('usage')}
+          >
             Usage
-          </TabsTrigger>
-          <TabsTrigger active={tab === 'audit'} onClick={() => setTab('audit')}>
+          </Button>
+          <Button
+            role="tab"
+            aria-selected={tab === 'audit'}
+            variant={tab === 'audit' ? 'default' : 'ghost'}
+            size="sm"
+            className="min-h-11 md:min-h-9 px-4"
+            onClick={() => setTab('audit')}
+          >
             Audit
-          </TabsTrigger>
-        </TabsList>
+          </Button>
+        </div>
       </div>
 
       <Separator />
 
       <Card>
-        <CardHeader className="border-b border-border pb-4">
+        <CardHeader className="border-b">
           <CardTitle>{tab === 'usage' ? 'Usage filters' : 'Audit filters'}</CardTitle>
-          <Button variant="outline" size="sm" onClick={reload}>
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            Refresh current page
-          </Button>
+          <CardAction>
+            <Button variant="outline" size="sm" className="min-h-11 md:min-h-9" onClick={reload}>
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              Refresh current page
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
           <form
@@ -187,35 +209,45 @@ export function HistoryView({
             }}
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Label>
-                Principal
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="hist-principal">Principal</Label>
                 <Input
+                  id="hist-principal"
+                  className="min-h-11 md:min-h-9"
                   value={principalInput}
                   onChange={(e) => setPrincipalInput(e.target.value)}
                   placeholder="Signed-in principal (self)"
                 />
-              </Label>
-              <Label>
-                Model
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="hist-model">Model</Label>
                 <Input
+                  id="hist-model"
+                  className="min-h-11 md:min-h-9"
                   value={modelInput}
                   onChange={(e) => setModelInput(e.target.value)}
                   placeholder="e.g. chat/primary"
                 />
-              </Label>
-              <Label>
-                Request ID
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="hist-req-id">Request ID</Label>
                 <Input
+                  id="hist-req-id"
+                  className="min-h-11 md:min-h-9"
                   value={requestIdInput}
                   onChange={(e) => setRequestIdInput(e.target.value)}
                   placeholder="req-sample-0001"
                 />
-              </Label>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit">Apply filters</Button>
+              <Button type="submit" className="min-h-11 md:min-h-9">
+                Apply filters
+              </Button>
               <Button
+                type="button"
                 variant="outline"
+                className="min-h-11 md:min-h-9"
                 onClick={() => {
                   setPrincipalInput('');
                   setModelInput('');
@@ -241,14 +273,12 @@ export function HistoryView({
       ) : tab === 'usage' ? (
         <>
           <Card>
-            <CardHeader className="border-b border-border pb-4">
-              <div className="space-y-1">
-                <CardTitle>Current page only — not an invoice or all-pages total</CardTitle>
-                <CardDescription>
-                  Estimated cost is distinct from provider-billed cost. Possible duplicates remain
-                  included and are not deduplicated.
-                </CardDescription>
-              </div>
+            <CardHeader className="border-b">
+              <CardTitle>Current page only — not an invoice or all-pages total</CardTitle>
+              <CardDescription>
+                Estimated cost is distinct from provider-billed cost. Possible duplicates remain
+                included and are not deduplicated.
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border border-border bg-background p-4 space-y-1">
@@ -300,24 +330,40 @@ export function HistoryView({
             ) : (
               usageRows.map((row) => (
                 <Card key={`${row.requestId}-${row.attemptId}`} className="gap-3 py-4">
-                  <CardHeader className="px-5 pb-0">
+                  <CardHeader>
                     <div className="flex flex-wrap items-center gap-2">
                       <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold">
                         {row.modelAlias}
                       </code>
-                      <Badge variant={row.outcome === 'succeeded' ? 'success' : 'warning'}>
+                      <Badge
+                        variant="outline"
+                        className={
+                          row.outcome === 'succeeded'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            : 'border-amber-300 bg-amber-50 text-amber-950'
+                        }
+                      >
                         {row.outcome}
                       </Badge>
-                      {row.possiblyBilled ? <Badge variant="warning">Possibly billed</Badge> : null}
+                      {row.possiblyBilled ? (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-300 bg-amber-50 text-amber-950"
+                        >
+                          Possibly billed
+                        </Badge>
+                      ) : null}
                       {row.possibleDuplicate ? (
                         <Badge variant="destructive">Possible duplicate</Badge>
                       ) : null}
                     </div>
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {new Date(row.occurredAt).toISOString()}
-                    </span>
+                    <CardAction>
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        {new Date(row.occurredAt).toISOString()}
+                      </span>
+                    </CardAction>
                   </CardHeader>
-                  <CardContent className="px-5 grid grid-cols-1 gap-3 sm:grid-cols-4 text-xs">
+                  <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-4 text-xs">
                     <div>
                       <span className="text-muted-foreground block">Request ID</span>
                       <span className="font-mono font-medium">{row.requestId}</span>
@@ -360,18 +406,20 @@ export function HistoryView({
           ) : (
             auditRows.map((ev) => (
               <Card key={ev.eventId} className="gap-2 py-4">
-                <CardHeader className="px-5 pb-0">
+                <CardHeader>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{ev.kind}</Badge>
                     <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs">
                       {ev.requestId ?? 'no-request-id'}
                     </code>
                   </div>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {new Date(ev.occurredAt).toISOString()}
-                  </span>
+                  <CardAction>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {new Date(ev.occurredAt).toISOString()}
+                    </span>
+                  </CardAction>
                 </CardHeader>
-                <CardContent className="px-5 text-xs text-muted-foreground">
+                <CardContent className="text-xs text-muted-foreground">
                   Principal:{' '}
                   <span className="font-mono font-medium text-foreground">
                     {ev.principalId ?? 'none'}

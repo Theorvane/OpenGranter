@@ -5,10 +5,11 @@ import {
   type CurrentPrincipal,
   createCurrentPrincipalClient,
 } from '../../current-principal-client.ts';
-import { Alert, AlertDescription, Separator } from '../components/ui/alert.tsx';
+import { Alert, AlertDescription } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.tsx';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '../components/ui/card.tsx';
+import { Separator } from '../components/ui/separator.tsx';
 import { BoundaryCard } from './BoundaryCard.tsx';
 
 export interface AccountViewProps {
@@ -70,7 +71,7 @@ export function AccountView({
             permission grant.
           </p>
         </div>
-        <Button onClick={refresh}>
+        <Button className="min-h-11 md:min-h-9" onClick={refresh}>
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh account
         </Button>
@@ -79,12 +80,16 @@ export function AccountView({
       <Separator />
 
       <Card>
-        <CardHeader className="border-b border-border pb-4">
-          <div className="flex items-center gap-2">
+        <CardHeader className="border-b">
+          <CardTitle className="flex items-center gap-2">
             <User className="size-4 text-muted-foreground" aria-hidden="true" />
-            <CardTitle>Authenticated principal</CardTitle>
-          </div>
-          {principal ? <Badge variant="secondary">{principal.kind}</Badge> : null}
+            Authenticated principal
+          </CardTitle>
+          {principal ? (
+            <CardAction>
+              <Badge variant="secondary">{principal.kind}</Badge>
+            </CardAction>
+          ) : null}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {status === 'loading' || !principal ? (
@@ -106,20 +111,28 @@ export function AccountView({
                 </div>
               </dl>
 
-              <Alert variant="info">
-                <ShieldCheck className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <AlertDescription>
+              <Alert className="border-blue-200 bg-blue-50 text-blue-950">
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                <AlertDescription className="text-blue-950">
                   History uses explicit principal filters. Usage requires usage:ReadAll and audit
                   requires audit:Read; Account identity does not grant either permission.
                 </AlertDescription>
               </Alert>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" onClick={() => onOpenHistory(principal.id)}>
+                <Button
+                  variant="outline"
+                  className="min-h-11 md:min-h-9"
+                  onClick={() => onOpenHistory(principal.id)}
+                >
                   <History className="size-4" aria-hidden="true" />
                   View history for this account
                 </Button>
-                <Button variant="outline" onClick={() => onOpenTokens(principal.id)}>
+                <Button
+                  variant="outline"
+                  className="min-h-11 md:min-h-9"
+                  onClick={() => onOpenTokens(principal.id)}
+                >
                   <KeyRound className="size-4" aria-hidden="true" />
                   Prepare token for this account
                 </Button>

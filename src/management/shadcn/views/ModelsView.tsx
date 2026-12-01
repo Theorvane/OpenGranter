@@ -5,17 +5,21 @@ import {
   type CatalogRequest,
   createSsoManagementCatalogClient,
 } from '../../catalog-client.ts';
-import { Alert, AlertDescription, Label, Separator } from '../components/ui/alert.tsx';
+import { Alert, AlertDescription } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
-import { Input, Select } from '../components/ui/input.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { NativeSelect, NativeSelectOption } from '../components/ui/native-select.tsx';
+import { Separator } from '../components/ui/separator.tsx';
 import { BoundaryCard } from './BoundaryCard.tsx';
 
 export interface ModelsViewProps {
@@ -147,7 +151,11 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
               capability, health, or permission to execute.
             </p>
           </div>
-          <Button variant="outline" onClick={() => setSelectedId(null)}>
+          <Button
+            variant="outline"
+            className="min-h-11 md:min-h-9"
+            onClick={() => setSelectedId(null)}
+          >
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to models
           </Button>
@@ -163,14 +171,12 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
           <BoundaryCard kind="unavailable" onRetry={() => setSelectedId(selectedId)} />
         ) : detail.kind === 'ready' ? (
           <Card>
-            <CardHeader className="border-b border-border pb-4">
-              <div className="space-y-1">
-                <CardTitle className="font-mono text-base">{detail.model.id}</CardTitle>
-                <CardDescription>
-                  {detail.model.name ?? 'No published display name'}
-                </CardDescription>
-              </div>
-              <Badge variant="secondary">Published metadata only</Badge>
+            <CardHeader className="border-b">
+              <CardTitle className="font-mono text-base">{detail.model.id}</CardTitle>
+              <CardDescription>{detail.model.name ?? 'No published display name'}</CardDescription>
+              <CardAction>
+                <Badge variant="secondary">Published metadata only</Badge>
+              </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <Alert>
@@ -276,7 +282,7 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
             health, or permission to execute.
           </p>
         </div>
-        <Button onClick={loadList}>
+        <Button className="min-h-11 md:min-h-9" onClick={loadList}>
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh models
         </Button>
@@ -287,55 +293,71 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
       <Card>
         <CardContent className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Label>
-              Search models
-              <div className="relative">
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Model ID, publisher, name or description"
-                />
-              </div>
-            </Label>
-            <Label>
-              Published input modality
-              <Select value={inputModality} onChange={(e) => setInputModality(e.target.value)}>
-                <option value="">Any (including unpublished)</option>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="model-search">Search models</Label>
+              <Input
+                id="model-search"
+                className="min-h-11 md:min-h-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Model ID, publisher, name or description"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="model-input-mod">Published input modality</Label>
+              <NativeSelect
+                id="model-input-mod"
+                className="w-full min-h-11 md:min-h-9"
+                value={inputModality}
+                onChange={(e) => setInputModality(e.target.value)}
+              >
+                <NativeSelectOption value="">Any (including unpublished)</NativeSelectOption>
                 {facets.inputs.map((m) => (
-                  <option key={m} value={m}>
+                  <NativeSelectOption key={m} value={m}>
                     {m}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </Select>
-            </Label>
-            <Label>
-              Published output modality
-              <Select value={outputModality} onChange={(e) => setOutputModality(e.target.value)}>
-                <option value="">Any (including unpublished)</option>
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="model-output-mod">Published output modality</Label>
+              <NativeSelect
+                id="model-output-mod"
+                className="w-full min-h-11 md:min-h-9"
+                value={outputModality}
+                onChange={(e) => setOutputModality(e.target.value)}
+              >
+                <NativeSelectOption value="">Any (including unpublished)</NativeSelectOption>
                 {facets.outputs.map((m) => (
-                  <option key={m} value={m}>
+                  <NativeSelectOption key={m} value={m}>
                     {m}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </Select>
-            </Label>
-            <Label>
-              Published supported parameter
-              <Select value={parameter} onChange={(e) => setParameter(e.target.value)}>
-                <option value="">Any (including unpublished)</option>
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="model-param">Published supported parameter</Label>
+              <NativeSelect
+                id="model-param"
+                className="w-full min-h-11 md:min-h-9"
+                value={parameter}
+                onChange={(e) => setParameter(e.target.value)}
+              >
+                <NativeSelectOption value="">Any (including unpublished)</NativeSelectOption>
                 {facets.params.map((p) => (
-                  <option key={p} value={p}>
+                  <NativeSelectOption key={p} value={p}>
                     {p}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </Select>
-            </Label>
+              </NativeSelect>
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
+                className="min-h-11 md:min-h-9"
                 onClick={() => {
                   setSearch('');
                   setInputModality('');
@@ -376,12 +398,12 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
         <div className="flex flex-col gap-3">
           {filtered.map((model) => (
             <Card key={model.id} className="gap-3 py-4">
-              <CardHeader className="px-5 pb-0 items-center">
+              <CardHeader>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     variant="outline"
                     size="sm"
-                    className="font-mono"
+                    className="font-mono min-h-11 md:min-h-9"
                     onClick={() => setSelectedId(model.id)}
                   >
                     <Cpu className="size-3.5" aria-hidden="true" />
@@ -391,15 +413,17 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
                     <span className="text-sm font-semibold text-foreground">{model.name}</span>
                   ) : null}
                 </div>
-                <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-1.5 w-9 rounded-full border border-dashed border-input"
-                  />
-                  <span>Live health: unknown</span>
-                </div>
+                <CardAction>
+                  <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-1.5 w-9 rounded-full border border-dashed border-input"
+                    />
+                    <span>Live health: unknown</span>
+                  </div>
+                </CardAction>
               </CardHeader>
-              <CardContent className="px-5 flex flex-col gap-3">
+              <CardContent className="flex flex-col gap-3">
                 {model.description !== undefined ? (
                   <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
                     {model.description === '' ? 'Empty description' : model.description}

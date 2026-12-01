@@ -6,17 +6,20 @@ import {
   listOwnedConfigurationRevisions,
   readOwnedConfiguration,
 } from '../../owned-configuration-client.ts';
-import { Alert, AlertDescription, Label, Separator } from '../components/ui/alert.tsx';
+import { Alert, AlertDescription } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
 import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Separator } from '../components/ui/separator.tsx';
 import {
   Table,
   TableBody,
@@ -113,7 +116,7 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
             Inspect saved immutable revisions, registered destinations, and publication state.
           </p>
         </div>
-        <Button variant="outline" onClick={refresh}>
+        <Button variant="outline" className="min-h-11 md:min-h-9" onClick={refresh}>
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh publication
         </Button>
@@ -122,7 +125,7 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
       <Separator />
 
       <Alert>
-        <Info className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <Info className="size-4" aria-hidden="true" />
         <AlertDescription>
           <strong>Runtime readiness: unknown.</strong> Publication does not activate routing. No
           health or budget guarantee is provided.
@@ -130,25 +133,30 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
       </Alert>
 
       <Card>
-        <CardHeader className="border-b border-border pb-4">
-          <div className="space-y-1">
-            <CardTitle className="tabular-nums">
-              {data
-                ? `Published revision: ${data.publication.revision ?? 'None'} · Generation ${data.publication.generation}`
-                : 'Loading publication…'}
-            </CardTitle>
-            <CardDescription>
-              Saved immutable revisions from POST /management/v1/routing-configurations/read.
-            </CardDescription>
-          </div>
-          {data?.publication.revision !== null && data?.publication.revision !== undefined ? (
-            <Badge variant="success">
-              <CheckCircle2 className="size-3.5" aria-hidden="true" />
-              Revision {data.publication.revision} published
-            </Badge>
-          ) : (
-            <Badge variant="warning">Unpublished</Badge>
-          )}
+        <CardHeader className="border-b flex flex-col gap-2 sm:grid">
+          <CardTitle className="tabular-nums">
+            {data
+              ? `Published revision: ${data.publication.revision ?? 'None'} · Generation ${data.publication.generation}`
+              : 'Loading publication…'}
+          </CardTitle>
+          <CardDescription>
+            Saved immutable revisions from POST /management/v1/routing-configurations/read.
+          </CardDescription>
+          <CardAction>
+            {data?.publication.revision !== null && data?.publication.revision !== undefined ? (
+              <Badge
+                variant="outline"
+                className="border-emerald-200 bg-emerald-50 text-emerald-900"
+              >
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                Revision {data.publication.revision} published
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">
+                Unpublished
+              </Badge>
+            )}
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {revisions.length > 0 ? (
@@ -158,6 +166,7 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
                   key={rev.revision}
                   variant={activeRevision === rev.revision ? 'default' : 'outline'}
                   size="sm"
+                  className="min-h-11 md:min-h-9"
                   onClick={() => setSelectedRevision(rev.revision)}
                 >
                   Revision {rev.revision}
@@ -180,16 +189,18 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
               setSelectedRevision(Number(trimmed));
             }}
           >
-            <Label className="flex-1 min-w-48">
-              Saved revision number
+            <div className="flex flex-1 min-w-48 flex-col gap-1.5">
+              <Label htmlFor="routing-rev-lookup">Saved revision number</Label>
               <Input
+                id="routing-rev-lookup"
+                className="min-h-11 md:min-h-9"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
                 placeholder="e.g. 2"
                 aria-invalid={lookupError ? 'true' : undefined}
               />
-            </Label>
-            <Button type="submit" variant="outline">
+            </div>
+            <Button type="submit" variant="outline" className="min-h-11 md:min-h-9">
               Read saved revision
             </Button>
           </form>
@@ -204,13 +215,11 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
       {data?.configuration ? (
         <>
           <Card>
-            <CardHeader className="border-b border-border pb-4">
-              <div className="space-y-1">
-                <CardTitle>Registered destinations</CardTitle>
-                <CardDescription>
-                  Allowed upstream origins registered in revision {activeRevision ?? 'current'}.
-                </CardDescription>
-              </div>
+            <CardHeader className="border-b">
+              <CardTitle>Registered destinations</CardTitle>
+              <CardDescription>
+                Allowed upstream origins registered in revision {activeRevision ?? 'current'}.
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {data.configuration.providers.map((provider) => (
@@ -222,7 +231,14 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
                     <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
                       {provider.id}
                     </code>
-                    <Badge variant={provider.kind === 'openrouter' ? 'router' : 'direct'}>
+                    <Badge
+                      variant="outline"
+                      className={
+                        provider.kind === 'openrouter'
+                          ? 'border-violet-200 bg-violet-50 text-violet-950'
+                          : 'border-sky-200 bg-sky-50 text-sky-950'
+                      }
+                    >
                       {provider.kind === 'openrouter' ? 'OpenRouter' : `Direct (${provider.kind})`}
                     </Badge>
                   </div>
@@ -233,13 +249,11 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
           </Card>
 
           <Card>
-            <CardHeader className="border-b border-border pb-4">
-              <div className="space-y-1">
-                <CardTitle>Ordered route candidates</CardTitle>
-                <CardDescription>
-                  Administrator-priority routing table with transport and final inference providers.
-                </CardDescription>
-              </div>
+            <CardHeader className="border-b">
+              <CardTitle>Ordered route candidates</CardTitle>
+              <CardDescription>
+                Administrator-priority routing table with transport and final inference providers.
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               {data.configuration.routes.map((route) => (
@@ -273,7 +287,14 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
                             {cand.transportProviderId}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={cand.providerSlug ? 'router' : 'direct'}>
+                            <Badge
+                              variant="outline"
+                              className={
+                                cand.providerSlug
+                                  ? 'border-violet-200 bg-violet-50 text-violet-950'
+                                  : 'border-sky-200 bg-sky-50 text-sky-950'
+                              }
+                            >
                               {cand.providerId}
                             </Badge>
                           </TableCell>

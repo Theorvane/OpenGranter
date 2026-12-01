@@ -12,8 +12,10 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "./src/management/shadcn/components",
-    "utils": "./src/management/shadcn/lib/utils",
-    "ui": "./src/management/shadcn/components/ui"
+    "components": "@/components",
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
   }
 }

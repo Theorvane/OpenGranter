@@ -73,6 +73,7 @@ export async function buildManagementShadcnAssets(
       format: 'esm',
       target: 'es2022',
       jsx: 'automatic',
+      tsconfig: resolve(root, 'tsconfig.ui.json'),
       charset: 'utf8',
       define: { 'process.env.NODE_ENV': '"production"' },
       write: false,

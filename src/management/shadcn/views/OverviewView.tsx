@@ -2,31 +2,56 @@ import {
   Activity,
   ArrowRight,
   Cpu,
+  CreditCard,
+  Gauge,
   History,
   KeyRound,
   Route,
   ShieldCheck,
-  User,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { type CatalogRequest, createSsoManagementCatalogClient } from '../../catalog-client.ts';
-import { createCurrentPrincipalClient } from '../../current-principal-client.ts';
-import { readOwnedConfiguration } from '../../owned-configuration-client.ts';
+import type { UsageRecord } from '../../../usage/record-usage.ts';
+import {
+  type CatalogModel,
+  type CatalogRequest,
+  createSsoManagementCatalogClient,
+} from '../../catalog-client.ts';
+import {
+  type CurrentPrincipal,
+  createCurrentPrincipalClient,
+} from '../../current-principal-client.ts';
+import {
+  type ConfigurationRead,
+  readOwnedConfiguration,
+} from '../../owned-configuration-client.ts';
 import { createSsoUsageClient } from '../../usage-client.ts';
-import { Separator } from '../components/ui/alert.tsx';
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx';
+import { Separator } from '../components/ui/separator.tsx';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table.tsx';
 
 export type ShadcnNavView = 'overview' | 'models' | 'history' | 'tokens' | 'account' | 'routing';
 
-type SummaryCard = { readonly value: string; readonly detail: string };
+type SectionResult<T> =
+  | { readonly state: 'loading' }
+  | { readonly state: 'ready'; readonly data: T }
+  | { readonly state: 'denied' | 'unavailable' };
 
 export interface OverviewViewProps {
   readonly request: CatalogRequest;
@@ -34,23 +59,68 @@ export interface OverviewViewProps {
   readonly onUnauthenticated: () => void;
 }
 
+function sumDecimalCost(
+  records: readonly UsageRecord[],
+  key: 'estimatedCost' | 'upstreamBilledCost',
+): string {
+  const map = new Map<string, { units: bigint; scale: number }>();
+  for (const row of records) {
+    const cost = row[key];
+    if (!cost) continue;
+    const [whole = '0', fraction = ''] = cost.amountDecimal.split('.');
+    const units = BigInt(`${whole}${fraction}`);
+    const prev = map.get(cost.currency) ?? { units: 0n, scale: 0 };
+    const scale = Math.max(prev.scale, fraction.length);
+    map.set(cost.currency, {
+      units:
+        prev.units * 10n ** BigInt(scale - prev.scale) +
+        units * 10n ** BigInt(scale - fraction.length),
+      scale,
+    });
+  }
+  return (
+    [...map.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([currency, { units, scale }]) => {
+        const digits = units.toString().padStart(scale + 1, '0');
+        const decimal =
+          scale === 0
+            ? digits
+            : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+                .replace(/0+$/u, '')
+                .replace(/\.$/u, '');
+        return `${decimal} ${currency}`;
+      })
+      .join('; ') || 'Unknown'
+  );
+}
+
+function summarizeTokens(records: readonly UsageRecord[]) {
+  let total = 0;
+  let prompt = 0;
+  let completion = 0;
+  let reportedCount = 0;
+  let missingCount = 0;
+  for (const row of records) {
+    if (row.usage.status === 'reported' || row.usage.status === 'partial') {
+      reportedCount += 1;
+      total += row.usage.totalTokens ?? 0;
+      prompt += row.usage.promptTokens ?? 0;
+      completion += row.usage.completionTokens ?? 0;
+    } else {
+      missingCount += 1;
+    }
+  }
+  return { total, prompt, completion, reportedCount, missingCount };
+}
+
 export function OverviewView({ request, onNavigate, onUnauthenticated }: OverviewViewProps) {
-  const [principal, setPrincipal] = useState<SummaryCard>({
-    value: 'Loading…',
-    detail: 'GET /management/v1/principal',
+  const [principal, setPrincipal] = useState<SectionResult<CurrentPrincipal>>({ state: 'loading' });
+  const [models, setModels] = useState<SectionResult<readonly CatalogModel[]>>({
+    state: 'loading',
   });
-  const [models, setModels] = useState<SummaryCard>({
-    value: 'Loading…',
-    detail: 'GET /management/v1/models · metadata only',
-  });
-  const [routing, setRouting] = useState<SummaryCard>({
-    value: 'Loading…',
-    detail: 'POST /management/v1/routing-configurations/read',
-  });
-  const [usage, setUsage] = useState<SummaryCard>({
-    value: 'Loading…',
-    detail: 'GET /management/v1/usage?limit=5 · current page only',
-  });
+  const [routing, setRouting] = useState<SectionResult<ConfigurationRead>>({ state: 'loading' });
+  const [usage, setUsage] = useState<SectionResult<readonly UsageRecord[]>>({ state: 'loading' });
 
   useEffect(() => {
     let active = true;
@@ -68,10 +138,10 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
       }
       setPrincipal(
         res.state === 'ready'
-          ? { value: res.data.id, detail: `GET /management/v1/principal · kind: ${res.data.kind}` }
+          ? { state: 'ready', data: res.data }
           : res.state === 'denied'
-            ? { value: 'Access denied (HTTP 403)', detail: 'Principal read requires permission' }
-            : { value: 'Unavailable', detail: 'GET /management/v1/principal unavailable' },
+            ? { state: 'denied' }
+            : { state: 'unavailable' },
       );
     });
 
@@ -84,13 +154,10 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
       }
       setModels(
         res.state === 'ready'
-          ? {
-              value: `${res.data.length} published ${res.data.length === 1 ? 'alias' : 'aliases'}`,
-              detail: 'GET /management/v1/models · metadata only',
-            }
+          ? { state: 'ready', data: res.data }
           : res.state === 'denied'
-            ? { value: 'Access denied (HTTP 403)', detail: 'Model catalog read denied' }
-            : { value: 'Unavailable', detail: 'GET /management/v1/models unavailable' },
+            ? { state: 'denied' }
+            : { state: 'unavailable' },
       );
     });
 
@@ -103,20 +170,14 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
       }
       setRouting(
         res.state === 'ready'
-          ? {
-              value:
-                res.data.publication.revision === null
-                  ? `Unpublished · Gen ${res.data.publication.generation}`
-                  : `Rev ${res.data.publication.revision} · Gen ${res.data.publication.generation}`,
-              detail: 'POST /management/v1/routing-configurations/read',
-            }
+          ? { state: 'ready', data: res.data }
           : res.state === 'denied'
-            ? { value: 'Access denied (HTTP 403)', detail: 'Routing configuration read denied' }
-            : { value: 'Unavailable', detail: 'Separate configuration API mount required' },
+            ? { state: 'denied' }
+            : { state: 'unavailable' },
       );
     });
 
-    void usageClient.read({ limit: 5 }).then((res) => {
+    void usageClient.read({ limit: 20 }).then((res) => {
       if (!active) return;
       if (res.state === 'unauthenticated') {
         active = false;
@@ -125,13 +186,10 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
       }
       setUsage(
         res.state === 'ready'
-          ? {
-              value: `${res.data.length} ${res.data.length === 1 ? 'record' : 'records'}`,
-              detail: 'Current page sample only — not an all-pages total',
-            }
+          ? { state: 'ready', data: res.data }
           : res.state === 'denied'
-            ? { value: 'Access denied (HTTP 403)', detail: 'Usage history requires usage:Read*' }
-            : { value: 'Unavailable', detail: 'GET /management/v1/usage unavailable' },
+            ? { state: 'denied' }
+            : { state: 'unavailable' },
       );
     });
 
@@ -144,76 +202,11 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
     };
   }, [request, onUnauthenticated]);
 
-  const kpis = [
-    { label: 'Current principal', icon: User, ...principal },
-    { label: 'Published model aliases', icon: Cpu, ...models },
-    { label: 'Routing publication', icon: Route, ...routing },
-    { label: 'Recent usage page sample', icon: Activity, ...usage },
-  ] as const;
-
-  const surfaces: readonly {
-    readonly title: string;
-    readonly desc: string;
-    readonly cta: string;
-    readonly target: ShadcnNavView;
-    readonly icon: typeof Cpu;
-  }[] = [
-    {
-      title: 'Models',
-      desc: 'Filter authorized model publications and inspect context, modalities, and base prices.',
-      cta: 'Open models',
-      target: 'models',
-      icon: Cpu,
-    },
-    {
-      title: 'Routing configuration',
-      desc: 'Inspect saved immutable revisions, registered transport providers, and publication state.',
-      cta: 'Open routing',
-      target: 'routing',
-      icon: Route,
-    },
-    {
-      title: 'Proxy tokens',
-      desc: 'Issue ephemeral bearer tokens (30d human / 90d service cap) or revoke by credential ID.',
-      cta: 'Manage tokens',
-      target: 'tokens',
-      icon: KeyRound,
-    },
-    {
-      title: 'Usage and audit history',
-      desc: 'Filter paginated records, compare estimated vs. reported cost, and inspect audit trails.',
-      cta: 'Open history',
-      target: 'history',
-      icon: History,
-    },
-  ];
-
-  const boundaries = [
-    {
-      title: 'Gateway activation and live health',
-      badge: 'Runtime readiness: unknown',
-      variant: 'warning' as const,
-      detail: 'Publication does not activate routing or verify upstream provider health.',
-    },
-    {
-      title: 'Active proxy token inventory',
-      badge: 'Pending API',
-      variant: 'secondary' as const,
-      detail: 'Only POST issue and POST revoke by credential ID exist; no GET token-list endpoint.',
-    },
-    {
-      title: 'Budgets and reservation limits',
-      badge: 'Pending API',
-      variant: 'secondary' as const,
-      detail: 'Aggregated spend rollups and budget controls require separate backend contracts.',
-    },
-    {
-      title: 'Browser SSO login and cookie BFF',
-      badge: 'Unimplemented',
-      variant: 'secondary' as const,
-      detail: 'No /auth/* endpoints exist; the trusted host supplies an authorized request port.',
-    },
-  ] as const;
+  const usageRows = usage.state === 'ready' ? usage.data : [];
+  const tokenSummary = summarizeTokens(usageRows);
+  const estimatedTotal = sumDecimalCost(usageRows, 'estimatedCost');
+  const reportedTotal = sumDecimalCost(usageRows, 'upstreamBilledCost');
+  const modelList = models.state === 'ready' ? models.data : [];
 
   return (
     <section aria-label="Overview" className="flex flex-col gap-6">
@@ -221,100 +214,461 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Overview</h1>
           <p className="text-sm text-muted-foreground">
-            Honest summary of implemented management APIs. Source support is distinct from deployed
-            activation.
+            Dashboard summary of observed usage, quota/subscription status, authorized models, and
+            routing publication.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">Runtime readiness: unknown</Badge>
-          <Badge variant="warning">Not activated</Badge>
+          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">
+            Not activated
+          </Badge>
         </div>
       </div>
 
       <Separator />
 
+      {/* Top 4 Dashboard KPI Cards */}
       <section
-        aria-label="Implemented API summary"
+        aria-label="Dashboard summary metrics"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <Card key={kpi.label} className="gap-2 py-4">
-              <CardHeader className="px-4 pb-0">
-                <span className="text-xs font-medium text-muted-foreground">{kpi.label}</span>
-                <Icon className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
-              </CardHeader>
-              <CardContent className="px-4 space-y-1">
-                <p className="text-lg font-semibold tracking-tight tabular-nums break-words">
-                  {kpi.value}
-                </p>
-                <p className="text-xs text-muted-foreground break-words">{kpi.detail}</p>
-              </CardContent>
-            </Card>
-          );
-        })}
+        <Card className="gap-2 py-4">
+          <CardHeader className="px-4">
+            <CardDescription className="text-xs font-medium">
+              Observed usage (current page)
+            </CardDescription>
+            <CardAction>
+              <Activity className="size-4 text-muted-foreground" aria-hidden="true" />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="px-4 space-y-1">
+            <p className="text-lg font-semibold tracking-tight tabular-nums">
+              {usage.state === 'loading'
+                ? 'Loading…'
+                : usage.state === 'denied'
+                  ? 'Access denied (403)'
+                  : usage.state === 'unavailable'
+                    ? 'Unavailable'
+                    : `${tokenSummary.total.toLocaleString('en-US')} tokens`}
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {usage.state === 'ready'
+                ? `Est. ${estimatedTotal} · Billed ${reportedTotal}`
+                : 'GET /management/v1/usage · current page only'}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-2 py-4">
+          <CardHeader className="px-4">
+            <CardDescription className="text-xs font-medium">Total available quota</CardDescription>
+            <CardAction>
+              <Gauge className="size-4 text-muted-foreground" aria-hidden="true" />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="px-4 space-y-1">
+            <p className="text-lg font-semibold tracking-tight">Quota API pending</p>
+            <p className="text-xs text-muted-foreground">
+              Remaining capacity: Unknown (no limits endpoint yet)
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-2 py-4">
+          <CardHeader className="px-4">
+            <CardDescription className="text-xs font-medium">Available models</CardDescription>
+            <CardAction>
+              <Cpu className="size-4 text-muted-foreground" aria-hidden="true" />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="px-4 space-y-1">
+            <p className="text-lg font-semibold tracking-tight tabular-nums">
+              {models.state === 'loading'
+                ? 'Loading…'
+                : models.state === 'denied'
+                  ? 'Access denied (403)'
+                  : models.state === 'unavailable'
+                    ? 'Unavailable'
+                    : `${modelList.length} ${modelList.length === 1 ? 'model' : 'models'}`}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              GET /management/v1/models · authorized aliases
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-2 py-4">
+          <CardHeader className="px-4">
+            <CardDescription className="text-xs font-medium">
+              Subscription &amp; principal
+            </CardDescription>
+            <CardAction>
+              <CreditCard className="size-4 text-muted-foreground" aria-hidden="true" />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="px-4 space-y-1">
+            <p className="text-lg font-semibold tracking-tight truncate">
+              {principal.state === 'ready'
+                ? principal.data.id
+                : principal.state === 'loading'
+                  ? 'Loading…'
+                  : principal.state === 'denied'
+                    ? 'Access denied (403)'
+                    : 'Unavailable'}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {principal.state === 'ready'
+                ? `Kind: ${principal.data.kind} · Plan API pending`
+                : 'Subscription tier endpoint not yet implemented'}
+            </p>
+          </CardContent>
+        </Card>
       </section>
 
+      {/* Main Dashboard Grid: Usage/Quota/Subscription + Available Models */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Usage, Total Quota & Subscription Card */}
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle>Usage, quota &amp; subscription</CardTitle>
+            <CardDescription>
+              Current-page usage from GET /management/v1/usage alongside total available capacity
+              and subscription plan status.
+            </CardDescription>
+            <CardAction>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-9"
+                onClick={() => onNavigate('history')}
+              >
+                Open history
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {/* Subscription & Quota Allocation Box */}
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-foreground">
+                    Subscription plan &amp; organization quota
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Principal:{' '}
+                    <span className="font-mono font-medium text-foreground">
+                      {principal.state === 'ready' ? principal.data.id : 'Checking…'}
+                    </span>
+                  </p>
+                </div>
+                <Badge variant="secondary">Plan / Quota API pending</Badge>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
+                <div className="rounded-md border border-border bg-card p-2.5">
+                  <span className="text-muted-foreground block">Used (current page)</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {usage.state === 'ready'
+                      ? `${tokenSummary.total.toLocaleString('en-US')} tok`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="rounded-md border border-border bg-card p-2.5">
+                  <span className="text-muted-foreground block">Total available</span>
+                  <span className="font-semibold text-foreground">Not configured</span>
+                </div>
+                <div className="rounded-md border border-border bg-card p-2.5">
+                  <span className="text-muted-foreground block">Remaining</span>
+                  <span className="font-semibold text-foreground">Unknown</span>
+                </div>
+              </div>
+
+              {/* Honest dashed quota bar (zero fabricated percentage, zero inline style) */}
+              <div className="space-y-1">
+                <div
+                  aria-hidden="true"
+                  className="h-2 w-full rounded-full border border-dashed border-input bg-background"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {usage.state === 'ready'
+                    ? `Current page sample: ${tokenSummary.prompt.toLocaleString('en-US')} prompt + ${tokenSummary.completion.toLocaleString('en-US')} completion tokens (${tokenSummary.reportedCount} reported, ${tokenSummary.missingCount} missing). Cumulative org cap requires a separate quota/limits API.`
+                    : 'Cumulative org quota bar will populate once a backend limits/budget read API is implemented.'}
+                </p>
+              </div>
+            </div>
+
+            {usage.state === 'denied' ? (
+              <Alert variant="destructive">
+                <AlertTitle>Usage access denied (HTTP 403)</AlertTitle>
+                <AlertDescription>
+                  Reading usage history requires usage:Read* permission. Other dashboard sections
+                  remain accessible.
+                </AlertDescription>
+              </Alert>
+            ) : usage.state === 'unavailable' ? (
+              <Alert variant="destructive">
+                <AlertTitle>Usage unavailable</AlertTitle>
+                <AlertDescription>GET /management/v1/usage could not be reached.</AlertDescription>
+              </Alert>
+            ) : usage.state === 'ready' && usageRows.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Model</TableHead>
+                    <TableHead>Tokens</TableHead>
+                    <TableHead>Est. / Billed</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {usageRows.map((row) => (
+                    <TableRow key={`${row.requestId}-${row.attemptId}`}>
+                      <TableCell className="font-mono text-xs font-medium">
+                        {row.modelAlias}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {row.usage.totalTokens !== null
+                          ? row.usage.totalTokens.toLocaleString('en-US')
+                          : row.usage.status}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {row.estimatedCost ? row.estimatedCost.amountDecimal : '—'} /{' '}
+                        {row.upstreamBilledCost ? row.upstreamBilledCost.amountDecimal : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={row.outcome === 'succeeded' ? 'secondary' : 'outline'}
+                          className={
+                            row.outcome === 'succeeded'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                              : 'border-amber-300 bg-amber-50 text-amber-950'
+                          }
+                        >
+                          {row.outcome}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : usage.state === 'ready' ? (
+              <p className="text-xs text-muted-foreground">No usage records on the current page.</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Loading usage records…</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Available Models Dashboard Card */}
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle>Available models</CardTitle>
+            <CardDescription>
+              Authorized model aliases published to your identity (metadata only; not live health).
+            </CardDescription>
+            <CardAction>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-9"
+                onClick={() => onNavigate('models')}
+              >
+                Open models
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {models.state === 'denied' ? (
+              <Alert variant="destructive">
+                <AlertTitle>Model catalog denied (HTTP 403)</AlertTitle>
+                <AlertDescription>You do not have permission to list models.</AlertDescription>
+              </Alert>
+            ) : models.state === 'unavailable' ? (
+              <Alert variant="destructive">
+                <AlertTitle>Model catalog unavailable</AlertTitle>
+                <AlertDescription>GET /management/v1/models could not be reached.</AlertDescription>
+              </Alert>
+            ) : models.state === 'loading' ? (
+              <p className="text-xs text-muted-foreground">Loading available models…</p>
+            ) : modelList.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No models are published to this identity.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Model alias</TableHead>
+                    <TableHead>Context</TableHead>
+                    <TableHead>Modalities</TableHead>
+                    <TableHead>Base price</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {modelList.map((model) => (
+                    <TableRow key={model.id}>
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
+                          <code className="font-mono text-xs font-semibold text-foreground">
+                            {model.id}
+                          </code>
+                          {model.name ? (
+                            <span className="text-xs text-muted-foreground">{model.name}</span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {model.context_length === undefined
+                          ? 'Unpublished'
+                          : model.context_length === null
+                            ? 'Unknown'
+                            : model.context_length.toLocaleString('en-US')}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {model.architecture
+                          ? `${model.architecture.input_modalities.join(', ') || 'None'} → ${model.architecture.output_modalities.join(', ') || 'None'}`
+                          : 'Unpublished'}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs text-muted-foreground">
+                        {model.pricing?.prompt ? (
+                          <div className="flex flex-col">
+                            <span>In: {model.pricing.prompt}</span>
+                            <span>Out: {model.pricing.completion ?? '—'}</span>
+                          </div>
+                        ) : (
+                          'Unpublished'
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom Row: Routing Status + Quick Access / API Boundaries */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader className="border-b border-border pb-4">
-            <div className="space-y-1">
-              <CardTitle>Management surfaces</CardTitle>
-              <CardDescription>
-                Jump directly into implemented administration views.
-              </CardDescription>
-            </div>
+          <CardHeader className="border-b">
+            <CardTitle>Routing &amp; quick administration</CardTitle>
+            <CardDescription>
+              Published routing revision and direct links to operational tools.
+            </CardDescription>
+            <CardAction>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-9"
+                onClick={() => onNavigate('routing')}
+              >
+                Open routing
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            {surfaces.map((surface) => {
-              const Icon = surface.icon;
-              return (
-                <div
-                  key={surface.title}
-                  className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Icon className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
-                      <span className="font-semibold text-sm text-foreground">{surface.title}</span>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => onNavigate(surface.target)}>
-                      {surface.cta}
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{surface.desc}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background p-4">
+              <div className="flex items-center gap-2">
+                <Route className="size-4 text-muted-foreground" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-foreground tabular-nums">
+                    {routing.state === 'ready'
+                      ? routing.data.publication.revision === null
+                        ? `Unpublished · Gen ${routing.data.publication.generation}`
+                        : `Published Rev ${routing.data.publication.revision} · Gen ${routing.data.publication.generation}`
+                      : routing.state === 'denied'
+                        ? 'Access denied (HTTP 403)'
+                        : routing.state === 'unavailable'
+                          ? 'Not mounted / unavailable'
+                          : 'Loading…'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    POST /management/v1/routing-configurations/read
+                  </p>
                 </div>
-              );
-            })}
+              </div>
+              <Badge variant="secondary">Runtime readiness: unknown</Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="outline"
+                className="justify-between min-h-11 md:min-h-9"
+                onClick={() => onNavigate('tokens')}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <KeyRound className="size-4" aria-hidden="true" />
+                  Manage proxy tokens
+                </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                className="justify-between min-h-11 md:min-h-9"
+                onClick={() => onNavigate('history')}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <History className="size-4" aria-hidden="true" />
+                  Usage &amp; audit logs
+                </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="border-b border-border pb-4">
-            <div className="space-y-1">
-              <CardTitle>Distinct states and unimplemented APIs</CardTitle>
-              <CardDescription>
-                Explicit product boundaries without fabricated metrics.
-              </CardDescription>
-            </div>
-            <Badge variant="secondary">
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
-              Zero fake metrics
-            </Badge>
+          <CardHeader className="border-b">
+            <CardTitle>Distinct states &amp; pending backend APIs</CardTitle>
+            <CardDescription>
+              Explicit boundaries — zero fabricated quotas, plans, or health metrics.
+            </CardDescription>
+            <CardAction>
+              <Badge variant="secondary">
+                <ShieldCheck className="size-3.5" aria-hidden="true" />
+                Zero fake metrics
+              </Badge>
+            </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {boundaries.map((item) => (
+          <CardContent className="flex flex-col gap-2.5 text-xs">
+            {(
+              [
+                [
+                  'Subscription tier & org quotas',
+                  'Pending API',
+                  'Requires backend plan, spend-cap, and token-quota read endpoints.',
+                ],
+                [
+                  'Active proxy token inventory',
+                  'Pending API',
+                  'Only POST issue and POST revoke by credential ID exist.',
+                ],
+                [
+                  'Gateway activation & live health',
+                  'Runtime readiness: unknown',
+                  'Publication does not activate owned routing or probe upstreams.',
+                ],
+                [
+                  'Browser SSO login & cookie BFF',
+                  'Unimplemented',
+                  'No /auth/* routes exist; host supplies the authorized request port.',
+                ],
+              ] as const
+            ).map(([title, badge, desc]) => (
               <div
-                key={item.title}
-                className="flex flex-col gap-1.5 rounded-lg border border-border bg-background p-4"
+                key={title}
+                className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-sm text-foreground">{item.title}</span>
-                  <Badge variant={item.variant}>{item.badge}</Badge>
+                  <span className="font-semibold text-foreground">{title}</span>
+                  <Badge variant="secondary">{badge}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">{item.detail}</p>
+                <p className="text-muted-foreground">{desc}</p>
               </div>
             ))}
           </CardContent>

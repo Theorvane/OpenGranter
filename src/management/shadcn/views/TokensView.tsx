@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { CatalogRequest } from '../../catalog-client.ts';
 import { issueManagementToken } from '../../token-issue-client.ts';
 import { revokeManagementToken } from '../../token-revoke-client.ts';
-import { Alert, AlertDescription, Label, Separator } from '../components/ui/alert.tsx';
+import { Alert, AlertDescription } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import {
@@ -14,6 +14,8 @@ import {
   CardTitle,
 } from '../components/ui/card.tsx';
 import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Separator } from '../components/ui/separator.tsx';
 
 export interface TokensViewProps {
   readonly request: CatalogRequest;
@@ -115,9 +117,9 @@ export function TokensView({
 
       <Separator />
 
-      <Alert variant="info">
-        <ShieldAlert className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <AlertDescription>
+      <Alert className="border-blue-200 bg-blue-50 text-blue-950">
+        <ShieldAlert className="size-4" aria-hidden="true" />
+        <AlertDescription className="text-blue-950">
           Server enforces IAM permission, mandatory audit, and maximum lifetime caps (30 days human
           / 90 days service). Clearing displayed secrets does not revoke tokens.
         </AlertDescription>
@@ -125,40 +127,48 @@ export function TokensView({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader className="border-b border-border pb-4">
-            <div className="flex items-center gap-2">
-              <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
-              <CardTitle>Issue proxy token</CardTitle>
-            </div>
-            <Badge variant="secondary" className="font-mono text-xs">
+          <CardHeader className="border-b">
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
+              Issue proxy token
+            </CardTitle>
+            <CardDescription>
+              Issue a proxy token. The server enforces permission and lifetime.
+            </CardDescription>
+            <Badge
+              variant="secondary"
+              className="mt-1 font-mono text-xs whitespace-normal break-all"
+            >
               POST /management/v1/proxy-tokens
             </Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <CardDescription>
-              Issue a proxy token. The server enforces permission and lifetime.
-            </CardDescription>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Label>
-                Principal ID
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="token-principal">Principal ID</Label>
                 <Input
+                  id="token-principal"
+                  className="min-h-11 md:min-h-9"
                   value={principalId}
                   onChange={(e) => setPrincipalId(e.target.value)}
                   placeholder="human-admin-01"
                 />
-              </Label>
-              <Label>
-                Expiry (Unix milliseconds, integer)
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="token-expiry">Expiry (Unix milliseconds, integer)</Label>
                 <Input
+                  id="token-expiry"
+                  className="min-h-11 md:min-h-9"
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                   placeholder="1798761600000"
                 />
-              </Label>
+              </div>
             </div>
             {!reviewIssue ? (
               <div>
                 <Button
+                  className="min-h-11 md:min-h-9"
                   onClick={() => {
                     if (!principalId.trim() || !/^[1-9]\d*$/u.test(expiresAt.trim())) {
                       setIssueStatus(
@@ -180,10 +190,19 @@ export function TokensView({
                   (expiry {expiresAt.trim()})?
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setReviewIssue(false)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 md:min-h-9"
+                    onClick={() => setReviewIssue(false)}
+                  >
                     Cancel
                   </Button>
-                  <Button size="sm" onClick={() => void confirmIssue()}>
+                  <Button
+                    size="sm"
+                    className="min-h-11 md:min-h-9"
+                    onClick={() => void confirmIssue()}
+                  >
                     Confirm issuance
                   </Button>
                 </div>
@@ -198,7 +217,12 @@ export function TokensView({
               <div className="flex flex-col gap-2 rounded-lg bg-zinc-900 p-3 text-zinc-50 font-mono text-xs break-all">
                 <div className="flex items-center justify-between gap-2">
                   <span>Credential ID: {issuedSecret.credentialId}</span>
-                  <Button variant="secondary" size="sm" onClick={() => setIssuedSecret(null)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-11 md:min-h-9"
+                    onClick={() => setIssuedSecret(null)}
+                  >
                     Clear secret
                   </Button>
                 </div>
@@ -209,31 +233,37 @@ export function TokensView({
         </Card>
 
         <Card>
-          <CardHeader className="border-b border-border pb-4">
-            <div className="flex items-center gap-2">
-              <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-              <CardTitle>Revoke proxy token</CardTitle>
-            </div>
-            <Badge variant="destructive" className="font-mono text-xs">
+          <CardHeader className="border-b">
+            <CardTitle className="flex items-center gap-2">
+              <Trash2 className="size-4 text-destructive shrink-0" aria-hidden="true" />
+              Revoke proxy token
+            </CardTitle>
+            <CardDescription>
+              Revoke a proxy token using its credential ID, not its bearer secret.
+            </CardDescription>
+            <Badge
+              variant="destructive"
+              className="mt-1 font-mono text-xs whitespace-normal break-all"
+            >
               POST /management/v1/proxy-tokens/revoke
             </Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <CardDescription>
-              Revoke a proxy token using its credential ID, not its bearer secret.
-            </CardDescription>
-            <Label>
-              Credential ID
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="token-cred-id">Credential ID</Label>
               <Input
+                id="token-cred-id"
+                className="min-h-11 md:min-h-9"
                 value={credentialId}
                 onChange={(e) => setCredentialId(e.target.value)}
                 placeholder="cred-sample-001"
               />
-            </Label>
+            </div>
             {!reviewRevoke ? (
               <div>
                 <Button
                   variant="destructive"
+                  className="min-h-11 md:min-h-9"
                   onClick={() => {
                     if (!credentialId.trim()) {
                       setRevokeStatus('Enter a credential ID to revoke.');
@@ -253,10 +283,20 @@ export function TokensView({
                   <code className="font-mono">{credentialId.trim()}</code>?
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setReviewRevoke(false)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 md:min-h-9"
+                    onClick={() => setReviewRevoke(false)}
+                  >
                     Cancel
                   </Button>
-                  <Button variant="destructive" size="sm" onClick={() => void confirmRevoke()}>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="min-h-11 md:min-h-9"
+                    onClick={() => void confirmRevoke()}
+                  >
                     Confirm revocation
                   </Button>
                 </div>
