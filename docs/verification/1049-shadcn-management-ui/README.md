@@ -51,5 +51,5 @@
   PORT=41088 HOST=127.0.0.1 node --experimental-strip-types scripts/preview-management-shadcn.ts
   ```
 - **Compiled static asset SHA-256 hashes** (strict CSP `style-src 'self'`, `script-src 'self'`, zero external URLs, 100% unmodified official `shadcn` CLI components in `src/management/shadcn/components/ui/`):
-  - `/management/app.css` (Tailwind CSS v4 + shadcn/ui OKLCH): `f075cfe751ce490189d9d534ea4623fc9f66b2e7fe4cf833188a9a4d5fa74f5b`
-  - `/management/app.js` (React 19 + shadcn/ui preview bundle): `9e9a6db8510732007f5c4453622d69b1d5075219a793b43ac11e3db54568e3bf`
+  - `/management/app.css` (Tailwind CSS v4 + shadcn/ui OKLCH): `e7c97089d0078cd52bee4f8717551f693a281f632754460b482a34e1aaaaa097`
+  - `/management/app.js` (React 19 + shadcn/ui preview bundle): `6ff987b35155ae0889e026f48f2cd19a939843b083ecc71f9673e0ae9568f762`

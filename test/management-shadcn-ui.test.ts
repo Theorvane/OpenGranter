@@ -8,6 +8,11 @@ import {
   startShadcnManagementPreview,
 } from '../scripts/preview-management-shadcn.ts';
 import { createManagementBrowserHandler } from '../src/management/browser-http.ts';
+import {
+  buildProviderUsageSummary,
+  STACKED_BAR_VIEWBOX_WIDTH,
+} from '../src/management/shadcn/lib/provider-usage.ts';
+import type { UsageRecord } from '../src/usage/record-usage.ts';
 
 const EXPECTED_CSP =
   "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -208,4 +213,98 @@ test('parseShadcnPreviewCliOptions and CLI honor PORT/HOST precedence and strict
   } finally {
     await stopChild(child);
   }
+});
+
+function makeUsageRecord(
+  overrides: Partial<UsageRecord> & Pick<UsageRecord, 'requestId' | 'attemptId'>,
+): UsageRecord {
+  return {
+    principalId: 'sample-human-01',
+    credentialId: 'cred-sample-001',
+    policyVersions: [{ id: 'org-default-policy', version: 'v4' }],
+    modelAlias: 'chat/primary',
+    routeKind: 'managed',
+    upstreamModelId: 'gpt-4.1-mini',
+    selectedCandidateId: 'cand-openai-direct',
+    actualInferenceProviderId: 'openai',
+    occurredAt: 1796090400000,
+    latencyMs: 500,
+    outcome: 'succeeded',
+    possiblyBilled: false,
+    possibleDuplicate: false,
+    usage: { status: 'reported', promptTokens: 100, completionTokens: 50, totalTokens: 150 },
+    estimatedCost: null,
+    upstreamBilledCost: null,
+    ...overrides,
+  };
+}
+
+test('buildProviderUsageSummary aggregates tokens by provider and computes contiguous SVG stacked segments', () => {
+  const summary = buildProviderUsageSummary([
+    makeUsageRecord({
+      requestId: 'r1',
+      attemptId: 'a1',
+      actualInferenceProviderId: 'openai',
+      usage: { status: 'reported', promptTokens: 1200, completionTokens: 400, totalTokens: 1600 },
+    }),
+    makeUsageRecord({
+      requestId: 'r2',
+      attemptId: 'a2',
+      actualInferenceProviderId: 'anthropic',
+      modelAlias: 'code/reasoning',
+      upstreamModelId: 'claude-sonnet-4',
+      usage: { status: 'reported', promptTokens: 2000, completionTokens: 1000, totalTokens: 3000 },
+    }),
+    makeUsageRecord({
+      requestId: 'r3',
+      attemptId: 'a3',
+      actualInferenceProviderId: 'openai',
+      usage: { status: 'partial', promptTokens: 400, completionTokens: null, totalTokens: 400 },
+    }),
+    makeUsageRecord({
+      requestId: 'r4',
+      attemptId: 'a4',
+      actualInferenceProviderId: null,
+      outcome: 'unknown',
+      usage: { status: 'missing', promptTokens: null, completionTokens: null, totalTokens: null },
+    }),
+  ]);
+
+  assert.equal(summary.totalTokens, 5000);
+  assert.equal(summary.reportedRecords, 3);
+  assert.equal(summary.excludedMissingRecords, 1);
+  assert.equal(summary.segments.length, 2);
+
+  // Sorted largest-first: anthropic (3000 = 60%) then openai (2000 = 40%)
+  const [first, second] = summary.segments;
+  assert.ok(first && second);
+  assert.equal(first.providerId, 'anthropic');
+  assert.equal(first.totalTokens, 3000);
+  assert.equal(first.requestCount, 1);
+  assert.equal(first.sharePct, 60);
+  assert.equal(first.x, 0);
+  assert.equal(first.width, 600);
+  assert.match(first.fillClass, /^fill-/);
+  assert.match(first.swatchClass, /^bg-/);
+
+  assert.equal(second.providerId, 'openai');
+  assert.equal(second.totalTokens, 2000);
+  assert.equal(second.requestCount, 2);
+  assert.equal(second.sharePct, 40);
+  assert.equal(second.x, 600);
+  assert.equal(second.width, 400);
+  assert.equal(second.x + second.width, STACKED_BAR_VIEWBOX_WIDTH);
+
+  // Empty and missing-only pages return zero segments honestly
+  const empty = buildProviderUsageSummary([
+    makeUsageRecord({
+      requestId: 'r5',
+      attemptId: 'a5',
+      actualInferenceProviderId: null,
+      usage: { status: 'missing', promptTokens: null, completionTokens: null, totalTokens: null },
+    }),
+  ]);
+  assert.equal(empty.totalTokens, 0);
+  assert.equal(empty.segments.length, 0);
+  assert.equal(empty.excludedMissingRecords, 1);
 });

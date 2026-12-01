@@ -25,6 +25,7 @@ import {
   readOwnedConfiguration,
 } from '../../owned-configuration-client.ts';
 import { createSsoUsageClient } from '../../usage-client.ts';
+import { ProviderUsageBarCard } from '../components/ProviderUsageBarCard.tsx';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -45,6 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table.tsx';
+import { resolveProviderVisual } from '../lib/provider-usage.ts';
 
 export type ShadcnNavView = 'overview' | 'models' | 'history' | 'tokens' | 'account' | 'routing';
 
@@ -326,6 +328,9 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
         </Card>
       </section>
 
+      {/* FreeLLMAPI-style Full-Width Stacked Provider Token Bar */}
+      <ProviderUsageBarCard usage={usage} onOpenHistory={() => onNavigate('history')} />
+
       {/* Main Dashboard Grid: Usage/Quota/Subscription + Available Models */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Usage, Total Quota & Subscription Card */}
@@ -416,41 +421,53 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Model</TableHead>
+                    <TableHead>Model / Provider</TableHead>
                     <TableHead>Tokens</TableHead>
                     <TableHead>Est. / Billed</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {usageRows.map((row) => (
-                    <TableRow key={`${row.requestId}-${row.attemptId}`}>
-                      <TableCell className="font-mono text-xs font-medium">
-                        {row.modelAlias}
-                      </TableCell>
-                      <TableCell className="tabular-nums text-xs">
-                        {row.usage.totalTokens !== null
-                          ? row.usage.totalTokens.toLocaleString('en-US')
-                          : row.usage.status}
-                      </TableCell>
-                      <TableCell className="tabular-nums text-xs">
-                        {row.estimatedCost ? row.estimatedCost.amountDecimal : '—'} /{' '}
-                        {row.upstreamBilledCost ? row.upstreamBilledCost.amountDecimal : '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={row.outcome === 'succeeded' ? 'secondary' : 'outline'}
-                          className={
-                            row.outcome === 'succeeded'
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                              : 'border-amber-300 bg-amber-50 text-amber-950'
-                          }
-                        >
-                          {row.outcome}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {usageRows.map((row) => {
+                    const providerVisual = resolveProviderVisual(row.actualInferenceProviderId);
+                    return (
+                      <TableRow key={`${row.requestId}-${row.attemptId}`}>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-mono text-xs font-medium">{row.modelAlias}</span>
+                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <span
+                                className={`size-2 rounded-xs shrink-0 ${providerVisual.swatchClass}`}
+                                aria-hidden="true"
+                              />
+                              <span>{providerVisual.label}</span>
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="tabular-nums text-xs">
+                          {row.usage.totalTokens !== null
+                            ? row.usage.totalTokens.toLocaleString('en-US')
+                            : row.usage.status}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-xs">
+                          {row.estimatedCost ? row.estimatedCost.amountDecimal : '—'} /{' '}
+                          {row.upstreamBilledCost ? row.upstreamBilledCost.amountDecimal : '—'}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={row.outcome === 'succeeded' ? 'secondary' : 'outline'}
+                            className={
+                              row.outcome === 'succeeded'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                                : 'border-amber-300 bg-amber-50 text-amber-950'
+                            }
+                          >
+                            {row.outcome}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             ) : usage.state === 'ready' ? (
