@@ -2205,3 +2205,8 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 ## Offline owned AI SDK baseline (#1032 / THE-46)
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
+
+
+## Historical Cohere text protocol (#1064 / THE-90)
+
+Preserve all26 Cohere source records and source flags/key NULLs/scopes/priorities; exercise exact17 historical chat identities through strict pure native nonstream text framing. Deny unsupported caller fields/URLs/tools/streams/vision, malformed identity/finish/usage and exceeded input/wire/response/projection/text/token caps. Verify immutable original contexts, absent/partial/zero usage distinctions and no billed-money or tokenizer inference. This adds no invoker/admission/network or complete family parity. See [contract](../contracts/source-cohere-text-protocol.md) and [plan](plans/1064-source-cohere-text.md).
