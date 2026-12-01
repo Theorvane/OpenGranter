@@ -55,6 +55,103 @@ const configuration = () => ({
   ],
 });
 
+test('revision metadata HTTP pages are bounded, private, stable across new higher IDs and independently authorized', async () => {
+  const f = await fixture();
+  let id = 0;
+  const handler = createOwnedConfigurationHandler({
+    service: f.service,
+    newRequestId: () => `list-${++id}`,
+  });
+  const read = async (payload: unknown, token = 'admin') => {
+    const response = await handler(
+      new Request('http://management.local/management/v1/routing-configurations/read', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+    );
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, body: await response.json() };
+  };
+  try {
+    assert.deepEqual(await read({ view: 'revisions', limit: 2, cursor: null }), {
+      status: 200,
+      body: { revisions: [], nextCursor: null },
+    });
+    for (let i = 0; i < 3; i++)
+      assert.equal((await f.call('create', { configuration: configuration() })).status, 201);
+    const first = await read({ view: 'revisions', limit: 2, cursor: null });
+    assert.deepEqual(first, {
+      status: 200,
+      body: {
+        revisions: [
+          { revision: 3, createdAtMs: 1000 },
+          { revision: 2, createdAtMs: 1000 },
+        ],
+        nextCursor: 'v1:2:2',
+      },
+    });
+    assert.equal((await f.call('create', { configuration: configuration() })).status, 201);
+    assert.deepEqual(await read({ view: 'revisions', limit: 2, cursor: 'v1:2:2' }), {
+      status: 200,
+      body: { revisions: [{ revision: 1, createdAtMs: 1000 }], nextCursor: null },
+    });
+    assert.doesNotMatch(
+      JSON.stringify(first),
+      /secret|configuration|credential|admin|gpt|registry|provenance/,
+    );
+    for (const payload of [
+      { view: 'revisions', limit: 0, cursor: null },
+      { view: 'revisions', limit: 51, cursor: null },
+      { view: 'revisions', limit: 1.5, cursor: null },
+      { view: 'revisions', limit: 2, cursor: 'v1:3:2' },
+      { view: 'revisions', limit: 2, cursor: 'v1:2:999' },
+      { view: 'revisions', limit: 2, cursor: 'v1:2:02' },
+      { view: 'revisions', limit: 2, cursor: 'v1:2:9007199254740992' },
+      { view: 'revisions', limit: 2, cursor: 'private-content' },
+      { view: 'revisions', limit: 2, cursor: null, revision: 1 },
+    ])
+      assert.equal((await read(payload)).status, 400, JSON.stringify(payload));
+    assert.equal(
+      (await read({ view: 'revisions', limit: 2, cursor: null }, 'unattached')).status,
+      403,
+    );
+    await f.db.query('UPDATE iam_policies SET statements=$1::jsonb', [
+      JSON.stringify([
+        ...allow,
+        { effect: 'Deny', actions: ['routing:ReadConfiguration'], resources: ['*'] },
+      ]),
+    ]);
+    assert.equal((await read({ view: 'revisions', limit: 2, cursor: 'v1:2:2' })).status, 403);
+    await f.db.exec("UPDATE iam_principals SET active=false WHERE principal_id='admin'");
+    assert.equal((await read({ view: 'revisions', limit: 2, cursor: 'v1:2:2' })).status, 401);
+    const audit = await f.audit();
+    assert.ok(audit.some((row) => row.operation === 'read' && row.outcome === 'allowed'));
+    assert.doesNotMatch(JSON.stringify(audit), /secret:openai|private-content|gpt-fixture|v1:2:2/);
+    assert.deepEqual(
+      (await f.db.query('SELECT revision_id, generation FROM owned_configuration_publication'))
+        .rows,
+      [{ revision_id: null, generation: 0 }],
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('revision listing withholds metadata on required audit and SQL failures', async () => {
+  const f = await fixture();
+  try {
+    await f.call('create', { configuration: configuration() });
+    await f.db.exec('DROP TABLE owned_configuration_audit');
+    assert.deepEqual(await f.call('read', { view: 'revisions', limit: 50, cursor: null }), {
+      status: 503,
+      body: { error: 'configuration_unavailable' },
+    });
+  } finally {
+    await f.db.close();
+  }
+});
+
 test('configuration UI crosses reviewed HTTP/IAM/audit boundary and cannot publish after authority revocation', async () => {
   const f = await fixture();
   const root = new Element();
@@ -84,10 +181,9 @@ test('configuration UI crosses reviewed HTTP/IAM/audit boundary and cannot publi
   try {
     await until(/No published revision/);
     assert.equal((await f.call('create', { configuration: configuration() })).status, 201);
-    const input = nodes(root).find((n) => n.tag === 'input');
-    assert.ok(input);
-    input.value = '1';
-    click('Read saved revision');
+    click('Load saved revisions');
+    await until(/Inspect revision 1/);
+    click('Inspect revision 1');
     await until(/Saved revision: 1/);
     assert.doesNotMatch(text(root), /secret:openai/);
     click('Review initial publication');

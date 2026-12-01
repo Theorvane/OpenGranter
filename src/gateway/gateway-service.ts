@@ -4,11 +4,18 @@ import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type PostgresDualRouteGatewayRuntimePorts,
+  type PostgresOwnedRoutingGatewayRuntimePorts,
   startPostgresDualRouteGateway,
+  startPostgresOwnedRoutingGateway,
 } from './postgres-gateway-runtime.ts';
 
 export type GatewayBootstrapPorts = Omit<
   PostgresDualRouteGatewayRuntimePorts,
+  'host' | 'port' | 'now' | 'newRequestId'
+>;
+
+export type OwnedRoutingGatewayBootstrapPorts = Omit<
+  PostgresOwnedRoutingGatewayRuntimePorts,
   'host' | 'port' | 'now' | 'newRequestId'
 >;
 
@@ -60,6 +67,22 @@ function isBootstrapPorts(value: unknown): value is GatewayBootstrapPorts {
   );
 }
 
+function isOwnedRoutingBootstrapPorts(value: unknown): value is OwnedRoutingGatewayBootstrapPorts {
+  return (
+    isObject(value) &&
+    [
+      'openConnection',
+      'loadRuntimeApproval',
+      'readHealth',
+      'resolveSecret',
+      'resolveEvidence',
+    ].every((key) => typeof value[key] === 'function') &&
+    isObject(value.bindingKey) &&
+    typeof value.bindingKey.id === 'string' &&
+    value.bindingKey.key instanceof Uint8Array
+  );
+}
+
 interface ServiceOptions {
   readonly env: NodeJS.ProcessEnv;
   readonly signals: Pick<EventEmitter, 'on' | 'removeListener'>;
@@ -91,6 +114,20 @@ export interface OwnedGatewayProcessOptions<P extends object> {
 
 /** Existing proxy executable retains its own bootstrap contract. */
 export async function runGatewayService(options: ServiceOptions): Promise<void> {
+  const mode = options.env.OPENGRANTER_ROUTING_MODE;
+  if (mode !== undefined && mode !== 'legacy' && mode !== 'owned') {
+    options.report('Gateway configuration invalid');
+    options.exit(1);
+    return;
+  }
+  if (options.env.OPENGRANTER_ROUTING_MODE === 'owned') {
+    return runOwnedGatewayProcess({
+      ...options,
+      factoryName: 'createOwnedGatewayPorts',
+      validatePorts: isOwnedRoutingBootstrapPorts,
+      start: startPostgresOwnedRoutingGateway,
+    });
+  }
   return runOwnedGatewayProcess({
     ...options,
     factoryName: 'createGatewayPorts',

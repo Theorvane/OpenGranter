@@ -32,6 +32,17 @@ export async function startOwnedConfigurationPreview() {
           if (mode === 'revoked') return new Response(null,{status:401});
           if (mode === 'unavailable') return new Response(null,{status:503});
           const input = JSON.parse(init.body);
+          if (input.view === 'revisions') {
+            if (mode === 'list-loading') return new Promise(() => {});
+            if (mode === 'list-denied') return new Response(null,{status:403});
+            if (mode === 'list-error') return new Response(null,{status:503});
+            if (mode === 'list-empty') return Response.json({revisions:[],nextCursor:null});
+            if (input.cursor !== null) {
+              if (mode === 'list-stale') return new Response(null,{status:400});
+              return Response.json({revisions:[{revision:2,createdAtMs:1000},{revision:1,createdAtMs:0}],nextCursor:null});
+            }
+            return Response.json({revisions:Array.from({length:20},(_,i)=>({revision:22-i,createdAtMs:1796025000000-i*1000})),nextCursor:'v1:20:3'});
+          }
           if (input.view === 'approved-registry') {
             if (mode === 'registration-denied') return new Response(null, {status:403});
             return Response.json({registry:{version:'fixture-v1',providers:configuration.providers,mappings:configuration.routes.flatMap(route => route.candidates.map(candidate => ({alias:route.alias,transportProviderId:candidate.transportProviderId,providerId:candidate.providerId,upstreamModelId:candidate.upstreamModelId,providerSlug:candidate.providerSlug,verified:true})))}});
@@ -68,7 +79,8 @@ export async function startOwnedConfigurationPreview() {
   if (!assetAddress || typeof assetAddress === 'string') throw new Error('Assets unavailable');
   const server = createServer(async (request, response) => {
     response.setHeader('cache-control', 'no-store');
-    const path = request.url?.startsWith('/management/') ? request.url : '/management/';
+    const pathname = new URL(request.url ?? '/', 'http://fixture.local').pathname;
+    const path = pathname.startsWith('/management/') ? pathname : '/management/';
     const upstream = await fetch(`http://127.0.0.1:${assetAddress.port}${path}`);
     for (const [key, value] of upstream.headers) response.setHeader(key, value);
     response.statusCode = upstream.status;

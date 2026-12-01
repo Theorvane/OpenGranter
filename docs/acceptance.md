@@ -1,5 +1,10 @@
 # Acceptance and Verification Scenarios
 
+## Installed owned gateway acceptance (#1037 / THE-53)
+
+The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
+
+
 ## Bounded authenticated owned text streams (#1023 / THE-36)
 
 - Real loopback HTTP on both bases delivers approved text SSE through current IAM, persisted publication, health, real reservations and existing adapters. A nonstream-only approval cannot admit a stream.
@@ -2182,13 +2187,16 @@ Through the public migration runner, both immutable015 histories deny016 for rem
 
 ## Owned configuration viewer (#641 / THE-21)
 
-- An explicitly authenticated management caller can read publication metadata and a known saved revision; no revision-list or approved-registry discovery endpoint is invented. Show provider/model/final-provider destinations, ascending integer priorities with stable ID ties, disabled research-only Jev and legacy import provenance, without credential references or raw diagnostic bodies.
+- Revision navigation lists only bounded numeric revision/creation metadata, newest ID first, through authenticated read/IAM/audit. Validate 1–50 page bounds, exact cursor grammar/size/anchor, empty pages, gaps, new higher IDs and independently denied/revoked continuations. Withhold metadata on SQL/audit failures; never read or expose credentials, configuration bodies, principal/model content or raw errors in list results.
+- The UI loads/replaces pages through the actual API, inspects selected entries through exact reads and obtains fresh publication CAS metadata before confirmation. List-only data grants no publication authority. Loading, empty, stale/error, denied/revoked and disposed states remain accessible and invalidate detached controls/late responses. Verify native keyboard navigation and real 360/390/1280/1440 rendering. See [navigation plan](plans/641-configuration-revision-navigation.md).
+
+- An explicitly authenticated management caller can read publication metadata and a known saved revision; approved-registry discovery and bounded revision metadata listing use the existing authenticated read operation. Show provider/model/final-provider destinations, ascending integer priorities with stable ID ties, disabled research-only Jev and legacy import provenance, without credential references or raw diagnostic bodies.
 - Review and confirm a saved revision before publishing or rolling back with expected publication revision/generation. Current IAM and mandatory audit govern every server operation. Conflicts and uncertain outcomes require fresh publication reads; no automatic mutation retry occurs.
 - Permission denial, revoked sessions and identity teardown clear private data and block detached controls/stale completions. Validation, unavailable API/audit and missing revisions have accessible fixed errors. Native keyboard controls and concrete fixture screenshots are required.
 - First registration/new revision creation explicitly reads the approved registry through the authenticated request port, exposes only approved aliases/destinations, permits candidate omission and safe integer priorities, and preserves stable candidate IDs on priority edits/removals. Reject empty/invalid choices and malformed/secret-bearing responses without raw diagnostic display. References never render or persist outside ephemeral operation state.
 - Saving appends a complete immutable revision, accepts only exact 201 revision acknowledgement and does not publish. Omitted routes are absent from the new revision. Known-revision read and existing explicit publish confirmation obtain fresh CAS metadata; stale publication rejects without overwrite. Failed or uncertain saves clear choices/draft and cannot automatically retry; denial/revocation/disposal clears private registration state and invalidates detached controls/late completions.
 - Jev remains disabled/research-only with separate explicit private-by-default prompt-sharing consent. Invalid priorities survive consent changes and produce labeled focused errors; native keyboard controls and concrete fixture rendering cover registration, saved state, denied discovery and unconfirmed save.
-- Label import creation, existing-revision editing, revision listing, registry provisioning, live discovery and runtime readiness as pending. Saved or published state conveys no activation, health, budget or production Jev authority. See [viewer plan](plans/641-owned-configuration-viewer.md), [registration plan](plans/641-first-registration.md) and [contract](contracts/owned-configuration-viewer.md).
+- Label import creation, existing-revision editing, registry provisioning, live discovery and runtime readiness as pending. Saved or published state conveys no activation, health, budget or production Jev authority. See [viewer plan](plans/641-owned-configuration-viewer.md), [registration plan](plans/641-first-registration.md) and [contract](contracts/owned-configuration-viewer.md).
 
 ## Authenticated owned function calls and streams (#1029 / THE-41)
 
