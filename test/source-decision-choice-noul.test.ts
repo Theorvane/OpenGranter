@@ -427,3 +427,37 @@ test('all nine preserved decision source identities remain represented; unsuppor
     assert.equal(row.destinationRouteReady, false);
   }
 });
+
+test('one leading UTF8 signature is tolerated, all bytes count and other BOM positions remain data or deny', async () => {
+  const { decodeSourceDecisionJson } = await import(
+    '../src/providers/source-decision-choice-noul.ts'
+  );
+  const limits = { maxResponseBytes: 8192, maxJsonDepth: 16, maxJsonNodes: 500 };
+  const signature = Buffer.from([0xef, 0xbb, 0xbf]);
+  const raw = json({ a: 1 });
+  assert.equal(decodeSourceDecisionJson(Buffer.concat([signature, raw]), limits).a, 1);
+  const capture = captureSourceDecisionRequest(evidence, profile(), input);
+  assert.equal(
+    decodeSourceDecisionResponse(capture, Buffer.concat([signature, json(native())])).sourceModelId,
+    'THX-01',
+  );
+  assert.equal(decodeSourceDecisionJson(raw, { ...limits, maxResponseBytes: raw.length }).a, 1);
+  assert.throws(
+    () =>
+      decodeSourceDecisionJson(Buffer.concat([signature, raw]), {
+        ...limits,
+        maxResponseBytes: raw.length,
+      }),
+    InvalidSourceDecisionProtocol,
+  );
+  const character = String.fromCodePoint(0xfeff);
+  assert.equal(decodeSourceDecisionJson(json({ a: character }), limits).a, character);
+  for (const bytes of [
+    Buffer.concat([signature, signature, raw]),
+    Buffer.concat([Buffer.from(' '), signature, raw]),
+    Buffer.concat([raw, signature]),
+    Buffer.concat([signature, Buffer.from([0xc3, 0x28])]),
+    Buffer.concat([signature, Buffer.from('{"a":0,"a":1}')]),
+  ])
+    assert.throws(() => decodeSourceDecisionJson(bytes, limits), InvalidSourceDecisionProtocol);
+});
