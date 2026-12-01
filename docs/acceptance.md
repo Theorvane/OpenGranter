@@ -2205,3 +2205,8 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 ## Offline owned AI SDK baseline (#1032 / THE-46)
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
+
+
+## Source GET search protocols (#1066 / THE-91)
+
+Exact SerpSearch/Brave rows and general/news shapes must preserve canonical percentencoding, full input/URL/response/field/projection bounds, native versus generated-rank provenance, scalar-safe entity clipping and unknown usage. Reject defaults/unsupported answers/routing overrides, malformed native/error/UTF8/URL data and forged/mutated contexts with no fetch/DNS/secret work. Full57-row evidence and8model/9credential axes remain inert; limited pure codec coverage is not invoker/authority/health/full search parity. See [contract](../contracts/source-search-get-protocol.md) and [plan](plans/1066-search-get-codecs.md).
