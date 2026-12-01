@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Zhipu explicit console proposals (#1098 / THE-107)
+
+Verify six exact model/console bodies with mandatory explicit console and no domestic default/key inference. Both fixed public targets must retain credential-console UNKNOWN/routable:false, and identical wire digests must not conflate distinct console fingerprints. Deny key/host/route overrides, richer/vision/partial history, unsafe byte/Unicode/model/finish/usage/duplicate responses and any contact or error-driven console switch. Preserve all three source model scopes, ambiguous credential55 relationship and 68 inactive identities. This extends the source-specific proposal facet beyond1054's existing domestic example, not actual admission/health/region/IAM/accounting/cancellation or full runtime parity; see [contract](../contracts/zhipu-console-text.md).
+
 ## Installed owned gateway acceptance (#1037 / THE-53)
 
 The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).

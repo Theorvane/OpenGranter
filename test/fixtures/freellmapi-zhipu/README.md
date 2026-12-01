@@ -1,0 +1,5 @@
+# Zhipu source data and unknown runtime namespace
+
+evidence.json.txt SHA256543d04d33e7bf09e569258e2c7db61d054d87bc2b62bcb06815ec1e9044291aa preserves three model rows, the complete sanitized credential-row-55 scope/endpoint evidence and all 68 family credential identities from corrected matrix9d4bd350/family inventory0dd20406. Source flags/NULL refs/empty scopes and profile priorities are unchanged. Both public console literals are possible; actual key/cache console remains not-exported-unknown. The historical domestic default is metadata only, not actual binding or permission.
+
+MIT cd65d648 source zhipu.ts4b1af85a and openai-compat.tsff4f8cd9 original/export hashes are recorded in full and author manifest-matched; source code was inspected, not executed. No protected key/private setting/actual cache state/account/prompts/labels are included. Producer credential scans remain producer evidence, not author protected-byte reads. Test bodies are explicitly synthetic. Six body proposals do not establish six working routes, current availability, vision or key compatibility; all entries remain inactive.
