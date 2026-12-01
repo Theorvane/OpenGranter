@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Offline ElectronHub WAV and public PCM16 utility (#1094 / THE-105)
+
+Verify three exact native speech bodies with explicit WAV/voice and no invented output rate/channel fields. Through public utility/codec boundaries test complete RIFF/chunk order/duplicate/padding/fmt/alignment/rate/channel/overflow bounds, canonical byte preservation, UTF8 versus UTF16/input-wire/response-encoded-projection caps, unsupported formats/default aliases, immutable/forged contexts and zero contact. Preserve all16 audio/all68 credential rows and Cloudflare4/5/6 gaps. Mathematical byte-format evidence establishes no quality, current provider validity, monetary usage, IAM/approval/health/audit/accounting/cancellation or full runtime parity; see [contract](../contracts/electronhub-wav-speech.md).
+
 ## Installed owned gateway acceptance (#1037 / THE-53)
 
 The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
