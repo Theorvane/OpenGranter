@@ -212,7 +212,99 @@ function methodNotAllowed() {
   });
 }
 
-export async function startManagementPreview(port = 18777) {
+export type PreviewLoopbackHost = '127.0.0.1' | '::1';
+
+export interface ManagementPreviewOptions {
+  readonly port?: number;
+  readonly host?: PreviewLoopbackHost;
+}
+
+export interface ParsedPreviewCliOptions {
+  readonly port: number;
+  readonly host: PreviewLoopbackHost;
+}
+
+const DEFAULT_PREVIEW_PORT = 18777;
+const DEFAULT_PREVIEW_HOST: PreviewLoopbackHost = '127.0.0.1';
+const CANONICAL_PORT_PATTERN = /^(0|[1-9]\d{0,4})$/u;
+
+function parseCanonicalPort(raw: string, source: string): number {
+  if (!CANONICAL_PORT_PATTERN.test(raw)) {
+    throw new Error(
+      `Invalid preview port from ${source}: expected canonical base-10 integer 0..65535`,
+    );
+  }
+  const port = Number(raw);
+  if (!Number.isSafeInteger(port) || port < 0 || port > 65535) {
+    throw new Error(
+      `Invalid preview port from ${source}: expected canonical base-10 integer 0..65535`,
+    );
+  }
+  return port;
+}
+
+function parseLoopbackHost(raw: string, source: string): PreviewLoopbackHost {
+  if (raw === '127.0.0.1' || raw === 'localhost') return '127.0.0.1';
+  if (raw === '::1') return '::1';
+  throw new Error(
+    `Invalid preview host from ${source}: loopback-only bind allows 127.0.0.1, ::1, or localhost`,
+  );
+}
+
+export function parsePreviewCliOptions(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): ParsedPreviewCliOptions {
+  let cliPort: string | undefined;
+  let cliHost: string | undefined;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === undefined) continue;
+    if (arg === '--port') {
+      if (i + 1 >= argv.length) throw new Error('Missing value for --port');
+      cliPort = argv[++i];
+      continue;
+    }
+    if (arg.startsWith('--port=')) {
+      cliPort = arg.slice('--port='.length);
+      continue;
+    }
+    if (arg === '--host') {
+      if (i + 1 >= argv.length) throw new Error('Missing value for --host');
+      cliHost = argv[++i];
+      continue;
+    }
+    if (arg.startsWith('--host=')) {
+      cliHost = arg.slice('--host='.length);
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+  const port =
+    cliPort !== undefined
+      ? parseCanonicalPort(cliPort, '--port')
+      : env.PORT !== undefined
+        ? parseCanonicalPort(env.PORT, 'PORT')
+        : DEFAULT_PREVIEW_PORT;
+  const host =
+    cliHost !== undefined
+      ? parseLoopbackHost(cliHost, '--host')
+      : env.HOST !== undefined
+        ? parseLoopbackHost(env.HOST, 'HOST')
+        : DEFAULT_PREVIEW_HOST;
+  return { port, host };
+}
+
+export async function startManagementPreview(options: number | ManagementPreviewOptions = {}) {
+  const rawPort = typeof options === 'number' ? options : (options.port ?? DEFAULT_PREVIEW_PORT);
+  if (!Number.isSafeInteger(rawPort) || rawPort < 0 || rawPort > 65535) {
+    throw new Error('Invalid preview port: expected integer 0..65535');
+  }
+  const host = parseLoopbackHost(
+    typeof options === 'number' ? DEFAULT_PREVIEW_HOST : (options.host ?? DEFAULT_PREVIEW_HOST),
+    'options.host',
+  );
+  const port = rawPort;
   const javascript = await buildManagementPreviewBundle();
   const javascriptSha256 = createHash('sha256').update(javascript, 'utf8').digest('hex');
   const server = createManagementBrowserServer({
@@ -300,13 +392,14 @@ export async function startManagementPreview(port = 18777) {
   });
   await new Promise<void>((done, reject) => {
     server.once('error', reject);
-    server.listen(port, '127.0.0.1', done);
+    server.listen(port, host, done);
   });
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Preview failed to bind');
+  const urlHost = host === '::1' ? '[::1]' : host;
   return {
     server,
-    url: `http://127.0.0.1:${address.port}`,
+    url: `http://${urlHost}:${address.port}`,
     javascriptSha256,
     close: () =>
       new Promise<void>((resolveClose, rejectClose) => {
@@ -317,6 +410,17 @@ export async function startManagementPreview(port = 18777) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const preview = await startManagementPreview();
-  console.log(`Read-only synthetic management preview: ${preview.url}/management`);
+  try {
+    const options = parsePreviewCliOptions(process.argv.slice(2), process.env);
+    const preview = await startManagementPreview(options);
+    const shutdown = () => {
+      void preview.close().finally(() => process.exit(0));
+    };
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
+    console.log(`Read-only synthetic management preview: ${preview.url}/management/`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }

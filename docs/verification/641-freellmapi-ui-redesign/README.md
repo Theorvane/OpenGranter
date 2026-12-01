@@ -81,9 +81,10 @@ To refresh the isolated preview host on loopback port `41088` after review/appro
   ```sh
   PORT=41088 HOST=127.0.0.1 node --experimental-strip-types scripts/preview-management.ts
   ```
-- **Served URL**: `http://127.0.0.1:41088/management/` (with `PREVIEW · SAMPLE DATA · INFERENCE DISABLED` banner)
-- **Read-only enforcement**: Returns `405 Method Not Allowed` with `Allow: GET, HEAD` (and zero side effects) on all `/v1/*` inference paths, `/management/v1/proxy-tokens*`, `/management/v1/routing-configurations/create`, `/management/v1/routing-configurations/publish`, `/management/v1/routing-configurations/import`, `/management/v1/routing-configurations/approved-registry`, and CSV export paths.
-- **CSP header**: Identical strict `createManagementBrowserServer` policy (`style-src 'self'`, `default-src 'none'`, `frame-ancestors 'none'`, `cache-control: no-store`).
+- **CLI precedence & loopback guard**: `--port` / `--host` CLI flags override `PORT` / `HOST` environment variables, which override defaults (`127.0.0.1:18777`). Ports require canonical base-10 integers (`0..65535`); hosts allow only strict loopback (`127.0.0.1`, `::1`, or `localhost` normalized to `127.0.0.1`). Invalid flags, ports, or non-loopback hosts exit non-zero fail-closed before opening a socket.
+- **Served URL**: `http://127.0.0.1:41088/management/` (prints actual bound address/port on startup, including OS-assigned ports when `PORT=0`; displays `PREVIEW · SAMPLE DATA · INFERENCE DISABLED` banner).
+- **Read-only enforcement**: Returns `405 Method Not Allowed` with zero side effects on all `/v1/*` inference paths, `/management/v1/proxy-tokens*`, `/management/v1/routing-configurations/create`, `/management/v1/routing-configurations/publish`, `/management/v1/routing-configurations/import`, `/management/v1/routing-configurations/approved-registry`, and CSV export paths.
+- **CSP header (repo loopback vs. served `41088` / production)**: The repository preview script emits the strict `createManagementBrowserServer` policy (`style-src 'self'`, `script-src 'self'`, `default-src 'none'`, `frame-ancestors 'none'`, `cache-control: no-store`) on loopback. This does **not** imply header parity on the live `41088` host or production ingress; Infra must independently verify actual served `41088` HTTP response headers after refresh.
 - **Built static asset SHA-256 hashes** (computed from current branch source via `esbuild` ESM browser build + `/management/app.css` response):
   - `/management/app.css`: `fc105e1a93215920e97eb0f7756b2a4c2850b76d305ace485d3f25fb11904f14`
   - `operations-app` browser bundle (`mountManagementOperations`): `b36b0e1d598217f20be27dbb25a7a039851356a3542fd963da99031bc9ffa9c7`
