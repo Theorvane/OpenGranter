@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -10,7 +20,7 @@ import { runCodexAuth } from '../src/identity/codex-auth.ts';
 const execute = promisify(execFile);
 const entrypoint = resolve('scripts/codex-auth.ts');
 async function fixture(run: (root: string, binary: string, home: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), 'og-codex-auth-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'og-codex-auth-'));
   const binary = join(root, 'codex');
   const home = join(root, 'credentials');
   await writeFile(
