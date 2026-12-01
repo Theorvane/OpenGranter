@@ -1,3 +1,7 @@
+## Inactive Gemini 3.5 candidate (#1046 / THE-63)
+
+The distinct item362 proposal supplies only a versioned inactive manifest and pure offline plain-text preview. It rejects deprecated sampling controls and final model turns without activating a provider or replacing historical source rows. Exact effective-model, account entitlement and comprehensive liability evidence remain blocked. See [plan](plans/1046-gemini35-offline-candidate.md) and [contract](../contracts/gemini35-offline-candidate.md).
+
 ## Automatic routing health collection (#1019)
 
 ## Installed entry-point opt-in (#1037 / THE-53)
