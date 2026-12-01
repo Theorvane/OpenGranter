@@ -194,17 +194,28 @@ export async function buildManagementPreviewBundle(root = process.cwd()): Promis
   return output;
 }
 
-function noStoreJson(body: unknown, status = 200) {
+function noStoreJson(body: unknown, status = 200, method = 'GET') {
+  if (method === 'HEAD') {
+    return new Response(null, {
+      status,
+      headers: {
+        'cache-control': 'no-store',
+        'content-type': 'application/json',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
   return Response.json(body, {
     status,
     headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
   });
 }
 
-function methodNotAllowed() {
+function methodNotAllowed(allow = '') {
   return new Response('Read-only preview: write and inference operations are disabled.', {
     status: 405,
     headers: {
+      allow,
       'cache-control': 'no-store',
       'content-type': 'text/plain; charset=utf-8',
       'x-content-type-options': 'nosniff',
@@ -319,43 +330,62 @@ export async function startManagementPreview(options: number | ManagementPreview
         path === '/management/v1/proxy-tokens/revoke' ||
         path === '/management/v1/routing-configurations/create' ||
         path === '/management/v1/routing-configurations/publish' ||
-        path === '/management/v1/routing-configurations/import'
+        path === '/management/v1/routing-configurations/import' ||
+        path === '/management/v1/routing-configurations/approved-registry'
       ) {
-        return methodNotAllowed();
+        return methodNotAllowed('');
       }
-      if (request.method === 'GET' && path === '/management/v1/principal') {
-        return noStoreJson({ id: 'sample-human-01', kind: 'human' });
+      const isGetOrHead = request.method === 'GET' || request.method === 'HEAD';
+      if (path === '/management/v1/principal') {
+        if (!isGetOrHead) return methodNotAllowed('GET, HEAD');
+        return noStoreJson({ id: 'sample-human-01', kind: 'human' }, 200, request.method);
       }
-      if (request.method === 'GET' && path === '/management/v1/me') {
-        return noStoreJson({ principalId: 'sample-human-01' });
+      if (path === '/management/v1/me') {
+        if (!isGetOrHead) return methodNotAllowed('GET, HEAD');
+        return noStoreJson({ principalId: 'sample-human-01' }, 200, request.method);
       }
-      if (request.method === 'GET' && path === '/management/v1/models') {
-        return noStoreJson({ object: 'list', data: syntheticModels });
+      if (path === '/management/v1/models') {
+        if (!isGetOrHead) return methodNotAllowed('GET, HEAD');
+        return noStoreJson({ object: 'list', data: syntheticModels }, 200, request.method);
       }
-      if (request.method === 'GET' && path.startsWith('/management/v1/models/')) {
+      if (path.startsWith('/management/v1/models/')) {
+        if (!isGetOrHead) return methodNotAllowed('GET, HEAD');
         const id = decodeURIComponent(path.slice('/management/v1/models/'.length));
         const model = syntheticModels.find((m) => m.id === id);
-        return model ? noStoreJson(model) : noStoreJson({ error: 'not_found' }, 404);
+        return model
+          ? noStoreJson(model, 200, request.method)
+          : noStoreJson({ error: 'not_found' }, 404, request.method);
       }
-      if (request.method === 'GET' && path === '/management/v1/usage') {
-        if (url.searchParams.get('format') === 'csv') return methodNotAllowed();
-        return noStoreJson({
-          object: 'list',
-          data: syntheticUsage,
-          has_more: false,
-          next_cursor: null,
-        });
+      if (path === '/management/v1/usage') {
+        if (!isGetOrHead) return methodNotAllowed('GET, HEAD');
+        if (url.searchParams.get('format') === 'csv') return methodNotAllowed('');
+        return noStoreJson(
+          {
+            object: 'list',
+            data: syntheticUsage,
+            has_more: false,
+            next_cursor: null,
+          },
+          200,
+          request.method,
+        );
       }
-      if (request.method === 'GET' && path === '/management/v1/audit') {
-        if (url.searchParams.get('format') === 'csv') return methodNotAllowed();
-        return noStoreJson({
-          object: 'list',
-          data: syntheticAudit,
-          has_more: false,
-          next_cursor: null,
-        });
+      if (path === '/management/v1/audit') {
+        if (!isGetOrHead) return methodNotAllowed('GET, HEAD');
+        if (url.searchParams.get('format') === 'csv') return methodNotAllowed('');
+        return noStoreJson(
+          {
+            object: 'list',
+            data: syntheticAudit,
+            has_more: false,
+            next_cursor: null,
+          },
+          200,
+          request.method,
+        );
       }
-      if (request.method === 'POST' && path === '/management/v1/routing-configurations/read') {
+      if (path === '/management/v1/routing-configurations/read') {
+        if (request.method !== 'POST') return methodNotAllowed('POST');
         let input: Record<string, unknown>;
         try {
           input = (await request.json()) as Record<string, unknown>;
@@ -373,7 +403,7 @@ export async function startManagementPreview(options: number | ManagementPreview
           });
         }
         if (input.view === 'approved-registry') {
-          return methodNotAllowed();
+          return methodNotAllowed('');
         }
         if (input.revision === null) {
           return noStoreJson({ publication });

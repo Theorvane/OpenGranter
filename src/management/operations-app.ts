@@ -40,13 +40,26 @@ function mountOverviewPanel(
   const usageClient = createSsoUsageClient(request);
   const routingController = new AbortController();
 
-  type CardState = { value: string; foot: string; badge?: string };
-  const cards: Record<'principal' | 'models' | 'routing' | 'usage', CardState> = {
-    principal: { value: 'Loading…', foot: 'GET /management/v1/principal' },
-    models: { value: 'Loading…', foot: 'GET /management/v1/models · metadata only' },
-    routing: { value: 'Loading…', foot: 'POST /management/v1/routing-configurations/read' },
-    usage: { value: 'Loading…', foot: 'GET /management/v1/usage?limit=5 · current page only' },
-  };
+  type CardKey = 'principal' | 'models' | 'routing' | 'usage';
+  type CardState = { value: string; foot: string };
+  const initialCards: readonly (readonly [CardKey, string, CardState])[] = [
+    ['principal', 'Current principal', { value: 'Loading…', foot: 'GET /management/v1/principal' }],
+    [
+      'models',
+      'Published model aliases',
+      { value: 'Loading…', foot: 'GET /management/v1/models · metadata only' },
+    ],
+    [
+      'routing',
+      'Routing publication',
+      { value: 'Loading…', foot: 'POST /management/v1/routing-configurations/read' },
+    ],
+    [
+      'usage',
+      'Recent usage page sample',
+      { value: 'Loading…', foot: 'GET /management/v1/usage?limit=5 · current page only' },
+    ],
+  ];
 
   const el = (tag: string, text?: string, className?: string) => {
     const node = root.ownerDocument.createElement(tag);
@@ -55,137 +68,133 @@ function mountOverviewPanel(
     return node;
   };
 
-  function render() {
-    if (stopped) return;
-    const section = el('section', undefined, 'og-page-section');
-    section.setAttribute('aria-label', 'Overview');
+  const section = el('section', undefined, 'og-page-section');
+  section.setAttribute('aria-label', 'Overview');
 
-    const header = el('div', undefined, 'og-page-header');
-    const copy = el('div', undefined, 'og-page-header-copy');
-    copy.append(
-      el('h1', 'Overview', 'og-page-title'),
-      el(
-        'p',
-        'Honest summary of implemented management APIs. Source support is distinct from deployed activation.',
-        'og-page-desc',
-      ),
-    );
-    const actions = el('div', undefined, 'og-page-actions');
-    actions.append(
-      el('span', 'Runtime readiness: unknown', 'og-badge og-badge-neutral'),
-      el('span', 'Not activated', 'og-badge og-badge-warn'),
-    );
-    header.append(copy, actions);
+  const header = el('div', undefined, 'og-page-header');
+  const copy = el('div', undefined, 'og-page-header-copy');
+  copy.append(
+    el('h1', 'Overview', 'og-page-title'),
+    el(
+      'p',
+      'Honest summary of implemented management APIs. Source support is distinct from deployed activation.',
+      'og-page-desc',
+    ),
+  );
+  const actions = el('div', undefined, 'og-page-actions');
+  actions.append(
+    el('span', 'Runtime readiness: unknown', 'og-badge og-badge-neutral'),
+    el('span', 'Not activated', 'og-badge og-badge-warn'),
+  );
+  header.append(copy, actions);
 
-    const kpiGrid = el('div', undefined, 'og-kpi-grid');
-    kpiGrid.setAttribute('aria-label', 'Implemented API summary');
-    for (const [label, state] of [
-      ['Current principal', cards.principal],
-      ['Published model aliases', cards.models],
-      ['Routing publication', cards.routing],
-      ['Recent usage page sample', cards.usage],
-    ] as const) {
-      const card = el('article', undefined, 'og-kpi-card');
-      card.append(
-        el('p', label, 'og-kpi-label'),
-        el('p', state.value, 'og-kpi-value og-tabular'),
-        el('p', state.foot, 'og-kpi-line'),
-      );
-      kpiGrid.append(card);
-    }
-
-    const columns = el('div', undefined, 'og-two-col');
-
-    const workflows = el('section', undefined, 'og-card');
-    const wHead = el('div', undefined, 'og-card-header');
-    wHead.append(el('h2', 'Management surfaces', 'og-card-title'));
-    const wList = el('ul', undefined, 'og-record-list');
-    for (const [title, desc, target, cta] of [
-      [
-        'Models',
-        'Filter authorized model publications and inspect context, modalities, and base prices.',
-        'models',
-        'Open models',
-      ],
-      [
-        'Routing configuration',
-        'Inspect saved revisions, build approved replacements, and review CAS publish or rollback.',
-        'routing',
-        'Open routing',
-      ],
-      [
-        'Proxy tokens',
-        'Issue ephemeral bearer tokens (30d human / 90d service cap) or revoke by credential ID.',
-        'tokens',
-        'Manage tokens',
-      ],
-      [
-        'Usage and audit history',
-        'Filter paginated records, compare estimated vs. reported cost, and export current-page CSV.',
-        'history',
-        'Open history',
-      ],
-    ] as const) {
-      const item = el('li', undefined, 'og-record-item');
-      const top = el('div', undefined, 'og-record-top');
-      const button = el('button', cta);
-      button.setAttribute('type', 'button');
-      button.addEventListener('click', () => {
-        if (!stopped) onNavigate(target);
-      });
-      top.append(el('strong', title), button);
-      item.append(top, el('p', desc, 'og-muted'));
-      wList.append(item);
-    }
-    workflows.append(wHead, wList);
-
-    const boundaries = el('section', undefined, 'og-card');
-    const bHead = el('div', undefined, 'og-card-header');
-    bHead.append(
-      el('h2', 'Distinct states and unimplemented APIs', 'og-card-title'),
-      el('span', 'Zero fake metrics', 'og-badge og-badge-neutral'),
-    );
-    const bList = el('ul', undefined, 'og-record-list');
-    for (const [label, status, badgeClass, detail] of [
-      [
-        'Gateway activation and live health',
-        'Runtime readiness: unknown',
-        'og-badge og-badge-warn',
-        'Publication does not activate routing or verify upstream provider health.',
-      ],
-      [
-        'Active proxy token inventory',
-        'Pending API',
-        'og-badge og-badge-neutral',
-        'Only POST issue and POST revoke by credential ID exist; no GET token-list endpoint.',
-      ],
-      [
-        'Budgets and reservation limits',
-        'Pending API',
-        'og-badge og-badge-neutral',
-        'Aggregated spend rollups and budget controls require separate backend contracts.',
-      ],
-      [
-        'Browser SSO login and cookie BFF',
-        'Unimplemented',
-        'og-badge og-badge-neutral',
-        'No /auth/* endpoints exist; the trusted host supplies an authorized request port.',
-      ],
-    ] as const) {
-      const item = el('li', undefined, 'og-record-item');
-      const top = el('div', undefined, 'og-record-top');
-      top.append(el('strong', label), el('span', status, badgeClass));
-      item.append(top, el('p', detail, 'og-muted'));
-      bList.append(item);
-    }
-    boundaries.append(bHead, bList);
-
-    columns.append(workflows, boundaries);
-    section.append(header, kpiGrid, columns);
-    root.replaceChildren(section);
+  const kpiGrid = el('div', undefined, 'og-kpi-grid');
+  kpiGrid.setAttribute('aria-label', 'Implemented API summary');
+  const cardNodes = {} as Record<CardKey, { value: CatalogElement; foot: CatalogElement }>;
+  for (const [key, label, state] of initialCards) {
+    const card = el('article', undefined, 'og-kpi-card');
+    const valueNode = el('p', state.value, 'og-kpi-value og-tabular');
+    const footNode = el('p', state.foot, 'og-kpi-line');
+    cardNodes[key] = { value: valueNode, foot: footNode };
+    card.append(el('p', label, 'og-kpi-label'), valueNode, footNode);
+    kpiGrid.append(card);
   }
 
-  render();
+  const columns = el('div', undefined, 'og-two-col');
+
+  const workflows = el('section', undefined, 'og-card');
+  const wHead = el('div', undefined, 'og-card-header');
+  wHead.append(el('h2', 'Management surfaces', 'og-card-title'));
+  const wList = el('ul', undefined, 'og-record-list');
+  for (const [title, desc, target, cta] of [
+    [
+      'Models',
+      'Filter authorized model publications and inspect context, modalities, and base prices.',
+      'models',
+      'Open models',
+    ],
+    [
+      'Routing configuration',
+      'Inspect saved revisions, build approved replacements, and review CAS publish or rollback.',
+      'routing',
+      'Open routing',
+    ],
+    [
+      'Proxy tokens',
+      'Issue ephemeral bearer tokens (30d human / 90d service cap) or revoke by credential ID.',
+      'tokens',
+      'Manage tokens',
+    ],
+    [
+      'Usage and audit history',
+      'Filter paginated records, compare estimated vs. reported cost, and export current-page CSV.',
+      'history',
+      'Open history',
+    ],
+  ] as const) {
+    const item = el('li', undefined, 'og-record-item');
+    const top = el('div', undefined, 'og-record-top');
+    const button = el('button', cta);
+    button.setAttribute('type', 'button');
+    button.addEventListener('click', () => {
+      if (!stopped) onNavigate(target);
+    });
+    top.append(el('strong', title), button);
+    item.append(top, el('p', desc, 'og-muted'));
+    wList.append(item);
+  }
+  workflows.append(wHead, wList);
+
+  const boundaries = el('section', undefined, 'og-card');
+  const bHead = el('div', undefined, 'og-card-header');
+  bHead.append(
+    el('h2', 'Distinct states and unimplemented APIs', 'og-card-title'),
+    el('span', 'Zero fake metrics', 'og-badge og-badge-neutral'),
+  );
+  const bList = el('ul', undefined, 'og-record-list');
+  for (const [label, status, badgeClass, detail] of [
+    [
+      'Gateway activation and live health',
+      'Runtime readiness: unknown',
+      'og-badge og-badge-warn',
+      'Publication does not activate routing or verify upstream provider health.',
+    ],
+    [
+      'Active proxy token inventory',
+      'Pending API',
+      'og-badge og-badge-neutral',
+      'Only POST issue and POST revoke by credential ID exist; no GET token-list endpoint.',
+    ],
+    [
+      'Budgets and reservation limits',
+      'Pending API',
+      'og-badge og-badge-neutral',
+      'Aggregated spend rollups and budget controls require separate backend contracts.',
+    ],
+    [
+      'Browser SSO login and cookie BFF',
+      'Unimplemented',
+      'og-badge og-badge-neutral',
+      'No /auth/* endpoints exist; the trusted host supplies an authorized request port.',
+    ],
+  ] as const) {
+    const item = el('li', undefined, 'og-record-item');
+    const top = el('div', undefined, 'og-record-top');
+    top.append(el('strong', label), el('span', status, badgeClass));
+    item.append(top, el('p', detail, 'og-muted'));
+    bList.append(item);
+  }
+  boundaries.append(bHead, bList);
+
+  columns.append(workflows, boundaries);
+  section.append(header, kpiGrid, columns);
+  root.replaceChildren(section);
+
+  function updateCard(key: CardKey, next: CardState) {
+    if (stopped) return;
+    cardNodes[key].value.textContent = next.value;
+    cardNodes[key].foot.textContent = next.foot;
+  }
 
   void principalClient.read().then((result) => {
     if (stopped) return;
@@ -194,7 +203,8 @@ function mountOverviewPanel(
       onUnauthenticated();
       return;
     }
-    cards.principal =
+    updateCard(
+      'principal',
       result.state === 'ready'
         ? {
             value: result.data.id,
@@ -202,8 +212,8 @@ function mountOverviewPanel(
           }
         : result.state === 'denied'
           ? { value: 'Access denied (HTTP 403)', foot: 'Principal read requires permission' }
-          : { value: 'Unavailable', foot: 'GET /management/v1/principal could not confirm state' };
-    render();
+          : { value: 'Unavailable', foot: 'GET /management/v1/principal could not confirm state' },
+    );
   });
 
   void catalogClient.list().then((result) => {
@@ -213,7 +223,8 @@ function mountOverviewPanel(
       onUnauthenticated();
       return;
     }
-    cards.models =
+    updateCard(
+      'models',
       result.state === 'ready'
         ? {
             value: `${result.data.length} published ${result.data.length === 1 ? 'alias' : 'aliases'}`,
@@ -221,8 +232,8 @@ function mountOverviewPanel(
           }
         : result.state === 'denied'
           ? { value: 'Access denied (HTTP 403)', foot: 'Model catalog read denied' }
-          : { value: 'Unavailable', foot: 'GET /management/v1/models unavailable' };
-    render();
+          : { value: 'Unavailable', foot: 'GET /management/v1/models unavailable' },
+    );
   });
 
   void readOwnedConfiguration(request, null, routingController.signal).then((result) => {
@@ -232,7 +243,8 @@ function mountOverviewPanel(
       onUnauthenticated();
       return;
     }
-    cards.routing =
+    updateCard(
+      'routing',
       result.state === 'ready'
         ? {
             value:
@@ -246,8 +258,8 @@ function mountOverviewPanel(
           : {
               value: 'Not mounted / unavailable',
               foot: 'Separate configuration API mount required',
-            };
-    render();
+            },
+    );
   });
 
   void usageClient.read({ limit: 5 }).then((result) => {
@@ -257,7 +269,8 @@ function mountOverviewPanel(
       onUnauthenticated();
       return;
     }
-    cards.usage =
+    updateCard(
+      'usage',
       result.state === 'ready'
         ? {
             value: `${result.data.length} ${result.data.length === 1 ? 'record' : 'records'}`,
@@ -265,8 +278,8 @@ function mountOverviewPanel(
           }
         : result.state === 'denied'
           ? { value: 'Access denied (HTTP 403)', foot: 'Usage history requires usage:Read*' }
-          : { value: 'Unavailable', foot: 'GET /management/v1/usage unavailable' };
-    render();
+          : { value: 'Unavailable', foot: 'GET /management/v1/usage unavailable' },
+    );
   });
 
   return Object.freeze({

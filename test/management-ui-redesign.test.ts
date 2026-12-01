@@ -17,6 +17,7 @@ class Element implements CatalogElement {
   readonly tag: string;
   readonly tagName: string;
   parent: Element | null = null;
+  focused = 0;
   constructor(tag = 'div') {
     this.tag = tag;
     this.tagName = tag.toUpperCase();
@@ -31,6 +32,7 @@ class Element implements CatalogElement {
     }
   }
   replaceChildren(...nodes: Element[]) {
+    for (const child of this.children) child.parent = null;
     this.children = [];
     this.textContent = null;
     this.append(...nodes);
@@ -46,7 +48,9 @@ class Element implements CatalogElement {
     }
     return null;
   }
-  focus() {}
+  focus() {
+    this.focused += 1;
+  }
 }
 
 const nodes = (root: Element): Element[] => [root, ...root.children.flatMap(nodes)];
@@ -250,4 +254,220 @@ test('redesigned operations-app builds cleanly within strict browser-only bundle
   });
   assert.match(js, /mountManagementOperations/);
   assert.doesNotMatch(js, /process\.env|node:|localStorage|sessionStorage/);
+});
+
+test('mobile active nav hover and focus-visible preserve primary foreground contrast', async () => {
+  const handler = createManagementBrowserHandler({
+    javascript: 'export {};',
+    application: async () => new Response('not found', { status: 404 }),
+  });
+  const css = await (await handler(new Request('http://127.0.0.1/management/app.css'))).text();
+  const desktopIndex = css.indexOf('@media (min-width: 48rem)');
+  assert.ok(desktopIndex > 0, 'Expected desktop media query');
+  const mobileCss = css.slice(0, desktopIndex);
+  assert.match(
+    mobileCss,
+    /#app button\.og-ops-nav-button\[aria-pressed="true"\]:hover:not\(:disabled\)[^{]*\{[^}]*color:\s*var\(--og-primary-fg\)/u,
+  );
+  assert.match(
+    mobileCss,
+    /#app button\.og-ops-nav-button\[aria-pressed="true"\]:focus-visible:not\(:disabled\)[^{]*\{[^}]*color:\s*var\(--og-primary-fg\)/u,
+  );
+});
+
+test('Overview updates KPI cards in place without detaching focused CTA buttons across 200/403/503', async () => {
+  for (const outcome of ['200', '403', '503'] as const) {
+    let resolveUsage!: (res: Response) => void;
+    const usageDeferred = new Promise<Response>((resolve) => {
+      resolveUsage = resolve;
+    });
+    const root = new Element('main');
+    const app = mountManagementOperations(
+      root,
+      async (path) => {
+        if (path === '/management/v1/principal') {
+          return Response.json({ id: 'human-1', kind: 'human' });
+        }
+        if (path === '/management/v1/models') {
+          return Response.json({ object: 'list', data: [] });
+        }
+        if (path === '/management/v1/routing-configurations/read') {
+          return Response.json({ publication: { revision: 2, generation: 7 } });
+        }
+        if (path.startsWith('/management/v1/usage')) {
+          return usageDeferred;
+        }
+        return new Response(null, { status: 404 });
+      },
+      adapter,
+      { initialView: 'overview' },
+    );
+    await tick();
+    const initialCta = nodes(root).find(
+      (n) => n.tag === 'button' && n.textContent === 'Open models',
+    );
+    assert.ok(initialCta, `Expected Open models CTA before usage settles (${outcome})`);
+    // Simulate passive mount: no forced focus() call occurred.
+    assert.equal(initialCta.focused, 0);
+
+    resolveUsage(
+      outcome === '200'
+        ? Response.json({
+            object: 'list',
+            data: [
+              {
+                principalId: 'human-1',
+                credentialId: 'cred-1',
+                policyVersions: [{ id: 'org-policy', version: 'v1' }],
+                requestId: 'req-1',
+                attemptId: 'att-1',
+                modelAlias: 'chat/primary',
+                routeKind: 'managed',
+                upstreamModelId: 'gpt-4.1-mini',
+                selectedCandidateId: 'cand-1',
+                actualInferenceProviderId: 'openai',
+                occurredAt: 1796090400000,
+                latencyMs: 250,
+                outcome: 'succeeded',
+                possiblyBilled: false,
+                possibleDuplicate: false,
+                usage: {
+                  status: 'reported',
+                  promptTokens: 10,
+                  completionTokens: 5,
+                  totalTokens: 15,
+                },
+                estimatedCost: null,
+                upstreamBilledCost: null,
+              },
+            ],
+            has_more: false,
+            next_cursor: null,
+          })
+        : new Response(null, { status: Number(outcome) }),
+    );
+    await tick();
+    await tick();
+
+    const afterCta = nodes(root).find((n) => n.tag === 'button' && n.textContent === 'Open models');
+    assert.strictEqual(
+      afterCta,
+      initialCta,
+      `Expected Open models CTA node to stay connected in place after ${outcome}`,
+    );
+    if (outcome === '200') assert.match(text(root), /1 record/);
+    if (outcome === '403') assert.match(text(root), /Access denied \(HTTP 403\)/);
+    if (outcome === '503') assert.match(text(root), /Unavailable/);
+
+    // Activating the preserved CTA navigates to Models cleanly.
+    initialCta.listeners.click?.();
+    await tick();
+    await tick();
+    assert.match(text(root), /Models available to your identity|No models are available/);
+    app.dispose();
+  }
+
+  // Navigating away before Overview usage settles must drop the late response without mutating Models.
+  let resolveLateUsage!: (res: Response) => void;
+  const lateUsage = new Promise<Response>((resolve) => {
+    resolveLateUsage = resolve;
+  });
+  const navRoot = new Element('main');
+  const navApp = mountManagementOperations(
+    navRoot,
+    async (path) => {
+      if (path === '/management/v1/principal')
+        return Response.json({ id: 'human-1', kind: 'human' });
+      if (path === '/management/v1/models') return Response.json({ object: 'list', data: [] });
+      if (path === '/management/v1/routing-configurations/read') {
+        return Response.json({ publication: { revision: 1, generation: 1 } });
+      }
+      if (path.startsWith('/management/v1/usage')) return lateUsage;
+      return new Response(null, { status: 404 });
+    },
+    adapter,
+    { initialView: 'overview' },
+  );
+  await tick();
+  const modelsCta = nodes(navRoot).find(
+    (n) => n.tag === 'button' && n.textContent === 'Open models',
+  );
+  assert.ok(modelsCta);
+  modelsCta.listeners.click?.();
+  await tick();
+  await tick();
+  const beforeLateText = text(navRoot);
+  resolveLateUsage(
+    Response.json({ object: 'list', data: [{ id: 'late' }], has_more: false, next_cursor: null }),
+  );
+  await tick();
+  await tick();
+  assert.equal(text(navRoot), beforeLateText);
+  assert.doesNotMatch(text(navRoot), /Recent usage page sample/);
+  navApp.dispose();
+});
+
+test('preview server emits accurate 405 Allow headers and 404 for unknown endpoints', async () => {
+  const preview = await startManagementPreview(0);
+  try {
+    const base = preview.url;
+
+    // GET/HEAD-only synthetic read endpoints support HEAD and reject mutating methods with 405 + Allow: GET, HEAD
+    const headModels = await fetch(`${base}/management/v1/models`, { method: 'HEAD' });
+    assert.equal(headModels.status, 200);
+    assert.equal(await headModels.text(), '');
+
+    for (const [method, path] of [
+      ['DELETE', '/management/v1/models'],
+      ['DELETE', '/management/v1/models/chat%2Fprimary'],
+      ['POST', '/management/v1/principal'],
+      ['PUT', '/management/v1/me'],
+      ['POST', '/management/v1/usage'],
+      ['DELETE', '/management/v1/audit'],
+    ] as const) {
+      const res = await fetch(`${base}${path}`, { method });
+      assert.equal(res.status, 405, `Expected 405 for ${method} ${path}`);
+      assert.equal(
+        res.headers.get('allow'),
+        'GET, HEAD',
+        `Expected Allow: GET, HEAD for ${method} ${path}`,
+      );
+    }
+
+    // POST-only read endpoint rejects non-POST with 405 + Allow: POST
+    const readGet = await fetch(`${base}/management/v1/routing-configurations/read`, {
+      method: 'GET',
+    });
+    assert.equal(readGet.status, 405);
+    assert.equal(readGet.headers.get('allow'), 'POST');
+
+    // Disabled write/inference/approved-registry/CSV routes emit 405 with explicit Allow header
+    for (const [method, path, body] of [
+      ['POST', '/v1/chat/completions', '{}'],
+      ['POST', '/management/v1/proxy-tokens', '{}'],
+      ['POST', '/management/v1/proxy-tokens/revoke', '{}'],
+      ['POST', '/management/v1/routing-configurations/create', '{}'],
+      ['POST', '/management/v1/routing-configurations/publish', '{}'],
+      ['POST', '/management/v1/routing-configurations/import', '{}'],
+      ['POST', '/management/v1/routing-configurations/approved-registry', '{}'],
+      ['POST', '/management/v1/routing-configurations/read', '{"view":"approved-registry"}'],
+      ['GET', '/management/v1/usage?format=csv', undefined],
+      ['GET', '/management/v1/audit?format=csv', undefined],
+    ] as const) {
+      const init: RequestInit =
+        body !== undefined
+          ? { method, headers: { 'content-type': 'application/json' }, body }
+          : { method };
+      const res = await fetch(`${base}${path}`, init);
+      assert.equal(res.status, 405, `Expected 405 for ${method} ${path}`);
+      assert.ok(res.headers.has('allow'), `Expected Allow header on 405 for ${method} ${path}`);
+      assert.equal(res.headers.get('allow'), '');
+    }
+
+    // Unknown paths still return 404
+    const missing = await fetch(`${base}/management/v1/does-not-exist`);
+    assert.equal(missing.status, 404);
+  } finally {
+    await preview.close();
+  }
 });
