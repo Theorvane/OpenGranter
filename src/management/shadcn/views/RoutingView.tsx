@@ -106,17 +106,21 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
   const activeRevision = selectedRevision ?? data?.publication.revision ?? null;
 
   return (
-    <section aria-label="Routing configuration" className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-label="Routing configuration" className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Routing configuration
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Inspect saved immutable revisions, registered destinations, and publication state.
           </p>
         </div>
-        <Button variant="outline" className="min-h-11 md:min-h-9" onClick={refresh}>
+        <Button
+          variant="outline"
+          className="w-full min-h-11 sm:w-auto md:min-h-9"
+          onClick={refresh}
+        >
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh publication
         </Button>
@@ -200,7 +204,11 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
                 aria-invalid={lookupError ? 'true' : undefined}
               />
             </div>
-            <Button type="submit" variant="outline" className="min-h-11 md:min-h-9">
+            <Button
+              type="submit"
+              variant="outline"
+              className="w-full min-h-11 sm:w-auto md:min-h-9"
+            >
               Read saved revision
             </Button>
           </form>

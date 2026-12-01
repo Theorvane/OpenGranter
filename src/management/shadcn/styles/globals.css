@@ -75,3 +75,12 @@
     cursor: pointer;
   }
 }
+
+.og-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.og-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

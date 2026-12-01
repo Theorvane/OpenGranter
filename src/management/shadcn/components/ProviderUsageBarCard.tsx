@@ -31,20 +31,23 @@ export function ProviderUsageBarCard({ usage, onOpenHistory }: ProviderUsageBarC
   const summary = usage.state === 'ready' ? buildProviderUsageSummary(usage.data) : null;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 border-b sm:grid">
+    <Card className="gap-3.5 py-4 sm:gap-5 sm:py-6">
+      <CardHeader className="flex flex-col gap-2 border-b px-4 pb-3.5 sm:grid sm:gap-3 sm:px-6 sm:pb-5">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Token usage by provider</CardTitle>
-            <Badge variant="secondary">Observed current page</Badge>
-            <Badge variant="outline">Org quota cap: Pending API</Badge>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <CardTitle className="text-base">Token usage by provider</CardTitle>
+            <Badge variant="secondary" className="text-[11px] sm:text-xs">
+              Current page
+            </Badge>
+            <Badge variant="outline" className="text-[11px] sm:text-xs">
+              Quota cap: Pending API
+            </Badge>
           </div>
-          <CardDescription>
-            Horizontal stacked token distribution across actual inference providers reported on the
-            current usage page.
+          <CardDescription className="text-xs sm:text-sm">
+            Stacked token share across actual inference providers on this page.
           </CardDescription>
         </div>
-        <CardAction className="self-start sm:self-auto">
+        <CardAction className="hidden sm:block sm:self-auto">
           <Button
             variant="outline"
             size="sm"
@@ -57,7 +60,7 @@ export function ProviderUsageBarCard({ usage, onOpenHistory }: ProviderUsageBarC
         </CardAction>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-3 px-4 sm:gap-4 sm:px-6">
         {usage.state === 'loading' ? (
           <div className="space-y-2">
             <div
@@ -132,7 +135,7 @@ export function ProviderUsageBarCard({ usage, onOpenHistory }: ProviderUsageBarC
             </div>
 
             {/* FreeLLMAPI-inspired compact multi-column provider legend */}
-            <div className="grid grid-cols-1 gap-x-6 gap-y-2 text-xs tabular-nums sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 text-xs tabular-nums lg:grid-cols-4 lg:gap-x-4">
               {summary.segments.map((seg) => (
                 <div
                   key={seg.providerId}
@@ -168,6 +171,18 @@ export function ProviderUsageBarCard({ usage, onOpenHistory }: ProviderUsageBarC
                   : 'additional records on this page have missing token usage and are excluded from bar proportions.'}
               </p>
             ) : null}
+
+            <div className="sm:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full justify-center min-h-11"
+                onClick={onOpenHistory}
+              >
+                Open history
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           </>
         ) : (
           <div className="space-y-2">

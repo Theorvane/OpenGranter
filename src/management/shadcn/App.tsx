@@ -60,30 +60,34 @@ export function ManagementShadcnApp({
           aria-label="Preview environment notice"
           className="w-full border-b border-amber-300 bg-amber-50 text-amber-950"
         >
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-1.5 px-3.5 py-1.5 text-[11px] leading-snug sm:px-6 sm:py-2 sm:text-xs">
             <p className="m-0">
-              <strong className="mr-2 font-bold tracking-wide">{preview.title}</strong>
+              <strong className="mr-1.5 font-bold tracking-wide sm:mr-2">{preview.title}</strong>
               <span>{preview.description}</span>
             </p>
           </div>
         </section>
       ) : null}
 
-      <header className="sticky top-0 z-30 w-full border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 md:min-h-14 md:flex-row md:items-center md:justify-between md:px-6 md:py-0">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-30 w-full border-b border-border bg-card/95 backdrop-blur-xs">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3.5 pt-2.5 pb-2 md:min-h-14 md:flex-row md:items-center md:justify-between md:gap-3 md:px-6 md:py-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <span
                 aria-hidden="true"
                 className="inline-block size-2.5 rounded-full bg-foreground shrink-0"
               />
-              <div className="leading-tight">
-                <p className="m-0 text-sm font-bold tracking-tight text-foreground">OpenGranter</p>
-                <p className="m-0 text-xs text-muted-foreground">Management console · shadcn/ui</p>
+              <div className="leading-tight min-w-0">
+                <p className="m-0 text-sm font-bold tracking-tight text-foreground truncate">
+                  OpenGranter
+                </p>
+                <p className="m-0 hidden text-xs text-muted-foreground sm:block">
+                  Management console · shadcn/ui
+                </p>
               </div>
             </div>
             {preview?.principalLabel ? (
-              <Badge variant="secondary" className="font-mono text-xs">
+              <Badge variant="secondary" className="max-w-40 truncate font-mono text-xs shrink-0">
                 {preview.principalLabel}
               </Badge>
             ) : null}
@@ -91,7 +95,7 @@ export function ManagementShadcnApp({
 
           <nav
             aria-label="Management operations"
-            className="flex flex-wrap items-stretch gap-2 md:flex-nowrap md:gap-1"
+            className="og-no-scrollbar -mx-3.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3.5 md:mx-0 md:overflow-visible md:px-0 md:gap-1"
           >
             {NAV_ITEMS.map((item) => {
               const active = view === item.id;
@@ -101,12 +105,19 @@ export function ManagementShadcnApp({
                   key={item.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setView(item.id)}
+                  onClick={(e) => {
+                    setView(item.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: 'instant',
+                      inline: 'center',
+                      block: 'nearest',
+                    });
+                  }}
                   className={cn(
-                    'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors min-h-11 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:flex-none md:min-h-9 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-2 md:px-2.5 md:py-3.5',
+                    'inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors min-h-11 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm md:min-h-9 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-2 md:px-2.5 md:py-3.5',
                     active
                       ? 'border border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground focus-visible:bg-primary/90 focus-visible:text-primary-foreground md:border-b-foreground md:bg-transparent md:text-foreground md:hover:bg-transparent md:hover:text-foreground md:focus-visible:bg-transparent md:focus-visible:text-foreground font-semibold'
-                      : 'border border-border bg-muted text-foreground/80 hover:bg-accent hover:text-accent-foreground md:border-b-transparent md:bg-transparent md:text-muted-foreground md:hover:bg-transparent md:hover:text-foreground',
+                      : 'border border-border bg-muted/70 text-foreground/80 hover:bg-accent hover:text-accent-foreground md:border-b-transparent md:bg-transparent md:text-muted-foreground md:hover:bg-transparent md:hover:text-foreground',
                   )}
                 >
                   <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -118,7 +129,7 @@ export function ManagementShadcnApp({
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:py-7">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-3.5 py-4 sm:gap-6 sm:px-6 sm:py-6 md:py-7">
         {view === 'overview' ? (
           <OverviewView
             request={request}

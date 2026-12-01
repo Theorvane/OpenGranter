@@ -271,18 +271,18 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
   }
 
   return (
-    <section aria-label="Models" className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-label="Models" className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Models available to your identity
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Authorized model publication metadata. Informational only; not live provider capability,
             health, or permission to execute.
           </p>
         </div>
-        <Button className="min-h-11 md:min-h-9" onClick={loadList}>
+        <Button className="w-full min-h-11 sm:w-auto md:min-h-9" onClick={loadList}>
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh models
         </Button>
@@ -290,8 +290,8 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
 
       <Separator />
 
-      <Card>
-        <CardContent className="flex flex-col gap-4">
+      <Card className="py-4 sm:py-6">
+        <CardContent className="flex flex-col gap-4 px-4 sm:px-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="model-search">Search models</Label>
@@ -300,10 +300,10 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
                 className="min-h-11 md:min-h-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Model ID, publisher, name or description"
+                placeholder="Search ID, name, or publisher…"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
               <Label htmlFor="model-input-mod">Published input modality</Label>
               <NativeSelect
                 id="model-input-mod"
@@ -319,7 +319,7 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
                 ))}
               </NativeSelect>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
               <Label htmlFor="model-output-mod">Published output modality</Label>
               <NativeSelect
                 id="model-output-mod"
@@ -335,7 +335,7 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
                 ))}
               </NativeSelect>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 [&>[data-slot=native-select-wrapper]]:w-full">
               <Label htmlFor="model-param">Published supported parameter</Label>
               <NativeSelect
                 id="model-param"
@@ -398,8 +398,8 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
         <div className="flex flex-col gap-3">
           {filtered.map((model) => (
             <Card key={model.id} className="gap-3 py-4">
-              <CardHeader>
-                <div className="flex flex-wrap items-center gap-3">
+              <CardHeader className="flex flex-col gap-2 px-4 sm:grid sm:px-6">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <Button
                     variant="outline"
                     size="sm"
@@ -413,7 +413,7 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
                     <span className="text-sm font-semibold text-foreground">{model.name}</span>
                   ) : null}
                 </div>
-                <CardAction>
+                <CardAction className="self-start sm:self-auto">
                   <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <span
                       aria-hidden="true"
@@ -423,13 +423,13 @@ export function ModelsView({ request, onUnauthenticated }: ModelsViewProps) {
                   </div>
                 </CardAction>
               </CardHeader>
-              <CardContent className="flex flex-col gap-3">
+              <CardContent className="flex flex-col gap-3 px-4 sm:px-6">
                 {model.description !== undefined ? (
                   <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
                     {model.description === '' ? 'Empty description' : model.description}
                   </p>
                 ) : null}
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-sm">
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 text-sm">
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">Published by</dt>
                     <dd className="m-0 font-medium text-foreground">{model.owned_by}</dd>

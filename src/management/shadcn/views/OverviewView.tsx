@@ -211,16 +211,18 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
   const modelList = models.state === 'ready' ? models.data : [];
 
   return (
-    <section aria-label="Overview" className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-label="Overview" className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Overview</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Overview
+          </h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Dashboard summary of observed usage, quota/subscription status, authorized models, and
             routing publication.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Badge variant="secondary">Runtime readiness: unknown</Badge>
           <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950">
             Not activated
@@ -230,99 +232,103 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
 
       <Separator />
 
-      {/* Top 4 Dashboard KPI Cards */}
+      {/* Top 4 Dashboard KPI Cards (2x2 compact grid on mobile so stacked bar fits above fold) */}
       <section
         aria-label="Dashboard summary metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4"
       >
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription className="text-xs font-medium">
-              Observed usage (current page)
+        <Card className="gap-1.5 py-3 sm:gap-2 sm:py-4">
+          <CardHeader className="px-3 sm:px-4">
+            <CardDescription className="text-[11px] font-medium leading-tight sm:text-xs">
+              Observed usage
             </CardDescription>
             <CardAction>
-              <Activity className="size-4 text-muted-foreground" aria-hidden="true" />
+              <Activity className="size-3.5 text-muted-foreground sm:size-4" aria-hidden="true" />
             </CardAction>
           </CardHeader>
-          <CardContent className="px-4 space-y-1">
-            <p className="text-lg font-semibold tracking-tight tabular-nums">
+          <CardContent className="px-3 sm:px-4 space-y-0.5 sm:space-y-1">
+            <p className="text-base font-semibold tracking-tight tabular-nums sm:text-lg">
               {usage.state === 'loading'
                 ? 'Loading…'
                 : usage.state === 'denied'
-                  ? 'Access denied (403)'
+                  ? 'Access denied'
                   : usage.state === 'unavailable'
                     ? 'Unavailable'
                     : `${tokenSummary.total.toLocaleString('en-US')} tokens`}
             </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-[11px] text-muted-foreground tabular-nums leading-snug sm:text-xs">
               {usage.state === 'ready'
                 ? `Est. ${estimatedTotal} · Billed ${reportedTotal}`
-                : 'GET /management/v1/usage · current page only'}
+                : 'Current page only'}
             </p>
           </CardContent>
         </Card>
 
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription className="text-xs font-medium">Total available quota</CardDescription>
+        <Card className="gap-1.5 py-3 sm:gap-2 sm:py-4">
+          <CardHeader className="px-3 sm:px-4">
+            <CardDescription className="text-[11px] font-medium leading-tight sm:text-xs">
+              Total quota
+            </CardDescription>
             <CardAction>
-              <Gauge className="size-4 text-muted-foreground" aria-hidden="true" />
+              <Gauge className="size-3.5 text-muted-foreground sm:size-4" aria-hidden="true" />
             </CardAction>
           </CardHeader>
-          <CardContent className="px-4 space-y-1">
-            <p className="text-lg font-semibold tracking-tight">Quota API pending</p>
-            <p className="text-xs text-muted-foreground">
-              Remaining capacity: Unknown (no limits endpoint yet)
+          <CardContent className="px-3 sm:px-4 space-y-0.5 sm:space-y-1">
+            <p className="text-base font-semibold tracking-tight sm:text-lg">Quota API pending</p>
+            <p className="text-[11px] text-muted-foreground leading-snug sm:text-xs">
+              Remaining: Unknown (no limits API)
             </p>
           </CardContent>
         </Card>
 
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription className="text-xs font-medium">Available models</CardDescription>
+        <Card className="gap-1.5 py-3 sm:gap-2 sm:py-4">
+          <CardHeader className="px-3 sm:px-4">
+            <CardDescription className="text-[11px] font-medium leading-tight sm:text-xs">
+              Available models
+            </CardDescription>
             <CardAction>
-              <Cpu className="size-4 text-muted-foreground" aria-hidden="true" />
+              <Cpu className="size-3.5 text-muted-foreground sm:size-4" aria-hidden="true" />
             </CardAction>
           </CardHeader>
-          <CardContent className="px-4 space-y-1">
-            <p className="text-lg font-semibold tracking-tight tabular-nums">
+          <CardContent className="px-3 sm:px-4 space-y-0.5 sm:space-y-1">
+            <p className="text-base font-semibold tracking-tight tabular-nums sm:text-lg">
               {models.state === 'loading'
                 ? 'Loading…'
                 : models.state === 'denied'
-                  ? 'Access denied (403)'
+                  ? 'Access denied'
                   : models.state === 'unavailable'
                     ? 'Unavailable'
                     : `${modelList.length} ${modelList.length === 1 ? 'model' : 'models'}`}
             </p>
-            <p className="text-xs text-muted-foreground">
-              GET /management/v1/models · authorized aliases
+            <p className="text-[11px] text-muted-foreground leading-snug sm:text-xs">
+              Authorized aliases
             </p>
           </CardContent>
         </Card>
 
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription className="text-xs font-medium">
-              Subscription &amp; principal
+        <Card className="gap-1.5 py-3 sm:gap-2 sm:py-4">
+          <CardHeader className="px-3 sm:px-4">
+            <CardDescription className="text-[11px] font-medium leading-tight sm:text-xs">
+              Subscription
             </CardDescription>
             <CardAction>
-              <CreditCard className="size-4 text-muted-foreground" aria-hidden="true" />
+              <CreditCard className="size-3.5 text-muted-foreground sm:size-4" aria-hidden="true" />
             </CardAction>
           </CardHeader>
-          <CardContent className="px-4 space-y-1">
-            <p className="text-lg font-semibold tracking-tight truncate">
+          <CardContent className="px-3 sm:px-4 space-y-0.5 sm:space-y-1">
+            <p className="text-base font-semibold tracking-tight truncate sm:text-lg">
               {principal.state === 'ready'
                 ? principal.data.id
                 : principal.state === 'loading'
                   ? 'Loading…'
                   : principal.state === 'denied'
-                    ? 'Access denied (403)'
+                    ? 'Access denied'
                     : 'Unavailable'}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground leading-snug sm:text-xs">
               {principal.state === 'ready'
-                ? `Kind: ${principal.data.kind} · Plan API pending`
-                : 'Subscription tier endpoint not yet implemented'}
+                ? `${principal.data.kind} · Plan API pending`
+                : 'Plan endpoint pending'}
             </p>
           </CardContent>
         </Card>
@@ -332,20 +338,20 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
       <ProviderUsageBarCard usage={usage} onOpenHistory={() => onNavigate('history')} />
 
       {/* Main Dashboard Grid: Usage/Quota/Subscription + Available Models */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         {/* Usage, Total Quota & Subscription Card */}
-        <Card>
-          <CardHeader className="border-b">
+        <Card className="gap-4 py-4 sm:gap-6 sm:py-6">
+          <CardHeader className="flex flex-col gap-3 border-b px-4 pb-4 sm:grid sm:px-6 sm:pb-6">
             <CardTitle>Usage, quota &amp; subscription</CardTitle>
             <CardDescription>
               Current-page usage from GET /management/v1/usage alongside total available capacity
               and subscription plan status.
             </CardDescription>
-            <CardAction>
+            <CardAction className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-9"
+                className="w-full justify-center min-h-11 sm:w-auto md:min-h-9"
                 onClick={() => onNavigate('history')}
               >
                 Open history
@@ -353,9 +359,9 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
               </Button>
             </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4 px-4 sm:px-6">
             {/* Subscription & Quota Allocation Box */}
-            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4">
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
                   <p className="text-xs font-semibold text-foreground">
@@ -371,21 +377,27 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
                 <Badge variant="secondary">Plan / Quota API pending</Badge>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
-                <div className="rounded-md border border-border bg-card p-2.5">
-                  <span className="text-muted-foreground block">Used (current page)</span>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-md border border-border bg-card p-2 sm:p-2.5">
+                  <span className="text-[11px] text-muted-foreground block sm:text-xs">
+                    Used (page)
+                  </span>
                   <span className="font-semibold tabular-nums text-foreground">
                     {usage.state === 'ready'
                       ? `${tokenSummary.total.toLocaleString('en-US')} tok`
                       : '—'}
                   </span>
                 </div>
-                <div className="rounded-md border border-border bg-card p-2.5">
-                  <span className="text-muted-foreground block">Total available</span>
-                  <span className="font-semibold text-foreground">Not configured</span>
+                <div className="rounded-md border border-border bg-card p-2 sm:p-2.5">
+                  <span className="text-[11px] text-muted-foreground block sm:text-xs">
+                    Total cap
+                  </span>
+                  <span className="font-semibold text-foreground">Pending</span>
                 </div>
-                <div className="rounded-md border border-border bg-card p-2.5">
-                  <span className="text-muted-foreground block">Remaining</span>
+                <div className="rounded-md border border-border bg-card p-2 sm:p-2.5">
+                  <span className="text-[11px] text-muted-foreground block sm:text-xs">
+                    Remaining
+                  </span>
                   <span className="font-semibold text-foreground">Unknown</span>
                 </div>
               </div>
@@ -479,17 +491,17 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
         </Card>
 
         {/* Available Models Dashboard Card */}
-        <Card>
-          <CardHeader className="border-b">
+        <Card className="gap-4 py-4 sm:gap-6 sm:py-6">
+          <CardHeader className="flex flex-col gap-3 border-b px-4 pb-4 sm:grid sm:px-6 sm:pb-6">
             <CardTitle>Available models</CardTitle>
             <CardDescription>
               Authorized model aliases published to your identity (metadata only; not live health).
             </CardDescription>
-            <CardAction>
+            <CardAction className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-9"
+                className="w-full justify-center min-h-11 sm:w-auto md:min-h-9"
                 onClick={() => onNavigate('models')}
               >
                 Open models
@@ -497,7 +509,7 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
               </Button>
             </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4 px-4 sm:px-6">
             {models.state === 'denied' ? (
               <Alert variant="destructive">
                 <AlertTitle>Model catalog denied (HTTP 403)</AlertTitle>
@@ -569,18 +581,18 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
       </div>
 
       {/* Bottom Row: Routing Status + Quick Access / API Boundaries */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="border-b">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <Card className="gap-4 py-4 sm:gap-6 sm:py-6">
+          <CardHeader className="flex flex-col gap-3 border-b px-4 pb-4 sm:grid sm:px-6 sm:pb-6">
             <CardTitle>Routing &amp; quick administration</CardTitle>
             <CardDescription>
               Published routing revision and direct links to operational tools.
             </CardDescription>
-            <CardAction>
+            <CardAction className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="sm"
-                className="min-h-11 md:min-h-9"
+                className="w-full justify-center min-h-11 sm:w-auto md:min-h-9"
                 onClick={() => onNavigate('routing')}
               >
                 Open routing
@@ -588,7 +600,7 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
               </Button>
             </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent className="flex flex-col gap-3 px-4 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background p-4">
               <div className="flex items-center gap-2">
                 <Route className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -639,20 +651,20 @@ export function OverviewView({ request, onNavigate, onUnauthenticated }: Overvie
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="border-b">
+        <Card className="gap-4 py-4 sm:gap-6 sm:py-6">
+          <CardHeader className="flex flex-col gap-2 border-b px-4 pb-4 sm:grid sm:px-6 sm:pb-6">
             <CardTitle>Distinct states &amp; pending backend APIs</CardTitle>
             <CardDescription>
               Explicit boundaries — zero fabricated quotas, plans, or health metrics.
             </CardDescription>
-            <CardAction>
+            <CardAction className="self-start sm:self-auto">
               <Badge variant="secondary">
                 <ShieldCheck className="size-3.5" aria-hidden="true" />
                 Zero fake metrics
               </Badge>
             </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2.5 text-xs">
+          <CardContent className="flex flex-col gap-2.5 px-4 text-xs sm:px-6">
             {(
               [
                 [

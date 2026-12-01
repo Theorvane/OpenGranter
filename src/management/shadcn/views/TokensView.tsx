@@ -106,10 +106,12 @@ export function TokensView({
   }
 
   return (
-    <section aria-label="Proxy tokens" className="flex flex-col gap-6">
+    <section aria-label="Proxy tokens" className="flex flex-col gap-4 sm:gap-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Proxy tokens</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Proxy tokens
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">
           Issue ephemeral proxy tokens (shown once) or revoke by non-secret credential ID. Active
           token inventory listing is pending backend API support.
         </p>
@@ -168,7 +170,7 @@ export function TokensView({
             {!reviewIssue ? (
               <div>
                 <Button
-                  className="min-h-11 md:min-h-9"
+                  className="w-full min-h-11 sm:w-auto md:min-h-9"
                   onClick={() => {
                     if (!principalId.trim() || !/^[1-9]\d*$/u.test(expiresAt.trim())) {
                       setIssueStatus(
@@ -263,7 +265,7 @@ export function TokensView({
               <div>
                 <Button
                   variant="destructive"
-                  className="min-h-11 md:min-h-9"
+                  className="w-full min-h-11 sm:w-auto md:min-h-9"
                   onClick={() => {
                     if (!credentialId.trim()) {
                       setRevokeStatus('Enter a credential ID to revoke.');

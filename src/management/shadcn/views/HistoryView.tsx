@@ -145,13 +145,13 @@ export function HistoryView({
   const reportedCoverage = usageRows.filter((r) => r.upstreamBilledCost !== null).length;
 
   return (
-    <section aria-label="Usage and audit history" className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-label="Usage and audit history" className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Usage and audit history
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Paginated authorized records from GET /management/v1/usage and /management/v1/audit with
             explicit applied-scope filters.
           </p>
@@ -159,14 +159,14 @@ export function HistoryView({
         <div
           role="tablist"
           aria-label="History mode"
-          className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted p-1"
+          className="grid w-full grid-cols-2 items-center gap-1 rounded-lg border border-border bg-muted p-1 sm:inline-flex sm:w-auto"
         >
           <Button
             role="tab"
             aria-selected={tab === 'usage'}
             variant={tab === 'usage' ? 'default' : 'ghost'}
             size="sm"
-            className="min-h-11 md:min-h-9 px-4"
+            className="w-full min-h-11 sm:w-auto md:min-h-9 px-4"
             onClick={() => setTab('usage')}
           >
             Usage
@@ -176,7 +176,7 @@ export function HistoryView({
             aria-selected={tab === 'audit'}
             variant={tab === 'audit' ? 'default' : 'ghost'}
             size="sm"
-            className="min-h-11 md:min-h-9 px-4"
+            className="w-full min-h-11 sm:w-auto md:min-h-9 px-4"
             onClick={() => setTab('audit')}
           >
             Audit
@@ -186,17 +186,22 @@ export function HistoryView({
 
       <Separator />
 
-      <Card>
-        <CardHeader className="border-b">
+      <Card className="gap-4 py-4 sm:gap-6 sm:py-6">
+        <CardHeader className="flex flex-col gap-2.5 border-b px-4 pb-4 sm:grid sm:px-6 sm:pb-6">
           <CardTitle>{tab === 'usage' ? 'Usage filters' : 'Audit filters'}</CardTitle>
-          <CardAction>
-            <Button variant="outline" size="sm" className="min-h-11 md:min-h-9" onClick={reload}>
+          <CardAction className="w-full sm:w-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full justify-center min-h-11 sm:w-auto md:min-h-9"
+              onClick={reload}
+            >
               <RefreshCw className="size-3.5" aria-hidden="true" />
               Refresh current page
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-4 sm:px-6">
           <form
             className="flex flex-col gap-4"
             onSubmit={(e) => {
@@ -240,14 +245,14 @@ export function HistoryView({
                 />
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" className="min-h-11 md:min-h-9">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <Button type="submit" className="w-full min-h-11 sm:w-auto md:min-h-9">
                 Apply filters
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 md:min-h-9"
+                className="w-full min-h-11 sm:w-auto md:min-h-9"
                 onClick={() => {
                   setPrincipalInput('');
                   setModelInput('');
