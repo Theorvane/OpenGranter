@@ -1,0 +1,322 @@
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { createManagementBrowserServer } from '../src/management/browser-http.ts';
+
+/** Opt-in synthetic, read-only, inference-disabled management UI preview only.
+ * Never composed into production gateway, never connects to a DB, SSO, or upstream providers.
+ * All write/mutation/inference routes independently return HTTP 405 Method Not Allowed.
+ */
+const syntheticModels = [
+  {
+    id: 'chat/primary',
+    object: 'model',
+    created: 1735689600,
+    owned_by: 'opengranter',
+    name: 'Primary Organization Chat',
+    description: 'Synthetic fixture alias for interface inspection. Inference is disabled.',
+    context_length: 128000,
+    architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] },
+    supported_parameters: ['temperature', 'tools', 'max_tokens'],
+    top_provider: { context_length: 128000, max_completion_tokens: 16384 },
+    pricing: { prompt: '0.0000004', completion: '0.0000016' },
+  },
+  {
+    id: 'code/reasoning',
+    object: 'model',
+    created: 1735776000,
+    owned_by: 'opengranter',
+    name: 'Code and Reasoning Alias',
+    description: 'Synthetic fixture alias for coding review. No upstream connection exists.',
+    context_length: 200000,
+    architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+    supported_parameters: ['tools', 'reasoning', 'max_tokens'],
+    top_provider: { context_length: 200000, max_completion_tokens: 8192 },
+    pricing: { prompt: '0.000003', completion: '0.000015' },
+  },
+  {
+    id: 'fast/summarizer',
+    object: 'model',
+    created: 1735862400,
+    owned_by: 'opengranter',
+    name: 'Fast Summarizer',
+    description: '',
+    context_length: null,
+    architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+  },
+] as const;
+
+const syntheticUsage = [
+  {
+    principalId: 'sample-human-01',
+    credentialId: 'cred-sample-001',
+    policyVersions: [{ id: 'org-default-policy', version: 'v4' }],
+    requestId: 'req-sample-0001',
+    attemptId: 'att-sample-0001-a',
+    modelAlias: 'chat/primary',
+    routeKind: 'managed',
+    upstreamModelId: 'gpt-4.1-mini',
+    selectedCandidateId: 'cand-openai-direct',
+    actualInferenceProviderId: 'openai',
+    occurredAt: 1796090400000,
+    latencyMs: 642,
+    outcome: 'succeeded',
+    possiblyBilled: false,
+    possibleDuplicate: false,
+    usage: { status: 'reported', promptTokens: 1240, completionTokens: 380, totalTokens: 1620 },
+    estimatedCost: { amountDecimal: '0.001104', currency: 'USD', priceVersion: 'pv-sample-1' },
+    upstreamBilledCost: {
+      amountDecimal: '0.001120',
+      currency: 'USD',
+      source: 'direct-provider',
+    },
+  },
+  {
+    principalId: 'sample-human-01',
+    credentialId: 'cred-sample-001',
+    policyVersions: [{ id: 'org-default-policy', version: 'v4' }],
+    requestId: 'req-sample-0002',
+    attemptId: 'att-sample-0002-a',
+    modelAlias: 'code/reasoning',
+    routeKind: 'delegated',
+    upstreamModelId: 'anthropic/claude-sonnet-4',
+    selectedCandidateId: null,
+    actualInferenceProviderId: null,
+    occurredAt: 1796086800000,
+    latencyMs: null,
+    outcome: 'unknown',
+    possiblyBilled: true,
+    possibleDuplicate: true,
+    usage: { status: 'missing', promptTokens: null, completionTokens: null, totalTokens: null },
+    estimatedCost: null,
+    upstreamBilledCost: null,
+  },
+] as const;
+
+const syntheticAudit = [
+  {
+    eventId: '9007199254740995',
+    occurredAt: 1796090405000,
+    kind: 'models-listed',
+    requestId: 'req-sample-0001',
+    principalId: 'sample-human-01',
+    credentialId: 'cred-sample-001',
+    policyVersions: [{ id: 'org-default-policy', version: 'v4' }],
+    details: { count: 3 },
+  },
+] as const;
+
+const syntheticConfiguration = {
+  schemaVersion: 1,
+  providers: [
+    { id: 'openai-direct', kind: 'openai', origin: 'https://api.openai.com' },
+    {
+      id: 'google-direct',
+      kind: 'google',
+      origin: 'https://generativelanguage.googleapis.com',
+    },
+    { id: 'openrouter-hub', kind: 'openrouter', origin: 'https://openrouter.ai' },
+  ],
+  routes: [
+    {
+      id: 'route-chat-primary',
+      alias: 'chat/primary',
+      strategy: 'administrator-priority',
+      candidates: [
+        {
+          id: 'cand-openai-direct',
+          transportProviderId: 'openai-direct',
+          providerId: 'openai-direct',
+          upstreamModelId: 'gpt-4.1-mini',
+          providerSlug: null,
+          priority: 0,
+        },
+        {
+          id: 'cand-google-direct',
+          transportProviderId: 'google-direct',
+          providerId: 'google-direct',
+          upstreamModelId: 'gemini-2.5-flash',
+          providerSlug: null,
+          priority: 5,
+        },
+        {
+          id: 'cand-openrouter-fallback',
+          transportProviderId: 'openrouter-hub',
+          providerId: 'openai',
+          upstreamModelId: 'openai/gpt-4.1-mini',
+          providerSlug: 'openai',
+          priority: 10,
+        },
+      ],
+      research: { enabled: false, environment: 'research', sharePrompt: false },
+    },
+  ],
+} as const;
+
+export async function buildManagementPreviewBundle(root = process.cwd()): Promise<string> {
+  const result = await build({
+    stdin: {
+      resolveDir: root,
+      contents: `
+        import { mountManagementOperations } from './src/management/operations-app.ts';
+        const root = document.getElementById('app');
+        if (root) {
+          const request = (path, init) => fetch(path, init);
+          const app = mountManagementOperations(
+            root,
+            request,
+            () => ({ save: () => 'unavailable', dispose() {} }),
+            {
+              initialView: 'overview',
+              preview: {
+                title: 'PREVIEW · SAMPLE DATA · INFERENCE DISABLED',
+                description: 'Read-only synthetic demonstration — not live SSO, DB, or production activation. Write and inference requests return HTTP 405.',
+                principalLabel: 'sample-human-01',
+              },
+            },
+          );
+          window.addEventListener('pagehide', () => app.dispose());
+        }
+      `,
+    },
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    target: 'es2022',
+    charset: 'utf8',
+    write: false,
+    sourcemap: false,
+    legalComments: 'none',
+  });
+  const output = result.outputFiles[0]?.text;
+  if (!output) throw new Error('Management preview bundle build failed');
+  return output;
+}
+
+function noStoreJson(body: unknown, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+  });
+}
+
+function methodNotAllowed() {
+  return new Response('Read-only preview: write and inference operations are disabled.', {
+    status: 405,
+    headers: {
+      'cache-control': 'no-store',
+      'content-type': 'text/plain; charset=utf-8',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+export async function startManagementPreview(port = 18777) {
+  const javascript = await buildManagementPreviewBundle();
+  const javascriptSha256 = createHash('sha256').update(javascript, 'utf8').digest('hex');
+  const server = createManagementBrowserServer({
+    javascript,
+    application: async (request) => {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      // Block inference and all state-mutating endpoints independently with HTTP 405.
+      if (
+        path.startsWith('/v1/') ||
+        path === '/management/v1/proxy-tokens' ||
+        path === '/management/v1/proxy-tokens/revoke' ||
+        path === '/management/v1/routing-configurations/create' ||
+        path === '/management/v1/routing-configurations/publish' ||
+        path === '/management/v1/routing-configurations/import'
+      ) {
+        return methodNotAllowed();
+      }
+      if (request.method === 'GET' && path === '/management/v1/principal') {
+        return noStoreJson({ id: 'sample-human-01', kind: 'human' });
+      }
+      if (request.method === 'GET' && path === '/management/v1/me') {
+        return noStoreJson({ principalId: 'sample-human-01' });
+      }
+      if (request.method === 'GET' && path === '/management/v1/models') {
+        return noStoreJson({ object: 'list', data: syntheticModels });
+      }
+      if (request.method === 'GET' && path.startsWith('/management/v1/models/')) {
+        const id = decodeURIComponent(path.slice('/management/v1/models/'.length));
+        const model = syntheticModels.find((m) => m.id === id);
+        return model ? noStoreJson(model) : noStoreJson({ error: 'not_found' }, 404);
+      }
+      if (request.method === 'GET' && path === '/management/v1/usage') {
+        if (url.searchParams.get('format') === 'csv') return methodNotAllowed();
+        return noStoreJson({
+          object: 'list',
+          data: syntheticUsage,
+          has_more: false,
+          next_cursor: null,
+        });
+      }
+      if (request.method === 'GET' && path === '/management/v1/audit') {
+        if (url.searchParams.get('format') === 'csv') return methodNotAllowed();
+        return noStoreJson({
+          object: 'list',
+          data: syntheticAudit,
+          has_more: false,
+          next_cursor: null,
+        });
+      }
+      if (request.method === 'POST' && path === '/management/v1/routing-configurations/read') {
+        let input: Record<string, unknown>;
+        try {
+          input = (await request.json()) as Record<string, unknown>;
+        } catch {
+          return noStoreJson({ error: 'invalid_request' }, 400);
+        }
+        const publication = { revision: 2, generation: 7 };
+        if (input.view === 'revisions') {
+          return noStoreJson({
+            revisions: [
+              { revision: 2, createdAtMs: 1796080000000 },
+              { revision: 1, createdAtMs: 1796000000000 },
+            ],
+            nextCursor: null,
+          });
+        }
+        if (input.view === 'approved-registry') {
+          return methodNotAllowed();
+        }
+        if (input.revision === null) {
+          return noStoreJson({ publication });
+        }
+        if (input.revision === 1 || input.revision === 2) {
+          return noStoreJson({
+            publication,
+            configuration: syntheticConfiguration,
+            provenance: { routeId: 'legacy-chat', version: 'v1', kind: 'managed' },
+          });
+        }
+        return noStoreJson({ error: 'not_found' }, 404);
+      }
+      return noStoreJson({ error: 'not_found' }, 404);
+    },
+  });
+  await new Promise<void>((done, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', done);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Preview failed to bind');
+  return {
+    server,
+    url: `http://127.0.0.1:${address.port}`,
+    javascriptSha256,
+    close: () =>
+      new Promise<void>((resolveClose, rejectClose) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? rejectClose(error) : resolveClose()));
+      }),
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const preview = await startManagementPreview();
+  console.log(`Read-only synthetic management preview: ${preview.url}/management`);
+}
