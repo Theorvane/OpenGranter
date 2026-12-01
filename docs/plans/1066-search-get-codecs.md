@@ -1,0 +1,33 @@
+# Brave and SerpSearch source GET codecs
+
+## Issue and problem
+
+Issue #1066 under THE-85/THE-70 shared search acceptance and parent THE-55, same sole item348 owner. Canonical main verified bfe14a84, separate issue branch; earlier frozen1065/1063/1061 remain unchanged. First three JSON search codecs do not implement the remaining historical GET search protocols.
+
+## Scope and expected behavior
+
+One new provider-local pure source-search-get-protocol.ts, tests/contract and verbatim source-media-evidence.ts at SAME path from unmerged1061 commit4b272a2cc247dba6f625c4dac64dba1bc9196306. No helper fork/modification; byte SHA2564dcca989f91b4da3d8a1bb04d131aed2438cbbc83b43c6c50596d7bbcc39e823/blob equality mandatory. Dependency has limited offline code approval but is not merged or an active route; later coordinated integration/rebase without force/history loss.
+
+Preserve full57-row evidence, exact media28 serpsearch-search and29 brave-search, NULL key refs/INTEGER flags/empty scopes/priority5 and6, eight-model/nine-credential axes. Brave credential absent, SerpSearch key selection unknown; priority is a catalog proxy, not observed use. Disabled Linkup and no-model-linked Tinyfish/Outcrawl remain separate preserved facets. Three other search model protocols remain later work; no complete search/family parity claim.
+
+## Design
+
+Actual source cd65d648 search.ts SHA256c6db90b1ec62a6439cd5542d95f74b110929a4f01df99ca1f0e0dc64f45a59e5, brave.ts2c7f76e380b505a5e5f453a9ec60caa7b6b5687278ca0e631800569f125216ff and serpsearch.ts86b4bb37f9b1650c9e67a514929c6f376540e4f35b4a864b8a9e66a259a000d9 independently match original/export MIT manifest without redactions. Source GET endpoints are static public metadata: SerpSearch api.serpsearch.com/api/v1/search or/news with query; Brave api.search.brave.com/res/v1/web/search or/news/search with q/count/text_decorations=false. Header names only (Bearer or X-Subscription-Token/Accept); no auth values or key resolution.
+
+Exact source row/proposed alias/version/profile and full normalized request are captured. Require explicit general/news topic and integer maxResults1..20, reject unsupported includeAnswer=true/default-engine/header/URL/extra fields. Bound canonical full input, query UTF8 bytes/UTF16 units, percentencoded complete fixed URL, response/raw hits/field/projection limits. Preserve literal query bytes through canonical URLSearchParams serialization; never parse a caller URL or silently trim/clamp/default. Parser caps never establish provider liability or actual network bounds.
+
+Strict native SerpSearch organic/news articles and Brave web/news result shapes normalize source title/url/description. Entity decoding precedes scalar-safe source1500-unit content clipping and administrator projection caps. Generated rank is explicitly source-rank-proxy, not upstream score; rank denominator uses all valid pre-limit hits, preserving source order. Results are unfetched untrusted data; permit safe HTTP(S) display URLs without DNS/following, reject credentials/unsafe schemes and bound URL bytes. Native unknown/partial/malformed/error data uses safe constant errors, usage remains unknown rather than query token estimates. Unsupported ambiguous native facets remain explicit.
+
+No transport/network/DNS/secret/invoker/resolver/authority/admission/registry/importer/bootstrap/017/held Backend recovery. Pure contexts/fingerprints/source flags grant nothing. Future invocation needs complete exact model/key/transport/final-provider IAM, current admission/approval/health/limits/durable intent, mandatory per-attempt audit/accounting/cancellation/uncertainty/no replay. No upstream/live/metadata calls, activation, merge/deploy/cutover or ledger use.
+
+## TDD plan
+
+First source-derived RED tests exact two engines/both topics/canonical percentencoding/native response shapes/unknown usage before implementation. Then malformed defaults/options/URL/header/alias, UTF8/UTF16/encoded URL/response/field/hit/projection caps, generated rank/partial containers/news groups, entity expansion/surrogates, errors/forgery/immutability and zero fetch sentinel tests. Keep meaningful RED/GREEN and source/module/fixture/helper hashes. Strict TypeScript/Biome/planning/six unchanged pins and exact Node22 fullcheck before reviewable frozen PR.
+
+## Delivery
+
+Exclusive coordinator sjungwon03-ai review and own exact-head CI/fixes. MIT attribution, all scope/evidence/unknowns in English plan/contract/PR and Linear. Rollback removes unused code/fixtures only; all68 protected credentials and inactive source records untouched. Full THE-55 remains active; integration safety hold and unimplemented search/media/provider facets remain explicit.
+
+## Recorded evidence
+
+THE-91 parented to THE-85/projectOpenGranter, no duplicate owner. RED absent GET codec (/tmp/the55-1066-red.log); implementation first3PASS, expanded10PASS with exact topics/URLs/native shapes, byte-versus-character/encoding/projection caps, source rank, news/malformed/partial/error data, entity/surrogate clipping, unfetched loopback result data, immutable/forged contexts/accessors and full fingerprints. Three actual module original/export hashes independently verified; helper remains byte-identical. Initial Biome control-character regex diagnostic was a lint finding, not TDD failure; equivalent explicit scalar checks resolve it. Focused new files no diagnostics and strict TypeScript PASS; Exact-tree supportedNode22 npm run check PASS11031PASS0FAIL6SKIP (11037total), strict TypeScript/lint/planning/fixture scan/all six unchanged pins. New files have no focused diagnostics; baseline53warnings/215infos unchanged. Canonical TMPDIR realpath preserves macOS controls, no warning suppression. All scope/unknowns and no authority limits remain unchanged.
