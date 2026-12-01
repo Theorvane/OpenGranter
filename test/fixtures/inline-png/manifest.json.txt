@@ -1,0 +1,72 @@
+{
+  "kind": "synthetic-local-png-controls-v1",
+  "generator": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "description": "Local lavfi color fixtures with explicit PNG prediction filters and independent FFmpeg raw raster hashes; not provider output or quality evidence; no network.",
+  "generation": "ffmpeg -f lavfi -i color=c=red:s=1024x1024:d=0.1 -frames:v 1 -pix_fmt rgb24 -pred FILTER -threads 1 FILE; rgba uses local blue@0.5 format=rgba",
+  "rasterReference": "ffmpeg -i FILE -frames:v 1 -f rawvideo -pix_fmt rgb24|rgba -threads 1 pipe:1",
+  "files": [
+    {
+      "file": "none.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "encodedSha256": "ee110bdaefe03f22176785b3183edea029fb71e734e9bcbe52365bc7caed96dd",
+      "rasterSha256": "73216d1dfb941d8be790fd79e3d100777c69ea06c0f0dbdb609242e498f0c9a9",
+      "rasterBytes": 3145728
+    },
+    {
+      "file": "sub.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "encodedSha256": "e79dba8501218dfd62addf407eee993dcf759e9e3d8084b849f1ef346b12e1df",
+      "rasterSha256": "73216d1dfb941d8be790fd79e3d100777c69ea06c0f0dbdb609242e498f0c9a9",
+      "rasterBytes": 3145728
+    },
+    {
+      "file": "up.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "encodedSha256": "6f9e76a5bc120239595bc1b9cbc2918aa8705a27519fe1423bd35318747818df",
+      "rasterSha256": "73216d1dfb941d8be790fd79e3d100777c69ea06c0f0dbdb609242e498f0c9a9",
+      "rasterBytes": 3145728
+    },
+    {
+      "file": "avg.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "encodedSha256": "c92225655bf864e3cf74668949c672b6c961448779f66a6ff420fc775da03978",
+      "rasterSha256": "73216d1dfb941d8be790fd79e3d100777c69ea06c0f0dbdb609242e498f0c9a9",
+      "rasterBytes": 3145728
+    },
+    {
+      "file": "paeth.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "encodedSha256": "f569ac8af55a2e0cc382800dc913a6b9868b974b3b0d0e23e5f6b8207d975f46",
+      "rasterSha256": "73216d1dfb941d8be790fd79e3d100777c69ea06c0f0dbdb609242e498f0c9a9",
+      "rasterBytes": 3145728
+    },
+    {
+      "file": "mixed.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 3,
+      "encodedSha256": "6f9e76a5bc120239595bc1b9cbc2918aa8705a27519fe1423bd35318747818df",
+      "rasterSha256": "73216d1dfb941d8be790fd79e3d100777c69ea06c0f0dbdb609242e498f0c9a9",
+      "rasterBytes": 3145728
+    },
+    {
+      "file": "rgba.png",
+      "width": 1024,
+      "height": 1024,
+      "channels": 4,
+      "encodedSha256": "100ce8a082d91fed46aa6bf9453e277ad0da361c474e012fe702f818292e98aa",
+      "rasterSha256": "fdf10a22146eaa14a25f792d59894b97352f2ef65bf8e338b8778f57eb1e3b11",
+      "rasterBytes": 4194304
+    }
+  ]
+}
