@@ -94,7 +94,9 @@ for (const lineage of ['fresh', '014', 'configuration015', 'reservations015'] as
     const directory = await mkdtemp(join(tmpdir(), 'owned-migration-bridge-'));
     let db = await openMigrationTestDatabase(directory);
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '016',
+      );
       const prior: MigrationSource[] = sources
         .slice(0, 14)
         .map(({ version, sql }) => ({ version, sql }));
@@ -155,7 +157,9 @@ for (const [lineage, sql, missingTable] of [
   test(`bridge denies a partially removed ${lineage} without changing history`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '016',
+      );
       const prior = [...sources.slice(0, 14), { version: '015', sql }];
       await applyPostgresMigrations(connection(db), prior, () => 100);
       await db.exec(`DROP TABLE ${missingTable}`);
@@ -177,7 +181,9 @@ for (const [lineage, sql, missingTable] of [
 test('unrecognized015 bytes deny without changing data or accepting a fabricated checksum', async () => {
   const db = await openMigrationTestDatabase();
   try {
-    const sources = await loadPostgresMigrationSources();
+    const sources = (await loadPostgresMigrationSources()).filter(
+      (source) => source.version <= '016',
+    );
     const unknown = { version: '015', sql: `${originalReservations}\n-- unsupported history` };
     await applyPostgresMigrations(connection(db), [...sources.slice(0, 14), unknown], () => 100);
     await seedReservations(db);
@@ -199,7 +205,9 @@ test('unrecognized015 bytes deny without changing data or accepting a fabricated
 test('lost016 commit acknowledgment is resolved by history readback without repeating bridge SQL', async () => {
   const db = await openMigrationTestDatabase();
   try {
-    const sources = await loadPostgresMigrationSources();
+    const sources = (await loadPostgresMigrationSources()).filter(
+      (source) => source.version <= '016',
+    );
     await applyPostgresMigrations(connection(db), sources.slice(0, 14), () => 100);
     let lost = false;
     const underlying = connection(db);
@@ -240,7 +248,9 @@ test('lost016 commit acknowledgment is resolved by history readback without repe
 test('bridge SQL failure rolls back the missing family and preserves the original015 history', async () => {
   const db = await openMigrationTestDatabase();
   try {
-    const sources = await loadPostgresMigrationSources();
+    const sources = (await loadPostgresMigrationSources()).filter(
+      (source) => source.version <= '016',
+    );
     await applyPostgresMigrations(
       db,
       [...sources.slice(0, 14), { version: '015', sql: originalReservations }],
@@ -283,7 +293,9 @@ test('bridge SQL failure rolls back the missing family and preserves the origina
 test('a conflicting preexisting missing-family table denies the bridge without repairing or overwriting it', async () => {
   const db = await openMigrationTestDatabase();
   try {
-    const sources = await loadPostgresMigrationSources();
+    const sources = (await loadPostgresMigrationSources()).filter(
+      (source) => source.version <= '016',
+    );
     await applyPostgresMigrations(
       db,
       [...sources.slice(0, 14), { version: '015', sql: originalReservations }],
@@ -440,7 +452,9 @@ for (const [lineage, sql, defect, mutation] of incompatibleSchemas) {
   test(`${lineage} ${defect} denies016 with history/data unchanged`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '016',
+      );
       await applyPostgresMigrations(
         db,
         [...sources.slice(0, 14), { version: '015', sql }],
@@ -478,7 +492,9 @@ for (const [table, column] of [
   test(`already016 reopen rejects missing ${table}.${column} without editing applied history`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '016',
+      );
       await applyPostgresMigrations(db, sources, () => 100);
       await db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
       const before = (await history(db)).rows;
@@ -519,7 +535,9 @@ for (const [lineage, sql, equivalent] of [
   test(`${lineage} equivalent catalog names/operators/casts/order remain compatible`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '016',
+      );
       await applyPostgresMigrations(
         db,
         [...sources.slice(0, 14), { version: '015', sql }],
@@ -543,7 +561,9 @@ for (const [sql, table, column] of [
   test(`post-DDL missing ${table}.${column} rolls back016 and its newly created family`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '016',
+      );
       await applyPostgresMigrations(
         db,
         [...sources.slice(0, 14), { version: '015', sql }],
@@ -587,7 +607,9 @@ for (const [sql, table, column] of [
 }
 
 test('public runner rejects caller-added historical authority before touching storage', async () => {
-  const sources = await loadPostgresMigrationSources();
+  const sources = (await loadPostgresMigrationSources()).filter(
+    (source) => source.version <= '016',
+  );
   let touched = false;
   const noStorage: MigrationConnection = {
     transaction: async () => {
