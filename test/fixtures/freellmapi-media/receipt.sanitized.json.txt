@@ -1,0 +1,70 @@
+{
+  "rowCount": 57,
+  "searchModelCount": 8,
+  "searchCredentialCount": 9,
+  "sha256": "7b0179355f85f92476b23e4bab2025c32fead2162144ed14bf4f6496c80a65ec",
+  "sourceRevision": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "sourceFiles": [
+    {
+      "path": "server/src/services/media.ts",
+      "sha256": "d1c39823b37f3b21d8c7917e7981397d5f961300bac2cbcb5d00ebff02881f5f"
+    },
+    {
+      "path": "server/src/services/search.ts",
+      "sha256": "c6db90b1ec62a6439cd5542d95f74b110929a4f01df99ca1f0e0dc64f45a59e5"
+    },
+    {
+      "path": "server/src/services/provider-credential.ts",
+      "sha256": "eafbf77a5694eac8db873db63b271a9efdfb795ff5bb85d5ed0b27dfbcc1a47b"
+    },
+    {
+      "path": "server/src/services/catalog-sync.ts",
+      "sha256": "6527875f3a0f93ddea7085a2d03bef150cc880fc0066a7045d9a240eb515274e"
+    },
+    {
+      "path": "server/src/lib/search-platforms.ts",
+      "sha256": "cb437ced2431561159160af80e4e04affd3fa85d7dd5ccb915a07e699e0d8e8e"
+    },
+    {
+      "path": "server/src/routes/media.ts",
+      "sha256": "4b98ef5ecf7c1e2b3a929569077fa783ecbcd179649e43a4d19bc15024d95da6"
+    },
+    {
+      "path": "server/src/routes/search.ts",
+      "sha256": "a428af7ba8738ab81d1b17d4434d54fc0dfd3797efa71044118d83d419ee4dd0"
+    },
+    {
+      "path": "server/src/services/media-freetts.ts",
+      "sha256": "c8c3c22abd0d4a449f8dc97f5e03dd4d4a97c1bea5ef0432bba71af40e62becc"
+    },
+    {
+      "path": "server/src/services/media-google-live.ts",
+      "sha256": "08e015843c3e16ff618b7749f37ddc96bafe01bce1efd3319bca512b8f4959d0"
+    },
+    {
+      "path": "server/src/services/media-rime.ts",
+      "sha256": "112bf7501bb023d1cb39d3ee5056d59f5f7fa868347f397963caf73261777c14"
+    },
+    {
+      "path": "server/src/services/media-solaria.ts",
+      "sha256": "9be5b7a3ff996b8ae05fd945b925db18c11d40cf003e8f987ce13349bb819479"
+    },
+    {
+      "path": "server/src/services/media-varosity.ts",
+      "sha256": "53ec672333afad2e1c25232127d0549b1549c5b3f7b1abeaca276fc31e3ddc43"
+    },
+    {
+      "path": "server/src/services/media-voice-gateways.ts",
+      "sha256": "5b0cf7c2ea0cd1e26780ae2ac74869f918e42b585b0eee082d347a0a691fec36"
+    }
+  ],
+  "scan": {
+    "knownCredentialRows": 68,
+    "matches": 0,
+    "documentedPublicSentinelExcluded": true,
+    "urlsExported": 0
+  },
+  "endpointScopeStates": {
+    "empty": 57
+  }
+}
