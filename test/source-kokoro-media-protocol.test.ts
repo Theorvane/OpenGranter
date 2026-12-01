@@ -344,3 +344,27 @@ test('Unicode case folding cannot widen the exact source artifact path allowlist
     InvalidKokoroMediaProtocol,
   );
 });
+
+test('source ASCII scheme-host/path/extension/hex case behavior is intentional, not literal lowercase', () => {
+  const capture = captureKokoroSpeechRequest(evidence, profile(), input);
+  const upper = 'ABCDEF00-ABCD-4000-8000-ABCDEF000001';
+  const cases = [
+    ['HTTPS://API.FREE.AI/static/outputs/00000000-0000-4000-8000-000000000001.wav', url],
+    [
+      url.replace('/static/outputs/', '/STATIC/OUTPUTS/'),
+      url.replace('/static/outputs/', '/STATIC/OUTPUTS/'),
+    ],
+    [url.replace('.wav', '.WAV'), url.replace('.wav', '.WAV')],
+    [
+      `HTTPS://API.FREE.AI:443/STATIC/OUTPUTS/${upper}.WAV`,
+      `https://api.free.ai/STATIC/OUTPUTS/${upper}.WAV`,
+    ],
+  ] as const;
+  for (const [nativeUrl, expected] of cases) {
+    const result = decodeKokoroSpeechMetadata(capture, json({ audio_url: nativeUrl }));
+    assert.equal(result.state, 'unfetched-artifact');
+    if (result.state !== 'unfetched-artifact') assert.fail();
+    assert.equal(result.artifact.url, expected);
+    assert.equal(result.artifact.state, 'unfetched-untrusted-data');
+  }
+});
