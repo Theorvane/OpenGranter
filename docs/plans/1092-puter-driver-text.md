@@ -1,0 +1,37 @@
+# Puter bounded driver text source proposals
+
+## Issue and problem
+
+- Issue #1092 / THE-104, parent THE-82/THE-55. Narrow GitHub duplicate search returned none; full parent/current Linear context read. Existing sole adapter owner, separate feat/1092-puter-driver-text branch from personally API-verified current canonical bfe14a84. Frozen1091/ff13 and1089/b6 plus earlier candidates stay unchanged with CI/fix ownership retained.
+- Exact sanitized public MIT cd65d648 providers/puter.ts original/export SHA25604b668288b268e515676decd3396625b832bcaa46e8b7d209328dbc24c060c76 was author matched to manifest. Its41 static alias/wire literals were parsed as JSON data, never executed. Actual corrected source matrix has ZERO Puter catalog models and separate credential-row-62. No invented model source IDs, NULL source-key rows, catalog signing authority, key assignment or readiness follows from the static map.
+
+## Scope and expected behavior
+
+- source-puter-driver-text-v1 is a PURE source-derived nonstream text codec. An explicit client alias/static source alias selects one of41 exact source wire literals as an administrator PROPOSAL ONLY. All68 opaque credential namespaces/63 platforms/source flags/six custom identities remain inactive; source catalog absence remains explicit. Wire provider prefixes are not final-provider IAM mappings. There is no profile-rank/observed-traffic linkage for absent model rows.
+- Fixed source protocol metadata POST https://api.puter.com/drivers/call and HEADER NAMES ONLY Authorization/Content-Type. Exact interface:puter-chat-completion/driver:ai-chat/method:complete, args model/messages/stream:false/normalize:true/refusalFallback:false and explicit max_tokens, optional exact stop. Source sampling/tools/stream/richer content/history intent unsupported in this first facet must DENY, not silently disappear. No source default output/90-second timeout widening or metering/key-validation probe.
+- Full normalized text history/caller options/serialized input/wire/UTF8/JSON/depth/node/output/projection bounds. Supplied root versus result envelope must be unambiguous; reject native errors and nonnull usageDetails.fallbackModel/substituted completions without rescuing a requested model. Source string or all-text-object content arrays may normalize without dropping mixed/unknown blocks; malformed/empty text and unsupported finish forms deny. Missing/null finish remains unknown, never fabricated stop.
+- Optional returned native identity must match exact proposed wire literal; its absence remains request-bound, not actual execution/final-provider proof. Known prompt/completion usage observations absent/null/empty/partial/reported-zero stay distinct; do not copy source zero defaults or derive a bill. No completion/quality/money/free entitlement or model current-availability claim.
+- No network/DNS/credentials/refs/resolver/issuer/trust/ports/invoker, actual cancellation/reservations/mandatory audit/accounting, IAM/approval/health/quota or held Backend bridge/importer017 recovery. Hashes/private identities constrain codec data context only, not HMAC/admission provenance.
+
+## Design
+
+- One provider-local module/test/contract with source-derived secret-free static-map+68-row evidence and explicit empty catalog model list. Preserve raw source inventory identities; proposed alias/version is separate from actual catalog binding.
+- Same-path rawJSON2e7c24bd/blob3a179fe8 and transitive media4dcca989/blob a5656885 VERBATIM from unmerged1077 dochead6898; MIT retained, no packages/shared types edits. Their separate approvals are not inherited. Source original/export/author full checks/producer scan claims stay attributed.
+- Strict first facet rather than source arbitrary-content coercion, fake signed-catalog resolution or source error/usage defaults. Root/result exclusivity and substitution denials are destination safeguards. Broader source streaming/reasoning/sampling and authentic catalog/invocation integration remain explicit gaps.
+- Update contract/acceptance/OpenRouter limitations; no public API/discovery or settled domain authority changes, so no new glossary/ADR decision. Rollback removes the unintegrated codec only.
+
+## TDD plan
+
+- Plan precedes code. Write41 exact native-body/static-proposal/zero-catalog tests and strict native envelope/content/substitution/unknown usage cases, run meaningful missing-new-module RED after verbatim dependency restoration, implement smallest codec then GREEN.
+- Additional serialization bounds, unsupported intent, Unicode/duplicate raw JSON, depth/node/output/error/usage/finish/forgery/immutability/zero-contact and all68 inventory preservation cases. Any production correction needs a meaningful prior failing regression; setup/fixture mistakes are not production bug claims.
+- Scoped GREEN/strict/Biome/planning then complete Node22 npm run check with prelaunch hashes. Independent review and hosted CI are separate pending evidence; no old-head/approval transfer or broad rerun without change/failure.
+
+## Delivery
+
+- Next frozen functional PR/head/base for coordinator-exclusive review; retain CI/fix ownership and all prior protected heads/stash. No merge/deploy/live/activation authority. FullTHE82/THE55 remain active; zero catalog linkage, native current validity, real credential binding, richer facets and held runtime authority/invoker/accounting/cancellation remain unsolved.
+
+## Verification evidence
+
+- Actual missing-new-module RED after verbatim dependencies (`/tmp/the55-1092-red.log`) preceded first3 and final12 focused GREEN (`/tmp/the55-1092-first-green.log`, `/tmp/the55-1092-expanded.log`). All41 source wire proposals are tested with exact body flags and no source catalog model IDs manufactured. Additional already-denied controls are not production bug fixes.
+- Author Node22 complete npm run check:11039 total/11033PASS/0FAIL/6SKIP, strict typecheck/Biome(existing baseline diagnostics)/planning/all6 pinned OpenRouter schemas PASS (`/tmp/the55-1092-fullcheck.log`). Five PRELAUNCH implementation/test/dependency/fixture hashes matched afterward; no source/test changes during the check.
+- Fixture2ff52467 preserves41 static map entries/empty source catalog list/all68 inactive credential rows, with no credential values or source model aliases invented. [Contract](../../contracts/puter-driver-text.md), [acceptance](../acceptance.md), [compatibility](../openrouter-compatibility.md) retain exact scope/gaps. Hosted CI and coordinator-exclusive independent review are separate pending gates; no inherited approval/full parity claim.
