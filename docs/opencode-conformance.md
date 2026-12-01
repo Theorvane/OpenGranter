@@ -29,6 +29,14 @@ state and loopback sockets are cleaned up. Default CI skips this explicit gate
 unless `OPENGRANTER_OPENCODE` is supplied; hosted ordinary checks are not evidence
 of installed OpenCode execution.
 
+This targeted24-case command selects tests in test/postgres-owned-gateway.test.ts.
+It is separate from npm run compatibility:opencode, whose98 managed/delegated
+probes use scripts/conformance-opencode.ts and the fixtures described below.
+For independent execution of the #1035 owned acceptance, use the targeted command
+above; the separate98-probe inventory does not exercise the owned composition.
+Neither a partial98-probe run nor the owned24-case result certifies the other
+suite. See the plan's exact command, retained log digest and captured TAP summary.
+
 The 24 cases cover two bases × two transport choices × six modes: successful
 text, Default Deny, explicit model Deny, transport-provider Deny, final-provider
 Deny, and required completion-audit failure. The client renders `hello` and a
