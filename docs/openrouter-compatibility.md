@@ -1409,3 +1409,5 @@ Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the aut
 ## Offline Brave/SerpSearch GET subset (#1066 / THE-91)
 
 Pure historical GET framing/parser coverage adds no external search/chat endpoint or compatible stream/tool changes. Source target/query/header metadata and result links never grant routing approval, credential selection or URL following; mandatory IAM/limits/audit/accounting/cancellation remain held integration. Synthetic conformance includes exact percentencoding and response bounds, generated-rank provenance, unknown usage and no fetch. Full provider/search/OpenRouter compatibility and live validity remain unestablished. See [contract](../contracts/source-search-get-protocol.md).
+
+Result URLs require explicit nonempty HTTP(S) authority before URL parsing. Authority-less or raw-backslash normalization and userinfo markers reject; valid encoded path/query data remains unfetched and unchanged. This is display-data validation, not route authorization or a transport SSRF guarantee.

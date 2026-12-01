@@ -283,3 +283,53 @@ test('immutable exact captures reject clones/deserialization, preserve profile/r
   );
   assert.equal(accessed, 0);
 });
+
+for (const url of ['https:example.invalid/path', 'https:/example.invalid/path']) {
+  test(`review6135109229 rejects authority-less URL ${url}`, () => {
+    invalid(() => decodeSourceSearchGetResponse(capture(), web([{ ...hit, url }])));
+  });
+}
+
+test('explicit authority syntax rejects slash, backslash, userinfo and control normalization ambiguities', () => {
+  for (const url of [
+    'https:///example.invalid/path',
+    'https:////example.invalid/path',
+    String.raw`https:\\example.invalid/path`,
+    String.raw`https://example.invalid\path`,
+    String.raw`https://example.invalid/path\more`,
+    'https://@example.invalid/path',
+    'https://example.invalid%2F.evil.invalid/path',
+    'https://example.invalid%5C.evil.invalid/path',
+    ' https://example.invalid/',
+    'https://example.invalid/ ',
+    'https://example.invalid/\tpath',
+  ])
+    invalid(() => decodeSourceSearchGetResponse(capture(), web([{ ...hit, url }])));
+});
+
+test('explicit authorities preserve valid ports, IPv6, Unicode and encoded path/query data without fetching', () => {
+  const original = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = () => {
+    fetched++;
+    throw new Error('No network allowed');
+  };
+  try {
+    for (const url of [
+      'https://example.invalid/path?x=1#anchor',
+      'HTTP://example.invalid:8080/%2F%5C?encoded=%20%2F%5C',
+      'http://127.0.0.1/private',
+      'https://[::1]:8443/path',
+      'https://例え.テスト/path',
+      'https://example.invalid/?link=https%3A%2F%2Fexample.invalid%2Fx',
+      'https://example.invalid/%252f%255c',
+    ]) {
+      const result = decodeSourceSearchGetResponse(capture(), web([{ ...hit, url }]));
+      assert.equal(result.results[0]?.url, url);
+      assert.equal(result.links, 'unfetched-untrusted-data');
+    }
+    assert.equal(fetched, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

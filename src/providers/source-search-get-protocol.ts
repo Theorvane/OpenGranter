@@ -302,6 +302,10 @@ export function decodeSourceSearchGetResponse(
         })
       )
         return fail();
+      // WHATWG URL accepts authority-less HTTP spellings and treats raw
+      // backslashes as slashes. Validate URI authority syntax before parsing.
+      const authority = /^https?:\/\/([^/?#]+)/iu.exec(url)?.[1];
+      if (!authority || authority.includes('@') || url.includes('\\')) return fail();
       const parsed = new URL(url);
       if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password)
         return fail();
