@@ -393,3 +393,68 @@ test('serialized wire byte boundaries include Unicode expansion and cannot be re
     ),
   );
 });
+
+function authorityResult(url: string) {
+  const capture = captureSourceSearchRequest(captureSourceMediaEvidence(bytes), profile, input);
+  return decodeSourceSearchResponse(
+    capture,
+    Buffer.from(
+      JSON.stringify({ results: [{ title: 'Synthetic authority', url, content: 'Synthetic' }] }),
+    ),
+  );
+}
+for (const url of ['https:example.invalid/path', 'https:/example.invalid/path']) {
+  test(`author observation rejects authority-less JSON result ${url}`, () => {
+    assert.throws(() => authorityResult(url), {
+      name: 'InvalidSourceSearchProtocol',
+      message: 'Invalid source search protocol',
+    });
+  });
+}
+
+test('JSON result authority parsing rejects slash, backslash, userinfo and control normalization ambiguities', () => {
+  for (const url of [
+    'https:///example.invalid/path',
+    'https:////example.invalid/path',
+    String.raw`https:\\example.invalid/path`,
+    String.raw`https://example.invalid\path`,
+    String.raw`https://example.invalid/path\more`,
+    'https://@example.invalid/path',
+    'https://example.invalid%2F.evil.invalid/path',
+    'https://example.invalid%5C.evil.invalid/path',
+    ' https://example.invalid/',
+    'https://example.invalid/ ',
+    'https://example.invalid/\tpath',
+  ])
+    assert.throws(() => authorityResult(url), {
+      name: 'InvalidSourceSearchProtocol',
+      message: 'Invalid source search protocol',
+    });
+});
+
+test('JSON result explicit authorities preserve ports, IPv6, Unicode and encoded data without fetching', () => {
+  const original = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = () => {
+    fetched++;
+    throw new Error('No network allowed');
+  };
+  try {
+    for (const url of [
+      'https://example.invalid/path?x=1#anchor',
+      'HTTP://example.invalid:8080/%2F%5C?encoded=%20%2F%5C',
+      'http://127.0.0.1/private',
+      'https://[::1]:8443/path',
+      'https://例え.テスト/path',
+      'https://example.invalid/?link=https%3A%2F%2Fexample.invalid%2Fx',
+      'https://example.invalid/%252f%255c',
+    ]) {
+      const result = authorityResult(url);
+      assert.equal(result.results[0]?.url, url);
+      assert.equal(result.links, 'unfetched-untrusted-data');
+    }
+    assert.equal(fetched, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

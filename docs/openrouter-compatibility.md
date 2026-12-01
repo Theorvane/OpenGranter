@@ -1408,3 +1408,5 @@ Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the aut
 ## Source search JSON codecs (1060)
 
 Provider-local source evidence and three pure search codecs do not expose an external search API, proxy result links, register endpoints or expand OpenRouter-compatible gateway support. Source engine/credential flags, fixed endpoint metadata and parser fingerprints never grant routing or satisfy held approval/accounting integration. Unknown usage, unmeasured billing, unsupported native/richer facets and the remaining family/media/decision backlog remain explicit. See [contract](../contracts/source-search-json-protocol.md) and [plan](plans/1060-source-search-codecs.md).
+
+Result URLs require explicit nonempty HTTP(S) authority before URL parsing; authority-less and raw-backslash normalization or userinfo markers reject. Valid encoded path/query data remains unchanged and unfetched. This parser correction adds no route authorization, DNS/HTTP work or transport SSRF guarantee; the evidence helper and helper-only downstream code are unchanged.

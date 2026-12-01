@@ -275,6 +275,10 @@ export function decodeSourceSearchResponse(
         url = text(row.url);
       if (!url) continue;
       if (url.length > profile.bounds.maxUrlCharacters || /[\s\p{Cc}]/u.test(url)) return fail();
+      // WHATWG URL normalizes missing authorities and raw backslashes.
+      // Require explicit URI authority syntax before accepting display data.
+      const authority = /^https?:\/\/([^/?#]+)/iu.exec(url)?.[1];
+      if (!authority || authority.includes('@') || url.includes('\\')) return fail();
       const parsed = new URL(url);
       if (
         !['http:', 'https:'].includes(parsed.protocol) ||

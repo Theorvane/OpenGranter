@@ -34,6 +34,8 @@ Only Tavily's finite native score is preserved as scoreSource:provider. Missing 
 
 All result URLs/snippets are **unfetched untrusted data**, never approved outbound targets. The parser performs no DNS, probe, follow, browser execution or fetch, including for private-address links; safe HTTP(S) URI structure does not make a link trusted. A caller must not repurpose these links as approved fetch destinations. Text is returned as data, never executed/rendered as HTML by these modules.
 
+Require explicit case-insensitive http:// or https:// and nonempty authority before URL parsing. Reject authority-less slash normalization, raw backslashes and any authority userinfo marker, including an empty username. Valid explicit ports, IPv6, Unicode hosts and encoded path/query values remain unfetched data and are preserved without decoding them as destinations. The evidence helper is unchanged by this JSON-codec correction; helper-only downstream dependencies do not import the affected module.
+
 ## Usage and held invocation boundaries
 
 Usage is explicitly unknown. Source query-length token estimates, credit heuristics, cooldown/error-body parsing, key rotation, fallback and validation probes are not copied. Provider spend, current rates/free entitlement, settlement/invoice correlation and a live budget are unestablished. No upstream call or ledger use occurred.
