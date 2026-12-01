@@ -69,7 +69,7 @@ export function previewGemini35Text(input: unknown) {
       contents,
       generationConfig: {
         maxOutputTokens: request.max_output_tokens,
-        thinkingConfig: { thinkingLevel: level },
+        thinkingConfig: { thinkingLevel: level.toUpperCase() },
       },
     },
   };

@@ -46,7 +46,7 @@ test('preview converts plain system/history to fixed native API with minimal thi
       { role: 'model', parts: [{ text: 'Hello' }] },
       { role: 'user', parts: [{ text: 'Bye' }] },
     ],
-    generationConfig: { maxOutputTokens: 128, thinkingConfig: { thinkingLevel: 'minimal' } },
+    generationConfig: { maxOutputTokens: 128, thinkingConfig: { thinkingLevel: 'MINIMAL' } },
   });
 });
 for (const level of ['minimal', 'low', 'medium', 'high'])
@@ -54,7 +54,7 @@ for (const level of ['minimal', 'low', 'medium', 'high'])
     assert.equal(
       previewGemini35Text({ ...request, reasoning_effort: level }).body.generationConfig
         .thinkingConfig.thinkingLevel,
-      level,
+      level.toUpperCase(),
     );
   });
 for (const field of [
