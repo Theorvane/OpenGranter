@@ -115,70 +115,156 @@ for (const base of ['/v1', '/api/v1']) {
         await f.close();
       }
     });
-  test(`owned Gemini signed stream cancellation ${base}`, { timeout: 15000 }, async () => {
+  test(`owned Gemini signed stream cancellation ${base}`, { timeout: 60000 }, async (context) => {
     const f = await fixture({ functions: true, stream: true });
     try {
-      let cancelled = false;
-      f.setFetcher(async (url, init) => {
-        f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-        const event = {
-          responseId: 'fixture',
-          modelVersion: 'gemini-fixture',
-          candidates: [
-            {
-              index: 0,
-              content: {
-                role: 'model',
-                parts: [
-                  {
-                    functionCall: { id: 'prior', name: 'weather', args: {} },
-                    thoughtSignature: signature,
+      // Migration/setup has its own outer budget; bound the actual operation separately.
+      await context.test(
+        'cancel delivered signed call and persist uncertainty',
+        { timeout: 15000 },
+        async () => {
+          let cancelled = false;
+          f.setFetcher(async (url, init) => {
+            f.contacts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+            const event = {
+              responseId: 'fixture',
+              modelVersion: 'gemini-fixture',
+              candidates: [
+                {
+                  index: 0,
+                  content: {
+                    role: 'model',
+                    parts: [
+                      {
+                        functionCall: { id: 'prior', name: 'weather', args: {} },
+                        thoughtSignature: signature,
+                      },
+                    ],
                   },
-                ],
-              },
-            },
-          ],
-        };
-        return new Response(
-          new ReadableStream({
-            start(c) {
-              c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
-            },
-            cancel() {
-              cancelled = true;
-            },
-          }),
-          { headers: { 'content-type': 'text/event-stream' } },
-        );
-      });
-      const cancellation = new AbortController();
-      const response = await f.call(
-        `${base}/chat/completions`,
-        { ...startBody(), stream: true },
-        cancellation.signal,
+                },
+              ],
+            };
+            return new Response(
+              new ReadableStream({
+                start(c) {
+                  c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+                },
+                cancel() {
+                  cancelled = true;
+                },
+              }),
+              { headers: { 'content-type': 'text/event-stream' } },
+            );
+          });
+          const cancellation = new AbortController();
+          const response = await f.call(
+            `${base}/chat/completions`,
+            { ...startBody(), stream: true },
+            cancellation.signal,
+          );
+          const reader = response.body?.getReader();
+          assert.ok(reader);
+          assert.match(new TextDecoder().decode((await reader.read()).value), /weather/);
+          cancellation.abort();
+          await reader.cancel().catch(() => {});
+          for (
+            let i = 0;
+            i < 100 && !(await f.db.query('SELECT record FROM usage_records')).rows.length;
+            i++
+          )
+            await delay(10);
+          const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+            record: {
+              requestId: string;
+              attemptId: string;
+              outcome: string;
+              possiblyBilled: boolean;
+              usage: unknown;
+            };
+          }[];
+          assert.equal(rows.length, 1);
+          assert.equal(rows[0]?.record.requestId, 'request-1');
+          assert.equal(rows[0]?.record.attemptId, 'request-1/managed/1');
+          assert.equal(rows[0]?.record.outcome, 'unknown');
+          assert.equal(rows[0]?.record.possiblyBilled, true);
+          assert.deepEqual(rows[0]?.record.usage, {
+            status: 'missing',
+            promptTokens: null,
+            completionTokens: null,
+            totalTokens: null,
+          });
+          for (
+            let i = 0;
+            i < 100 &&
+            (
+              await f.db.query(
+                'SELECT request_id FROM routing_reservations WHERE owner_token IS NOT NULL',
+              )
+            ).rows.length;
+            i++
+          )
+            await delay(10);
+          await assertLifecycle(f, ['request-1']);
+          assert.equal(f.contacts.length, 1);
+          assert.equal(cancelled, true);
+        },
       );
-      const reader = response.body?.getReader();
-      assert.ok(reader);
-      assert.match(new TextDecoder().decode((await reader.read()).value), /weather/);
-      cancellation.abort();
-      await reader.cancel().catch(() => {});
-      for (
-        let i = 0;
-        i < 100 && !(await f.db.query('SELECT record FROM usage_records')).rows.length;
-        i++
-      )
-        await delay(10);
-      const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
-        record: { outcome: string };
-      }[];
-      assert.equal(rows.length, 1);
-      assert.equal(rows[0]?.record.outcome, 'unknown');
-      assert.equal(f.contacts.length, 1);
-      assert.equal(cancelled, true);
     } finally {
       await f.close();
     }
   });
+}
+async function assertLifecycle(f: Awaited<ReturnType<typeof fixture>>, requestIds: string[]) {
+  assert.deepEqual(
+    (
+      await f.db.query(
+        'SELECT request_id,owner_token FROM routing_reservations ORDER BY request_id',
+      )
+    ).rows,
+    requestIds.map((request_id) => ({ request_id, owner_token: null })),
+  );
+  // Reported tokens are not billing evidence: retain the contacted liability,
+  // close execution authority and release only each untouched fallback candidate.
+  assert.deepEqual(
+    (
+      await f.db.query(
+        'SELECT request_id,candidate_id,attempt_id,handed_off,allow_fallback,liability::text,debit::text FROM routing_reservation_attempts ORDER BY request_id,candidate_id',
+      )
+    ).rows,
+    requestIds.flatMap((request_id) => [
+      {
+        request_id,
+        candidate_id: 'direct-slot',
+        attempt_id: `${request_id}/managed/1`,
+        handed_off: true,
+        allow_fallback: false,
+        liability: '2',
+        debit: null,
+      },
+      {
+        request_id,
+        candidate_id: 'router-slot',
+        attempt_id: null,
+        handed_off: false,
+        allow_fallback: false,
+        liability: '3',
+        debit: '0',
+      },
+    ]),
+  );
+  assert.deepEqual(
+    (
+      await f.db.query(
+        "SELECT request_id,details->>'action' AS action,details->>'attemptId' AS attempt_id FROM gateway_audit_events WHERE kind='reservation' ORDER BY event_id",
+      )
+    ).rows,
+    requestIds.flatMap((request_id) => [
+      { request_id, action: 'admitted', attempt_id: null },
+      { request_id, action: 'intent', attempt_id: `${request_id}/managed/1` },
+      { request_id, action: 'handoff', attempt_id: `${request_id}/managed/1` },
+      { request_id, action: 'completed', attempt_id: null },
+    ]),
+  );
 }
 function install(f: Awaited<ReturnType<typeof fixture>>, stream: boolean) {
   f.setFetcher(async (url, init) => {
@@ -244,17 +330,29 @@ for (const base of ['/v1', '/api/v1'])
         assert.equal(next.status, 200);
         const result = await next.text();
         assert.match(result, /SYNTHETIC ANSWER/);
+        if (stream) assert.match(result, /\[DONE\]/);
         assert.equal(f.contacts.length, 2);
         assert.deepEqual(f.secrets, ['secret:direct', 'secret:direct']);
-        const usage = (await f.db.query('SELECT record FROM usage_records')).rows as {
-          record: { outcome: string };
-        }[];
-        assert.equal(usage.length, 2);
-        assert.ok(usage.every((r) => r.record.outcome === 'succeeded'));
-        assert.equal(
-          (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
-          2,
+        const usage = (await f.db.query('SELECT record FROM usage_records ORDER BY request_id'))
+          .rows;
+        assert.deepEqual(
+          (
+            await f.db.query(
+              "SELECT request_id,attempt_id,record->>'requestId' AS record_request_id,record->>'attemptId' AS record_attempt_id,record->>'outcome' AS outcome,record->>'selectedCandidateId' AS candidate_id,record->'usage' AS usage,record->'upstreamBilledCost' AS billed FROM usage_records ORDER BY request_id",
+            )
+          ).rows,
+          ['request-1', 'request-2'].map((request_id) => ({
+            request_id,
+            attempt_id: `${request_id}/managed/1`,
+            record_request_id: request_id,
+            record_attempt_id: `${request_id}/managed/1`,
+            outcome: 'succeeded',
+            candidate_id: 'direct-slot',
+            usage: { status: 'reported', promptTokens: 2, completionTokens: 3, totalTokens: 5 },
+            billed: null,
+          })),
         );
+        await assertLifecycle(f, ['request-1', 'request-2']);
         const audit = JSON.stringify({
           audit: (await f.db.query('SELECT * FROM gateway_audit_events')).rows,
           usage,

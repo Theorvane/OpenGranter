@@ -34,9 +34,18 @@
 - Main/overlap and final diff checks are required. Main drift may require narrow integration, never changes to another owner's branch.
 - Risks: synthetic local fixtures do not certify installed PostgreSQL, external clients, live providers or operational provisioning. Rollback removes only these docs/tests.
 
-## Author verification
+## Initial author verification
 
 - Node 22.23.2, migrated PGlite and injected upstream fetches: prior probe 28/28 PASS; permanent focused suite 32/32 PASS, zero skips/failures/cancellations.
 - Type checking, focused Biome checks, planning/link/contract/fixture-secret checks PASS.
 - Initial full-check attempt encountered five existing Codex-auth failures because macOS `TMPDIR` used the noncanonical `/var` symlink; the security boundary rejects that path. Stopped that attempt and reran with command-local `TMPDIR=/private/tmp`. Isolated Codex-auth rerun: 13 PASS / 2 existing conditional skips / zero failures. No runtime/test expectations were weakened for this environment issue.
 - Full canonical check, hosted checks and independent review are pending; report each separately before merge readiness. No production RED/GREEN is claimed.
+
+## Independent review follow-up
+
+- Review of da6a3e13871570982d164c0873d64b4bc8a14e9b reproduced setup-inclusive cancellation timeouts under load (30 passed / 2 cancelled; isolated cancellation 2/2) and requested stronger accounting assertions. This is independent evidence, separate from the author's initial 32/32 pass.
+- Give fixture migration/setup a bounded 60-second outer test and run cancellation itself in a separate 15-second child-test budget. Preserve bounded waiting and all cancellation expectations.
+- Assert exact SQL-visible successful 2/3/5 usage, request/attempt identity, absent billed-cost evidence, closed execution authority, contacted liability retention, untouched fallback release and mandatory reservation audit actions. Cancellation additionally requires missing/null usage and possible billing, never zero counters or an invented settled bill.
+- Old-head hosted push Checks run46572047991 passed 11059 total / 11058 pass / 1 conditional skip / zero failures; Container run46572048003 passed. These results do not validate this follow-up head.
+- Default local full-run retries encountered unrelated existing service readiness/shutdown deadlines during concurrent host suites; those four exact lifecycle cases passed 4/4 in isolation. A reduced-concurrency full run was stopped to apply these review findings; no completed local full PASS is claimed yet.
+- Follow-up author focused suite: 34/34 PASS (32 outer cases plus two separately bounded cancellation operations), zero skips/failures/cancellations. Initial accounting assertions used the incorrect fixture label `complete`; corrected to the existing `reported` usage contract before this green run. This is no production RED/GREEN claim. Strict typecheck, focused Biome and planning checks PASS; final canonical full check is running.
