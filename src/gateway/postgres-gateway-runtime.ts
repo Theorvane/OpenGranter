@@ -10,6 +10,10 @@ import { createNodePostgresDirectChatServer } from './node-postgres-chat-server.
 import { createNodePostgresDualRouteChatServer } from './node-postgres-dual-chat-server.ts';
 import { createNodeRequestServer } from './node-request-server.ts';
 import type { PostgresDualRouteChatHandlerPorts } from './postgres-dual-chat-handler.ts';
+import {
+  createPostgresOwnedChatHandler,
+  type PostgresOwnedChatHandlerPorts,
+} from './postgres-owned-chat-handler.ts';
 import { createPostgresSsoAuditHistoryHandler } from './postgres-sso-audit-history-http.ts';
 import {
   createPostgresSsoCanonicalReviewServer,
@@ -38,6 +42,31 @@ export interface PostgresGatewayRuntimePorts
 export interface PostgresDualRouteGatewayRuntimePorts
   extends Omit<PostgresDualRouteChatHandlerPorts, 'client'>,
     GatewayRuntimeInfrastructure {}
+
+export interface PostgresOwnedRoutingGatewayRuntimePorts
+  extends Omit<PostgresOwnedChatHandlerPorts, 'connection'>,
+    GatewayRuntimeInfrastructure {}
+
+/** Explicit owned routing; never inferred from publication or bootstrap contents. */
+export async function startPostgresOwnedRoutingGateway(
+  ports: PostgresOwnedRoutingGatewayRuntimePorts,
+) {
+  return startOwnedPostgresGateway(ports, async (connection) =>
+    createNodeRequestServer(
+      createPostgresOwnedChatHandler({
+        connection,
+        now: ports.now,
+        newRequestId: ports.newRequestId,
+        loadRuntimeApproval: ports.loadRuntimeApproval,
+        readHealth: ports.readHealth,
+        bindingKey: ports.bindingKey,
+        resolveSecret: ports.resolveSecret,
+        resolveEvidence: ports.resolveEvidence,
+        ...(ports.fetcher === undefined ? {} : { fetcher: ports.fetcher }),
+      }),
+    ),
+  );
+}
 
 export interface PostgresSsoManagementRuntimePorts
   extends Omit<Parameters<typeof createPostgresRfc9068SsoManagementServer>[0], 'client'>,

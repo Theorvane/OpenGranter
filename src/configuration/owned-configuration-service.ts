@@ -41,6 +41,8 @@ export interface ConfigurationResult {
     readonly configuration?: OwnedConfiguration;
     readonly provenance?: Provenance | null;
     readonly registry?: ApprovedConfigurationRegistry;
+    readonly revisions?: readonly { readonly revision: number; readonly createdAtMs: number }[];
+    readonly nextCursor?: string | null;
   };
 }
 interface ExecuteInput {
@@ -53,6 +55,11 @@ interface ExecuteInput {
 const readSchema = z.union([
   z.strictObject({ revision: revisionNumber.nullable() }),
   z.strictObject({ view: z.literal('approved-registry') }),
+  z.strictObject({
+    view: z.literal('revisions'),
+    limit: z.number().int().min(1).max(50),
+    cursor: z.string().max(64).nullable(),
+  }),
 ]);
 const publishSchema = z.strictObject({
   revision: revisionNumber,
@@ -296,6 +303,46 @@ export function createOwnedConfigurationService(ports: {
             if (input.operation === 'read') {
               const parsed = readSchema.safeParse(payload);
               if (!parsed.success) throw new InvalidOwnedConfiguration();
+              if ('view' in parsed.data && parsed.data.view === 'revisions') {
+                const { limit, cursor } = parsed.data;
+                let before: number | null = null;
+                if (cursor !== null) {
+                  const match = /^v1:([1-9][0-9]?):([1-9][0-9]*)$/u.exec(cursor);
+                  const anchor = Number(match?.[2]);
+                  if (!match || Number(match[1]) !== limit || !Number.isSafeInteger(anchor))
+                    throw new InvalidOwnedConfiguration();
+                  const existing = await tx.query(
+                    'SELECT revision_id FROM owned_configuration_revisions WHERE revision_id=$1',
+                    [anchor],
+                  );
+                  if (
+                    existing.rows.length !== 1 ||
+                    integer(object(existing.rows[0]).revision_id, 1) !== anchor
+                  )
+                    throw new InvalidOwnedConfiguration();
+                  before = anchor;
+                }
+                const { rows } = await tx.query(
+                  'SELECT revision_id, created_at_ms FROM owned_configuration_revisions WHERE ($1::bigint IS NULL OR revision_id < $1) ORDER BY revision_id DESC LIMIT $2',
+                  [before, limit + 1],
+                );
+                if (rows.length > limit + 1) throw new Error('Configuration store unavailable');
+                let previous = before;
+                const checked = rows.map((value) => {
+                  const row = object(value);
+                  const target = integer(row.revision_id, 1);
+                  if (previous !== null && target >= previous)
+                    throw new Error('Configuration store unavailable');
+                  previous = target;
+                  return { revision: target, createdAtMs: integer(row.created_at_ms) };
+                });
+                const revisions = checked.slice(0, limit);
+                const last = revisions.at(-1);
+                const nextCursor =
+                  checked.length > limit && last ? `v1:${limit}:${last.revision}` : null;
+                await audit('allowed');
+                return { status: 200, body: { revisions, nextCursor } };
+              }
               if ('view' in parsed.data) {
                 const registry = discoverApprovedConfigurationRegistry(
                   await ports.loadRegistry(tx),
