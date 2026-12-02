@@ -11,10 +11,40 @@ const tables = [
   'protected_import_audit',
 ] as const;
 
+type ProtectedImportTable = (typeof tables)[number];
+type ProtectedImportColumn = readonly [
+  name: string,
+  type: string,
+  catalogType: boolean,
+  typeModifier: number,
+  notNull: boolean,
+  identity: string,
+  generated: string,
+  defaultCollation: boolean,
+  defaultExpression: string | null,
+];
+
+interface ProtectedImportSchemaDescriptor {
+  readonly kind: 'r';
+  readonly plain: true;
+  readonly columns: readonly ProtectedImportColumn[];
+  readonly constraints: readonly string[];
+  readonly persistence: 'p';
+  readonly public_access: false;
+  readonly public_schema_create: false;
+  readonly same_namespace: true;
+  readonly safe_constraints: true;
+}
+
+interface CanonicalProtectedImportSchemaDescriptor
+  extends Omit<ProtectedImportSchemaDescriptor, 'constraints'> {
+  readonly constraints: readonly string[];
+}
+
 /** Catalog descriptors, not constraint names or caller-supplied SQL. Unsupported shapes deny. */
 export async function protectedImportSchemaDescriptor(
   tx: MigrationTransaction,
-  name: (typeof tables)[number],
+  name: ProtectedImportTable,
 ): Promise<unknown> {
   if (!tables.includes(name)) throw new Error('Protected inventory schema unavailable');
   await tx.exec(`LOCK TABLE ${name} IN ACCESS SHARE MODE`);
@@ -57,7 +87,7 @@ export async function protectedImportSchemaDescriptor(
 // Verified from module-owned017 DDL on PostgreSQL17.12 and embedded18.3.
 // PG18 NOT NULL constraints are checked through attnotnull, not expression names.
 // Other deparser forms conservatively fail closed; no universal equivalence claim.
-const expected: Record<string, unknown> = {
+const expected: Record<ProtectedImportTable, ProtectedImportSchemaDescriptor> = {
   protected_import_namespaces: {
     kind: 'r',
     plain: true,
@@ -153,27 +183,154 @@ const expected: Record<string, unknown> = {
   },
 };
 
-/** PostgreSQL 17 deparses this verified unary CHECK without one redundant parenthesis pair. */
-function normalizeSupportedPostgres17ConstraintPresentation(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
-  const descriptor = value as Record<string, unknown>;
-  if (!Array.isArray(descriptor.constraints)) return value;
-  const constraints = descriptor.constraints.map((constraint) =>
-    constraint === 'CHECK (NOT effective_enabled)' ? 'CHECK ((NOT effective_enabled))' : constraint,
-  );
-  if (isDeepStrictEqual(constraints, descriptor.constraints)) return value;
-  return { ...descriptor, constraints };
+type ConstraintTokenKind = 'word' | 'quoted' | 'symbol';
+
+interface ConstraintToken {
+  readonly kind: ConstraintTokenKind;
+  readonly value: string;
 }
+
+const supportedSymbols = [
+  '->>',
+  '::',
+  '?&',
+  '@>',
+  '>=',
+  '<=',
+  '<>',
+  '!=',
+  '(',
+  ')',
+  '[',
+  ']',
+  ',',
+  '=',
+  '>',
+  '<',
+  '~',
+] as const;
+
+/**
+ * Compare only supported PostgreSQL deparser variation: ASCII formatting and
+ * redundant CHECK wrappers have no authority, while lexical tokens stay exact.
+ */
+function canonicalConstraintDefinition(value: string): string | undefined {
+  const tokens: ConstraintToken[] = [];
+  for (let offset = 0; offset < value.length; ) {
+    const character = value[offset];
+    if (!character) return undefined;
+    if (/[ \t\r\n]/u.test(character)) {
+      offset += 1;
+      continue;
+    }
+    if (character === "'") {
+      let token = character;
+      offset += 1;
+      let closed = false;
+      while (offset < value.length) {
+        const next = value[offset];
+        if (!next) return undefined;
+        token += next;
+        offset += 1;
+        if (next !== "'") continue;
+        if (value[offset] === "'") {
+          token += "'";
+          offset += 1;
+          continue;
+        }
+        closed = true;
+        break;
+      }
+      if (!closed) return undefined;
+      tokens.push({ kind: 'quoted', value: token });
+      continue;
+    }
+    if (/[A-Za-z_]/u.test(character)) {
+      let token = character;
+      offset += 1;
+      while (offset < value.length && /[A-Za-z0-9_]/u.test(value[offset] ?? '')) {
+        token += value[offset];
+        offset += 1;
+      }
+      tokens.push({ kind: 'word', value: token });
+      continue;
+    }
+    if (/[0-9]/u.test(character)) {
+      let token = character;
+      offset += 1;
+      while (offset < value.length && /[0-9]/u.test(value[offset] ?? '')) {
+        token += value[offset];
+        offset += 1;
+      }
+      if (/[A-Za-z_]/u.test(value[offset] ?? '')) return undefined;
+      tokens.push({ kind: 'word', value: token });
+      continue;
+    }
+    const symbol = supportedSymbols.find((candidate) => value.startsWith(candidate, offset));
+    if (!symbol) return undefined;
+    tokens.push({ kind: 'symbol', value: symbol });
+    offset += symbol.length;
+  }
+  if (
+    tokens[0]?.kind !== 'word' ||
+    tokens[0].value !== 'CHECK' ||
+    tokens[1]?.value !== '(' ||
+    tokens.at(-1)?.value !== ')'
+  )
+    return constraintTokenKey(tokens);
+  let expression = tokens.slice(2, -1);
+  while (expression[0]?.value === '(' && expression.at(-1)?.value === ')' && wrapsAll(expression))
+    expression = expression.slice(1, -1);
+  return constraintTokenKey([
+    { kind: 'word', value: 'CHECK' },
+    { kind: 'symbol', value: '(' },
+    ...expression,
+    { kind: 'symbol', value: ')' },
+  ]);
+}
+
+function constraintTokenKey(tokens: readonly ConstraintToken[]): string {
+  return tokens.map((token) => `${token.kind}:${token.value}`).join('\u0000');
+}
+
+function wrapsAll(tokens: readonly ConstraintToken[]): boolean {
+  let depth = 0;
+  for (const [index, token] of tokens.entries()) {
+    if (token.value === '(') depth += 1;
+    if (token.value === ')') depth -= 1;
+    if (depth === 0 && index !== tokens.length - 1) return false;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
+}
+
+function canonicalDescriptor(value: unknown): CanonicalProtectedImportSchemaDescriptor | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const descriptor = value as Record<string, unknown>;
+  if (!Array.isArray(descriptor.constraints)) return undefined;
+  const constraints: string[] = [];
+  for (const constraint of descriptor.constraints) {
+    if (typeof constraint !== 'string') return undefined;
+    const canonical = canonicalConstraintDefinition(constraint);
+    if (canonical === undefined) return undefined;
+    constraints.push(canonical);
+  }
+  return { ...descriptor, constraints } as unknown as CanonicalProtectedImportSchemaDescriptor;
+}
+
+const canonicalExpected: Record<ProtectedImportTable, CanonicalProtectedImportSchemaDescriptor> =
+  Object.fromEntries(
+    tables.map((table) => {
+      const descriptor = canonicalDescriptor(expected[table]);
+      if (!descriptor) throw new Error('Protected inventory schema unavailable');
+      return [table, descriptor];
+    }),
+  ) as Record<ProtectedImportTable, CanonicalProtectedImportSchemaDescriptor>;
 
 export async function validateProtectedImportSchema(tx: MigrationTransaction): Promise<void> {
   for (const table of tables) {
     const actual = await protectedImportSchemaDescriptor(tx, table);
-    if (
-      !isDeepStrictEqual(
-        normalizeSupportedPostgres17ConstraintPresentation(actual),
-        expected[table],
-      )
-    )
+    if (!isDeepStrictEqual(canonicalDescriptor(actual), canonicalExpected[table]))
       throw new Error('Protected inventory schema unavailable');
   }
   for (const [table, column] of [

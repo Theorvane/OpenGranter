@@ -533,6 +533,106 @@ test('017 accepts the supported PostgreSQL17 presentation of the inactive-row ch
   }
 });
 
+test('017 accepts redundant-parenthesis presentations of verified CHECK descriptors', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    await db.transaction(async (tx) =>
+      validateProtectedImportSchema({
+        exec: tx.exec,
+        query: async (sql, params) => {
+          const result = await tx.query(sql, params);
+          if (!sql.includes("'constraints'")) return result;
+          return {
+            rows: result.rows.map((row) => {
+              if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+              const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+              if (!Array.isArray(descriptor.constraints)) return row;
+              descriptor.constraints = descriptor.constraints.map((constraint) => {
+                if (
+                  typeof constraint !== 'string' ||
+                  !constraint.startsWith('CHECK ((') ||
+                  !constraint.endsWith(')')
+                )
+                  return constraint;
+                return `CHECK ${constraint.slice('CHECK ('.length, -1)}`;
+              });
+              return { ...row, descriptor };
+            }),
+          };
+        },
+      }),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('017 accepts ordinary ASCII formatting of a verified CHECK descriptor', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    await db.transaction(async (tx) =>
+      validateProtectedImportSchema({
+        exec: tx.exec,
+        query: async (sql, params) => {
+          const result = await tx.query(sql, params);
+          if (!sql.includes("'constraints'")) return result;
+          return {
+            rows: result.rows.map((row) => {
+              if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+              const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+              if (!Array.isArray(descriptor.constraints)) return row;
+              descriptor.constraints = descriptor.constraints.map((constraint) =>
+                constraint === 'CHECK ((NOT effective_enabled))'
+                  ? 'CHECK\t(\n( NOT\teffective_enabled )\n)'
+                  : constraint,
+              );
+              return { ...row, descriptor };
+            }),
+          };
+        },
+      }),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('017 rejects unsupported Unicode descriptor separators', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    await assert.rejects(
+      db.transaction(async (tx) =>
+        validateProtectedImportSchema({
+          exec: tx.exec,
+          query: async (sql, params) => {
+            const result = await tx.query(sql, params);
+            if (!sql.includes("'constraints'")) return result;
+            return {
+              rows: result.rows.map((row) => {
+                if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+                const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+                if (!Array.isArray(descriptor.constraints)) return row;
+                descriptor.constraints = descriptor.constraints.map((constraint) =>
+                  constraint === 'CHECK ((NOT effective_enabled))'
+                    ? 'CHECK (\u00a0(NOT effective_enabled))'
+                    : constraint,
+                );
+                return { ...row, descriptor };
+              }),
+            };
+          },
+        }),
+      ),
+      { message: 'Protected inventory schema unavailable' },
+    );
+  } finally {
+    await db.close();
+  }
+});
+
 test('017 explicit revocations override PUBLIC default object grants without changing legacy schema usage', async () => {
   const db = await openMigrationTestDatabase();
   try {
