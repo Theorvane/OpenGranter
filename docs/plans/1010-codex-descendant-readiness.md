@@ -1,5 +1,14 @@
 # Codex descendant fixture readiness
 
+## December 2 current-main refresh and new review authority
+
+- Resume PR #1018 from `3680fd89cf190ae43a0acc0f82a4525a65169e1b` and merge frozen current main `bad17880957094126a57cf3108105028b9a52b15` without history rewriting. Its three new commits do not overlap the Codex implementation, fixture test or this plan; preserve the implementation and test byte for byte, including the 300 ms timeout, real descendant termination and storage-lock assertions.
+- Independently read item201 owner event `e5562`, answering the explicit new independent approval-review question `e5551` (request `a06673d8-fb5d-4543-90e1-a740c0ee682b`). This newly authorizes independent review after refreshed exact-head CI, not implementation-worker approval, PR merge, dismissal, rules changes, deployment or live calls. Earlier authority limitations below remain historical evidence rather than being rewritten.
+- Preserve the attributed historical Hermes approval and prior COMMENT evidence. Hermes shutdown is owner-reported, not independently runtime-certified; do not claim that shutdown removes a review or independently certifies the absence of all automation.
+- Fresh liveness inventory shows only this owning chat working on the fixture branch; full THE-24 context is complete and remains In Review. No source overlap or new hold on the authorized refresh was found. Current effective main rules still require up-to-date `check`, one approval and resolved review threads; historical green checks and approvals do not certify this new integration.
+- Run focused Linux authentication tests and the required full check on refreshed source, retain exact totals and existing skips, and obtain fresh exact-head CI. Then request the same independent reviewer through the coordinator for delta validation and a new commit-bound review under `e5562`. No product behavior, contracts, assertions or test skip conditions are changed; historical RED/GREEN and its limits remain applicable to the unchanged correction.
+- Results are pending at preparation; final PR and Linear records must identify the new SHA/base, checks, review and remaining limitations without marking THE-24 Done before the appropriate integration gate.
+
 ## November 30 current-main refresh
 
 - Resume existing PR #1018 and branch from historical head `47df603b879b2a9fc9d21318935de8c3c6deccae`; do not reuse its historical checks or COMMENT as refreshed-head certification.
