@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { ReadableStreamReadResult } from 'node:stream/web';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { allow, fixture } from './helpers/owned-gemini-signed-fixture.ts';
@@ -164,7 +165,41 @@ for (const base of ['/v1', '/api/v1']) {
           );
           const reader = response.body?.getReader();
           assert.ok(reader);
-          assert.match(new TextDecoder().decode((await reader.read()).value), /weather/);
+          const decoder = new TextDecoder();
+          let pending = '';
+          type CallDelta = { function?: { name?: string }; extra_content?: unknown };
+          let signedCall: CallDelta | undefined;
+          // HTTP reads may split or coalesce SSE frames, including the initial role frame.
+          // The enclosing operation deadline also bounds waiting for the signed call.
+          while (!signedCall) {
+            const chunk: ReadableStreamReadResult<Uint8Array> = await reader.read();
+            assert.equal(chunk.done, false, 'stream ended before the signed tool call');
+            pending += decoder.decode(chunk.value, { stream: true });
+            for (;;) {
+              const boundary = /\r?\n\r?\n/u.exec(pending);
+              if (!boundary) break;
+              const frame = pending.slice(0, boundary.index);
+              pending = pending.slice(boundary.index + boundary[0].length);
+              const data = frame
+                .split(/\r?\n/u)
+                .filter((line) => line.startsWith('data:'))
+                .map((line) => line.slice(5).trimStart())
+                .join('\n');
+              if (!data) continue;
+              assert.notEqual(data, '[DONE]', 'stream completed before cancellation');
+              const event = JSON.parse(data) as {
+                choices?: { delta?: { tool_calls?: CallDelta[] } }[];
+              };
+              signedCall ??= event.choices
+                ?.flatMap((choice) => choice.delta?.tool_calls ?? [])
+                .find(
+                  (call) => call.function?.name === 'weather' && call.extra_content !== undefined,
+                );
+            }
+          }
+          assert.deepEqual(signedCall.extra_content, {
+            google: { thought_signature: signature },
+          });
           cancellation.abort();
           await reader.cancel().catch(() => {});
           for (
