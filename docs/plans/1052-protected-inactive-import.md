@@ -38,3 +38,21 @@
 - The actual HANDOFFv1 adapter preserves exact exportGeneration/perKindCounts/full row metadata and original sourceRowDigest representation; manifest/rows/value file integrity remain distinct. Its pure planner compares captured rows with retained current references and emits only added, unchanged and exact previous-digest reconciliation requirements. All2801 original row hashes were privately verified without exposing records. Protected values remain unread; repository tests use synthetic source-values only.
 - The dedicated017 reopen gate validates its exact checksum plus owned tables, constraints, keys, foreign keys, supported PostgreSQL catalog forms and applicable PUBLIC schema/table/column/sequence access before application use. It is deliberately conservative and does not claim universal SQL equivalence or an owner-privilege trust boundary.
 - No approval, admission handle, IAM identity, health, budget or route publication is emitted.
+
+## THE-66 PostgreSQL 17 compatibility follow-up
+
+- Problem: the `017` reopen gate compares complete `pg_get_constraintdef` strings. PostgreSQL
+  catalog deparser representation can differ between supported PostgreSQL 17 and the embedded
+  PostgreSQL 18 test engine even when the protected schema semantics are unchanged; the
+  fail-closed migration wrapper reports that as `MigrationUnavailable` and the gateway therefore
+  never starts listening.
+- Scope: retain the exact `017` checksum, table/column/identity/foreign-key/public-grant and
+  sequence checks, but compare the supported check-constraint representation structurally after
+  narrowly normalizing only documented deparser presentation differences. Unsupported shapes
+  remain unavailable. This does not add a runtime/importer integration or change any activation,
+  authority, or inactive-only behavior.
+- TDD: first add an offline synthetic descriptor regression that differs only in the PostgreSQL
+  17 constraint presentation and verify that the current exact comparator rejects it; then make
+  the smallest structural comparator change and retain denial cases for changed predicates.
+- Validation: run the focused protected-import migration tests and type/lint checks. A real
+  PostgreSQL 17 container is intentionally not pulled or contacted in this offline follow-up.

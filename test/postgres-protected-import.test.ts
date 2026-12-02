@@ -12,6 +12,7 @@ import {
   applyPostgresMigrations,
   type MigrationConnection,
 } from '../src/storage/postgres-migrations.ts';
+import { validateProtectedImportSchema } from '../src/storage/protected-import-schema.ts';
 import {
   byteDigest,
   completeSyntheticHandoff,
@@ -496,6 +497,37 @@ test('017 constraint names do not confer authority; unchanged definitions remain
       'ALTER TABLE protected_import_rows RENAME CONSTRAINT protected_import_rows_effective_enabled_check TO synthetic_renamed_check',
     );
     assert.deepEqual(await applyPostgresMigrations(db, sources, () => 2), []);
+  } finally {
+    await db.close();
+  }
+});
+
+test('017 accepts the supported PostgreSQL17 presentation of the inactive-row check', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    await db.transaction(async (tx) =>
+      validateProtectedImportSchema({
+        exec: tx.exec,
+        query: async (sql, params) => {
+          const result = await tx.query(sql, params);
+          if (!sql.includes("'constraints'")) return result;
+          return {
+            rows: result.rows.map((row) => {
+              if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+              const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+              if (!Array.isArray(descriptor.constraints)) return row;
+              descriptor.constraints = descriptor.constraints.map((constraint) =>
+                constraint === 'CHECK ((NOT effective_enabled))'
+                  ? 'CHECK (NOT effective_enabled)'
+                  : constraint,
+              );
+              return { ...row, descriptor };
+            }),
+          };
+        },
+      }),
+    );
   } finally {
     await db.close();
   }

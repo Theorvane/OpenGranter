@@ -153,10 +153,27 @@ const expected: Record<string, unknown> = {
   },
 };
 
+/** PostgreSQL 17 deparses this verified unary CHECK without one redundant parenthesis pair. */
+function normalizeSupportedPostgres17ConstraintPresentation(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const descriptor = value as Record<string, unknown>;
+  if (!Array.isArray(descriptor.constraints)) return value;
+  const constraints = descriptor.constraints.map((constraint) =>
+    constraint === 'CHECK (NOT effective_enabled)' ? 'CHECK ((NOT effective_enabled))' : constraint,
+  );
+  if (isDeepStrictEqual(constraints, descriptor.constraints)) return value;
+  return { ...descriptor, constraints };
+}
+
 export async function validateProtectedImportSchema(tx: MigrationTransaction): Promise<void> {
   for (const table of tables) {
     const actual = await protectedImportSchemaDescriptor(tx, table);
-    if (!isDeepStrictEqual(actual, expected[table]))
+    if (
+      !isDeepStrictEqual(
+        normalizeSupportedPostgres17ConstraintPresentation(actual),
+        expected[table],
+      )
+    )
       throw new Error('Protected inventory schema unavailable');
   }
   for (const [table, column] of [
