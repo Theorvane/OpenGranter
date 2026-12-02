@@ -4,17 +4,18 @@ import { formatHistoryTimestamp } from './history-timestamp.ts';
 
 /** One already-authorized row. No fetch, cache, authority or retained content. */
 export function renderUsageRecordDetails(root: CatalogElement, row: unknown): CatalogElement {
-  const element = (tag: string, text?: string) => {
+  const element = (tag: string, text?: string, className?: string) => {
     const node = root.ownerDocument.createElement(tag);
     if (text !== undefined) node.textContent = text;
+    if (className !== undefined) node.setAttribute('class', className);
     return node;
   };
-  const detail = element('details');
+  const detail = element('details', undefined, 'og-details');
   try {
     // Validate/copy only known fields; never trust supplied comparison or raw extras.
     const safe = projectUsageJson(row);
     detail.append(element('summary', `Usage record details · ${safe.attemptId}`));
-    const fields = element('dl');
+    const fields = element('dl', undefined, 'og-meta-grid');
     const money = (cost: { amountDecimal: string; currency: string } | null) =>
       cost ? `${cost.amountDecimal} ${cost.currency}` : 'Unknown';
     for (const [label, value] of [
@@ -44,20 +45,25 @@ export function renderUsageRecordDetails(root: CatalogElement, row: unknown): Ca
       ['Comparison currency', safe.costComparison.currency ?? 'Unknown'],
       ['Possible duplicate', safe.possibleDuplicate ? 'Yes' : 'No'],
       ['Possibly billed', safe.possiblyBilled ? 'Yes' : 'No'],
-    ])
-      fields.append(element('dt', label), element('dd', value));
-    detail.append(fields, element('h3', 'Policy versions'));
-    if (!safe.policyVersions.length) detail.append(element('p', 'No policy versions recorded.'));
+    ]) {
+      const pair = element('div', undefined, 'og-meta-pair');
+      pair.append(element('dt', label, 'og-meta-term'), element('dd', value, 'og-meta-value'));
+      fields.append(pair);
+    }
+    detail.append(fields, element('h3', 'Policy versions', 'og-meta-term'));
+    if (!safe.policyVersions.length)
+      detail.append(element('p', 'No policy versions recorded.', 'og-muted'));
     else {
-      const policies = element('ul');
+      const policies = element('ul', undefined, 'og-record-list');
       for (const policy of safe.policyVersions)
-        policies.append(element('li', `${policy.id} · ${policy.version}`));
+        policies.append(element('li', `${policy.id} · ${policy.version}`, 'og-code'));
       detail.append(policies);
     }
     detail.append(
       element(
         'p',
         'Recorded metadata only; not invoice reconciliation. Unknown values are not zero.',
+        'og-muted',
       ),
     );
   } catch {
