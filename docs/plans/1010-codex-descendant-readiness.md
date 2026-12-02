@@ -1,5 +1,14 @@
 # Codex descendant fixture readiness
 
+## Current-main refresh after guarded-merge preflight
+
+- The guarded merge under owner `e6584` answering `e5709` correctly stopped when main moved. This continuation authorizes the necessary refresh and revalidation under existing review authority `e5562`, while keeping this refresh phase strictly separate from the later merge.
+- Freeze latest main `fed24ef9e9715ae9c00dc606f2f09660c29315ed` and merge into the existing branch from `7f094ea969d02a4e439ce0356772390d95108758`, without history rewriting. Its management-UI and signed-Gemini-history commits do not overlap Codex auth implementation/tests or this plan. Preserve the complete auth/test files byte for byte, all existing assertions, the 300 ms deadline and prior evidence; stop on material conflicts.
+- Fresh context/liveness/rules read finds only this owning fixture worker, no new hold on the refresh and unchanged strict current-main/CI/approval/thread gates. No unrelated source, assertion, skip, policy, deployment or live-call change is in scope.
+- Local validation: run Linux Codex auth regressions, the newly inherited signed-Gemini-history integration test, typecheck, lint, planning/link/contract/fixture-secret checks and pinned schema checks. The required full `npm run check` runs on the newly integrated head in hosted push and PR CI; no redundant additional local aggregate is scheduled for the unchanged fixture. Report local focused results separately from full hosted results and disclose every inherited optional skip.
+- Preserve prior wrong-topology/readiness failures and corrected successes. Use ready loopback-only disposable database topology whenever a selected test requires it; no failed hosted job is rerun to hide results.
+- Once new-head CI and meaningful local checks finish, request the same independent reviewer through the coordinator for delta validation and a NEW exact-commit approval under `e5562`. Approval `6142964953` remains historical for the old head and cannot certify this refresh. Report readiness back for separate guarded merge continuation; do not merge or self-approve in this phase, and keep THE-24 In Review.
+
 ## December 2 current-main refresh and new review authority
 
 - Resume PR #1018 from `3680fd89cf190ae43a0acc0f82a4525a65169e1b` and merge frozen current main `bad17880957094126a57cf3108105028b9a52b15` without history rewriting. Its three new commits do not overlap the Codex implementation, fixture test or this plan; preserve the implementation and test byte for byte, including the 300 ms timeout, real descendant termination and storage-lock assertions.
