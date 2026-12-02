@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay, setImmediate as immediate } from 'node:timers/promises';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { APICallError, generateText, stepCountIs, streamText, tool } from 'ai';
 import OpenAI from 'openai';
 import { z } from 'zod';
+import {
+  OPENCODE_VERSION,
+  openCodeConfig,
+  openCodeEnvironment,
+  runBoundedProcess,
+  runBoundedProcessResult,
+} from '../scripts/opencode-process.ts';
 import { createNodeRequestServer } from '../src/gateway/node-request-server.ts';
 import {
   createPostgresOwnedChatHandler,
@@ -2355,3 +2364,174 @@ test('owned streaming cancellation after delivered delta retains unknown and abo
     await f.close();
   }
 });
+
+// Explicit installed-client gate; default CI does not acquire a global application.
+for (const base of ['/v1', '/api/v1'])
+  for (const router of [false, true])
+    for (const mode of [
+      'text',
+      'default-deny',
+      'model-deny',
+      'transport-deny',
+      'final-deny',
+      'completion-audit',
+    ] as const)
+      test(`owned OpenCode ${mode} ${base} router=${router}`, {
+        skip: !process.env.OPENGRANTER_OPENCODE,
+        timeout: 90000,
+      }, async () => {
+        const executable = process.env.OPENGRANTER_OPENCODE;
+        assert.ok(executable);
+        const f = await fixture({ stream: true });
+        const root = await realpath(await mkdtemp('/tmp/og-owned-opencode-'));
+        const paths: string[] = [];
+        f.server.on('request', (request) => paths.push(`${request.method} ${request.url}`));
+        try {
+          const env = openCodeEnvironment(root, f.issued.token);
+          assert.equal(
+            (await runBoundedProcess(executable, ['--version'], root, env)).trim(),
+            OPENCODE_VERSION,
+          );
+          await runBoundedProcess('git', ['init', '--quiet'], root, env);
+          await f.publish({
+            ...f.configuration,
+            routes: f.configuration.routes.map((r) => ({
+              ...r,
+              candidates: r.candidates.filter(
+                (c) => (c.transportProviderId === 'router') === router,
+              ),
+            })),
+          });
+          f.updateApproval((a) => {
+            for (const entry of a.entries as Record<string, unknown>[]) {
+              entry.maxInputBytes = 131072;
+              entry.maxMessages = 32;
+              entry.maxOutputTokens = 1000;
+            }
+          });
+          f.setFetcher(async (url, init) => {
+            assert.equal(
+              String(url),
+              router
+                ? 'https://openrouter.ai/api/v1/chat/completions'
+                : 'https://api.openai.com/v1/chat/completions',
+            );
+            f.contacts.push({
+              url: String(url),
+              body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+            });
+            assert.equal(f.contacts.length, 1, 'No client retry or auxiliary inference');
+            return textResponse(
+              router ? 'openai/gpt-fixture' : 'gpt-fixture',
+              router ? 'OpenAI' : undefined,
+            );
+          });
+          await writeFile(
+            join(root, 'opencode.json'),
+            JSON.stringify(openCodeConfig(`${f.origin}${base}`)),
+          );
+          const models = await runBoundedProcess(executable, ['models', 'opengranter'], root, env);
+          assert.ok(models.includes('opengranter/chat'));
+          assert.deepEqual(
+            paths,
+            [],
+            'Configured listing must not be mistaken for gateway discovery',
+          );
+          assert.equal((await f.db.query('SELECT record FROM usage_records')).rows.length, 0);
+          const discovery = await f.call(`${base}/models`);
+          assert.equal(discovery.status, 200);
+          const catalog = (await discovery.json()) as { data: { id: string }[] };
+          assert.deepEqual(
+            catalog.data.map((model) => model.id),
+            ['chat'],
+          );
+          assert.equal((await f.db.query('SELECT * FROM routing_reservations')).rows.length, 0);
+          if (mode.endsWith('-deny')) {
+            const resource =
+              mode === 'model-deny'
+                ? 'model:chat'
+                : mode === 'transport-deny'
+                  ? `provider:${router ? 'router' : 'direct'}`
+                  : `provider:${router ? 'final-openai' : 'direct'}`;
+            await f.client.query('UPDATE iam_policies SET statements=$1::jsonb', [
+              JSON.stringify(
+                mode === 'default-deny'
+                  ? []
+                  : [...allow, { effect: 'Deny', actions: ['llm:*'], resources: [resource] }],
+              ),
+            ]);
+          }
+          if (mode === 'completion-audit') f.failAudit(undefined, 'completed');
+          const result = await runBoundedProcessResult(
+            executable,
+            [
+              'run',
+              '--pure',
+              '--format',
+              'json',
+              '--model',
+              'opengranter/chat',
+              '--title',
+              'Owned offline fixture',
+              'Reply hello',
+            ],
+            root,
+            env,
+          );
+          const events = result.output
+            .trim()
+            .split('\n')
+            .map(
+              (line) =>
+                JSON.parse(line) as {
+                  type: string;
+                  part?: { text?: string; reason?: string };
+                  error?: { data?: { statusCode?: number } };
+                },
+            );
+          assert.deepEqual(paths, [`GET ${base}/models`, `POST ${base}/chat/completions`]);
+          const rows = (await f.db.query('SELECT record FROM usage_records')).rows as {
+            record: { outcome: string };
+          }[];
+          if (mode.endsWith('-deny')) {
+            assert.equal(result.code, 1);
+            assert.ok(events.some((e) => e.type === 'error' && e.error?.data?.statusCode === 403));
+            assert.ok(!events.some((e) => e.type === 'step_finish' && e.part?.reason === 'stop'));
+            assert.equal(f.contacts.length, 0);
+            assert.equal(f.secrets.length, 0);
+            assert.equal(rows.length, 0);
+          } else if (mode === 'completion-audit') {
+            assert.ok(events.some((e) => e.type === 'error'));
+            assert.ok(!events.some((e) => e.type === 'step_finish' && e.part?.reason === 'stop'));
+            assert.equal(f.contacts.length, 1);
+            assert.equal(rows.length, 1);
+            assert.ok(
+              (
+                await f.db.query(
+                  'SELECT attempt_id FROM routing_reservation_attempts WHERE attempt_id IS NOT NULL AND debit IS NULL',
+                )
+              ).rows.length > 0,
+            );
+          } else {
+            assert.equal(result.code, 0);
+            assert.ok(events.some((e) => e.type === 'text' && e.part?.text === 'hello'));
+            assert.ok(events.some((e) => e.type === 'step_finish' && e.part?.reason === 'stop'));
+            assert.equal(f.contacts.length, 1);
+            assert.equal(rows.length, 1);
+            assert.equal(rows[0]?.record.outcome, 'succeeded');
+            assert.equal(
+              (await f.db.query('SELECT request_id FROM routing_reservations')).rows.length,
+              1,
+            );
+          }
+          const operational = JSON.stringify([
+            (await f.db.query('SELECT * FROM gateway_audit_events')).rows,
+            rows,
+          ]);
+          assert.ok(!operational.includes(f.issued.token));
+          assert.doesNotMatch(operational, /Reply hello|hello|PRIVATE|secret:/);
+        } finally {
+          await f.close();
+          await rm(root, { recursive: true, force: true });
+        }
+      });
