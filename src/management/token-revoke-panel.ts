@@ -9,9 +9,10 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
   let locked = false;
   let pending: AbortController | undefined;
   let clearInput = () => {};
-  const element = (tag: string, text?: string) => {
+  const element = (tag: string, text?: string, className?: string) => {
     const node = root.ownerDocument.createElement(tag);
     if (text !== undefined) node.textContent = text;
+    if (className !== undefined) node.setAttribute('class', className);
     return node;
   };
   function render(
@@ -20,13 +21,18 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
     if (stopped) return;
     const turn = ++generation;
     const current = () => !stopped && !locked && !pending && generation === turn;
-    const section = element('section');
+    const section = element('section', undefined, 'og-card');
     section.setAttribute('aria-label', 'Proxy-token revocation');
-    const status = element('p', message);
+    const cardHead = element('div', undefined, 'og-card-header');
+    cardHead.append(
+      element('h2', 'Revoke proxy token', 'og-card-title'),
+      element('span', 'POST /management/v1/proxy-tokens/revoke', 'og-badge og-badge-danger'),
+    );
+    const status = element('p', message, locked ? 'og-banner og-banner-danger' : 'og-muted');
     status.setAttribute('role', locked ? 'alert' : 'status');
-    section.append(element('h2', 'Revoke proxy token'), status);
+    section.append(cardHead, status);
     if (!locked) {
-      const label = element('label', 'Credential ID');
+      const label = element('label', 'Credential ID', 'og-field');
       const input = element('input');
       input.setAttribute('type', 'text');
       input.setAttribute('autocomplete', 'off');
@@ -35,7 +41,7 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
       clearInput = () => {
         input.value = '';
       };
-      const review = element('button', 'Review revocation');
+      const review = element('button', 'Review revocation', 'og-btn-danger');
       review.setAttribute('type', 'button');
       review.addEventListener('click', () => {
         if (!current()) return;
@@ -47,7 +53,9 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
         input.value = '';
         reviewCredential(id);
       });
-      section.append(label, review);
+      const actions = element('div', undefined, 'og-action-row');
+      actions.append(review);
+      section.append(label, actions);
     }
     root.replaceChildren(section);
   }
@@ -56,9 +64,13 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
     clearInput();
     const confirmTurn = ++generation;
     const active = () => !stopped && !locked && !pending && generation === confirmTurn;
-    const warning = element('p', `Confirm revocation for credential ID: ${id}`);
+    const warning = element(
+      'p',
+      `Confirm revocation for credential ID: ${id}`,
+      'og-banner og-banner-danger',
+    );
     warning.setAttribute('role', 'alert');
-    const confirm = element('button', 'Confirm revocation');
+    const confirm = element('button', 'Confirm revocation', 'og-btn-danger');
     confirm.setAttribute('type', 'button');
     const cancel = element('button', 'Cancel');
     cancel.setAttribute('type', 'button');
@@ -70,9 +82,11 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
       const controller = new AbortController();
       pending = controller;
       ++generation;
-      const waiting = element('p', 'Revocation in progress.');
+      const waitCard = element('section', undefined, 'og-card');
+      const waiting = element('p', 'Revocation in progress.', 'og-banner og-banner-info');
       waiting.setAttribute('role', 'status');
-      root.replaceChildren(waiting);
+      waitCard.append(waiting);
+      root.replaceChildren(waitCard);
       void revokeManagementToken(request, id, controller.signal).then((result) => {
         if (stopped || pending !== controller) return;
         pending = undefined;
@@ -92,7 +106,11 @@ export function mountTokenRevocationPanel(root: CatalogElement, request: Catalog
         }
       });
     });
-    root.replaceChildren(warning, confirm, cancel);
+    const reviewCard = element('section', undefined, 'og-card');
+    const confirmRow = element('div', undefined, 'og-action-row');
+    confirmRow.append(cancel, confirm);
+    reviewCard.append(warning, confirmRow);
+    root.replaceChildren(reviewCard);
     confirm.focus();
     return true;
   }
