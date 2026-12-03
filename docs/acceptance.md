@@ -1,5 +1,10 @@
 # Acceptance and Verification Scenarios
 
+## Installed owned gateway acceptance (#1037 / THE-53)
+
+The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
+
+
 ## Bounded authenticated owned text streams (#1023 / THE-36)
 
 - Real loopback HTTP on both bases delivers approved text SSE through current IAM, persisted publication, health, real reservations and existing adapters. A nonstream-only approval cannot admit a stream.
@@ -2211,3 +2216,7 @@ The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases
 - Given denial, expiry, validation/audit unavailability, disposal or stale controls/completions, no private draft is restored or mutation retried. Unconfirmed create clears choices and requires saved-history inspection.
 - Given successful ordinary immutable create, source revision appears nowhere in submitted configuration/provenance or the saved display; publication requires a fresh exact read and its separate authorized review/CAS. Listing or create acknowledgement alone cannot enable copy.
 - Verify native controls, focus, wrapping and secret-free rendering using synthetic fixtures only. No live provider, deployment or runtime-readiness acceptance is implied. See [plan](plans/641-configuration-copy-draft.md).
+
+## Offline owned OpenCode baseline (#1035 / THE-51)
+
+With exact installed OpenCode 1.18.5, isolated configuration/environment and bounded processes, verify both owned chat bases through published direct OpenAI and singleton OpenRouter fixtures. Configured model listing must be measured separately from authenticated HTTP discovery: the client lists the explicit alias without contacting GET models, while a harness GET validates its exact visible alias without reservations. Actual synthetic text streaming must render the fixture and successful stop after persisted usage; Default Deny and explicit model/transport/final-provider Deny must return403 with no secret/upstream/usage. Required completion-audit failure must produce a client error without successful stop, retain usage and unresolved liability, and never retry inference. Keep operational content/credentials private. This opt-in gate does not expand production capability or certify owned tools/images/signed Gemini, automatic discovery, interactive cancellation/retries, other versions, installed PostgreSQL, distributed/live acceptance or complete #116; ordinary hosted CI skips installed-client cases. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
