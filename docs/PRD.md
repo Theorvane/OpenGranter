@@ -1621,6 +1621,10 @@ Required schema compatibility is checked transactionally before and after016 and
 
 The existing audit store can project bounded owned-selection-started, owned-selection and owned-denied metadata while retaining principal-scoped audit permissions. This is metadata compatibility with the merged opt-in core, not gateway activation, durable reservation delivery or operational certification. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
 
+## Explicit reservation policy configuration (#1041 / THE-56)
+
+Trusted tooling can validate complete explicit reservation policy settings against expected principal/version/currency/window and current expiry without defaults, coercion, rounding or writes. Exact principal references and decimal spelling are preserved. Validation grants no IAM, admission, provisioning or settlement authority, and expiry never releases uncertain holds. See [plan](plans/1041-reservation-policy-configuration.md) and [contract](../contracts/reservation-policy-configuration.md).
+
 ## Authenticated owned function profiles (#1029 / THE-41)
 
 The opt-in owned gateway composes bounded function declarations, assistant calls and matching text tool results on both chat bases, with separate explicit nonstream-function-v1 and function-stream-v1 runtime authority. Existing text/stream authority grants no function permission. Current destination IAM, real reservations, mandatory durable audit/per-attempt usage, cancellation, no response-start replay and terminal success barriers apply unchanged. Clients execute tools; argument strings remain opaque and no tool-dispatch permission is introduced. Rich controls, live/external-client certification and operational acceptance remain THE-20 work. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
