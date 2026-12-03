@@ -779,3 +779,55 @@ test('Audit row filters reload exact applied scope and retire detached actions',
     app.dispose();
   }
 });
+
+test('Audit metadata CSV uses a fresh applied page and excludes other metadata', async () => {
+  const root = new Element();
+  const download = downloads();
+  const paths: string[] = [];
+  let deny = false;
+  const app = mountHistoryWorkspace(
+    root,
+    async (path) => {
+      paths.push(path);
+      if (!path.includes('/audit?')) return page();
+      if (deny) return new Response(null, { status: 403 });
+      const response = (await page(true).json()) as { data: AuditHistoryEvent[] };
+      response.data = response.data.map((row) => ({
+        ...row,
+        kind: 'request-denied',
+        details: { reason: 'unknown-model', modelAlias: 'a-model' },
+      }));
+      return Response.json(response);
+    },
+    download,
+  );
+  try {
+    await tick();
+    click(root, 'Audit');
+    await tick();
+    input(root, 'Request ID', 'req');
+    click(root, 'Apply filters');
+    await tick();
+    const applied = paths.at(-1);
+    const requestCount = paths.length;
+    input(root, 'Request ID', 'draft');
+    click(root, 'Download Audit metadata CSV');
+    await tick();
+    assert.equal(paths.length, requestCount + 1);
+    assert.equal(paths.at(-1), applied);
+    assert.deepEqual(download.saved, [
+      [
+        'audit',
+        '"event_id","time_utc","kind","request_id","principal_id","model"\r\n' +
+          '"1","1970-01-01T00:00:00.100Z","request-denied","req","human","a-model"\r\n',
+      ],
+    ]);
+    deny = true;
+    click(root, 'Download Audit metadata CSV');
+    await tick();
+    assert.equal(download.saved.length, 1);
+    assert.equal(download.disposed, 1);
+  } finally {
+    app.dispose();
+  }
+});

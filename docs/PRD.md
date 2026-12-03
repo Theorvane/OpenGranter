@@ -1653,3 +1653,7 @@ The management layer supports an explicit whole-filtered CSV operation over exis
 ## Canonical Audit row scope filters (#784)
 
 An authorized Audit row can filter the current Audit history by its principal or projected model. The action preserves the other applied filters, restarts pagination and requires a fresh authorized read. See the [workspace contract](../contracts/management-history-workspace.md).
+
+## Audit current-page metadata CSV (#784)
+
+Audit offers a separate six-column metadata download for the current page. It uses a fresh authorized read and the applied filters and cursor. See the [workspace contract](../contracts/management-history-workspace.md).
