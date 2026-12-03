@@ -1706,3 +1706,7 @@ The panel passes its bounded credential-free exact-read projection to the existi
 ### Caller-owned management SSO transport (#1105)
 
 The canonical operations session owns expiry, request cancellation and private UI teardown. Its opt-in SSO request adapter composes a caller-supplied access token with a trusted same-origin fetch port under the [transport contract](../contracts/sso-management-operations-transport.md). Session acquisition and server authorization remain outside this adapter.
+
+### Proxy-token expiry input (#1107)
+
+The issuance panel uses the existing strict UTC-to-millisecond parser. Conversion affects the input and confirmation display only. The existing server contract receives numeric Unix milliseconds after an explicit confirmation.
