@@ -324,7 +324,12 @@ function mountIntegratedModelsPanel(root: CatalogElement, request: CatalogReques
         navigate,
       );
     } else if (result.state !== 'cancelled') {
-      renderCatalogView(root, { state: result.state }, actions, navigate);
+      renderCatalogView(
+        root,
+        { state: result.state },
+        { ...actions, retry: actions.list },
+        navigate,
+      );
     }
     navigate = false;
   }
@@ -336,7 +341,12 @@ function mountIntegratedModelsPanel(root: CatalogElement, request: CatalogReques
     if (result.state === 'ready') {
       renderCatalogView(root, { state: 'detail', model: result.data }, actions, navigate);
     } else if (result.state !== 'cancelled') {
-      renderCatalogView(root, { state: result.state }, actions, navigate);
+      renderCatalogView(
+        root,
+        { state: result.state },
+        { ...actions, retry: () => actions.detail(id) },
+        navigate,
+      );
     }
     navigate = false;
   }

@@ -2245,3 +2245,7 @@ Both history exports start at the first page of the captured scope, keep one hea
 ## Audit current-page metadata CSV (#784)
 
 Apply Audit filters and download metadata for the current page. Verify a fresh read with the exact applied query, six columns of projected metadata, and no delivery on denial. Check the bundled controller and the canonical mounted History action. The existing server CSV action remains available.
+
+## Model lookup recovery (#784)
+
+For both catalog mounts, fail a model detail request with a temporary error and retry from the error view. Verify the same model URL is requested once, the list is not fetched, and controls held from earlier renders issue no requests.

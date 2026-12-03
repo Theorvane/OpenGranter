@@ -26,6 +26,7 @@ export type CatalogViewState = ManagementCatalogSnapshot;
 export interface CatalogActions {
   list(): void;
   detail(alias: string): void;
+  retry?(): void;
 }
 
 /** Native buttons preserve keyboard activation; untrusted values enter textContent only. */
@@ -102,6 +103,8 @@ export function renderCatalogView(
     section.append(message);
     if (!isLoading) {
       const actionRow = element('div', undefined, 'og-action-row');
+      if (value.state === 'unavailable' && actions.retry)
+        actionRow.append(button('Retry model lookup', actions.retry, 'og-btn-primary'));
       actionRow.append(button('Back to models', actions.list, 'og-btn-primary'));
       section.append(actionRow);
     }

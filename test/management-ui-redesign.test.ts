@@ -471,3 +471,39 @@ test('preview server emits accurate 405 Allow headers and 404 for unknown endpoi
     await preview.close();
   }
 });
+
+test('integrated Models retries the unavailable detail without returning to the list', async () => {
+  const root = new Element('main');
+  const model = { id: 'demo', object: 'model', created: 1, owned_by: 'opengranter' };
+  const requests: string[] = [];
+  let fail = true;
+  const app = mountManagementOperations(
+    root,
+    async (path) => {
+      requests.push(path);
+      if (!path.endsWith('/demo')) return Response.json({ object: 'list', data: [model] });
+      return fail ? new Response(null, { status: 503 }) : Response.json(model);
+    },
+    adapter,
+    { initialView: 'models' },
+  );
+  try {
+    await tick();
+    const retired = click(root, 'demo');
+    await tick();
+    retired.listeners.click?.();
+    const count = requests.length;
+    fail = false;
+    const retry = click(root, 'Retry model lookup');
+    await tick();
+    retry.listeners.click?.();
+    assert.equal(requests.length, count + 1);
+    assert.deepEqual(requests.slice(-2), [
+      '/management/v1/models/demo',
+      '/management/v1/models/demo',
+    ]);
+    assert.match(text(root), /Published by/);
+  } finally {
+    app.dispose();
+  }
+});

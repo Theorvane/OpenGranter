@@ -1657,3 +1657,7 @@ An authorized Audit row can filter the current Audit history by its principal or
 ## Audit current-page metadata CSV (#784)
 
 Audit offers a separate six-column metadata download for the current page. It uses a fresh authorized read and the applied filters and cursor. See the [workspace contract](../contracts/management-history-workspace.md).
+
+## Retry an unavailable model lookup (#784)
+
+The Models catalog can retry a temporarily unavailable list or the same model detail. The retry uses a fresh request under the current grant, and controls from earlier renders are disabled.
