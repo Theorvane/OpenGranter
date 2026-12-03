@@ -1714,3 +1714,7 @@ The issuance panel uses the existing strict UTC-to-millisecond parser. Conversio
 ### Request audit return navigation (#1109)
 
 The history workspace uses the same fresh read for its existing Usage tab and the explicit return action. It retains the source review and filters, cancels departing Audit CSV delivery, and uses the existing destination authorization and disposal logic.
+
+### Proxy credential metadata projection (#1111)
+
+The internal readers share a validated projection over the existing credential table. Exact detail binds principal and credential IDs, and inventory uses bounded C-collated keyset pagination. The existing issue and revoke store remains responsible for mutations and their audit events.

@@ -1641,3 +1641,7 @@ The canonical management issuance panel accepts an explicit UTC ISO timestamp or
 ### Return from request audit to Usage (#1109)
 
 A request investigation opened from Usage offers an explicit return to the prior Usage page. A fresh authorized read retains its applied filters, page cursor, and unsaved edits.
+
+### Scoped internal proxy credential metadata (#1111)
+
+Internal administration code can look up one credential or page through credential metadata for one exact principal. The read model exposes lifecycle metadata under the [metadata contract](../contracts/proxy-credential-metadata.md); public authorization and read auditing are separate requirements.
