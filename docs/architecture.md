@@ -1710,3 +1710,7 @@ The canonical operations session owns expiry, request cancellation and private U
 ### Proxy-token expiry input (#1107)
 
 The issuance panel uses the existing strict UTC-to-millisecond parser. Conversion affects the input and confirmation display only. The existing server contract receives numeric Unix milliseconds after an explicit confirmation.
+
+### Request audit return navigation (#1109)
+
+The history workspace uses the same fresh read for its existing Usage tab and the explicit return action. It retains the source review and filters, cancels departing Audit CSV delivery, and uses the existing destination authorization and disposal logic.

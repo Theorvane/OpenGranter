@@ -1637,3 +1637,7 @@ The canonical management operations session can optionally receive an already ap
 ### Readable proxy-token expiry (#1107)
 
 The canonical management issuance panel accepts an explicit UTC ISO timestamp or integer Unix milliseconds, then shows the exact expiry for confirmation. The gateway remains responsible for issuance permission and lifetime policy.
+
+### Return from request audit to Usage (#1109)
+
+A request investigation opened from Usage offers an explicit return to the prior Usage page. A fresh authorized read retains its applied filters, page cursor, and unsaved edits.

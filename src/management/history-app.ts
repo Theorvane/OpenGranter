@@ -35,6 +35,7 @@ export function mountHistoryWorkspace(
   let disposed = false;
   let downloadDisposed = false;
   let active: Kind = 'usage';
+  let auditOpenedFromUsage = false;
   let generation = 0;
   const deliveryFailed: Record<Kind, boolean> = { usage: false, audit: false };
   // Preserve the exact target. Existing clients reject invalid history IDs
@@ -74,7 +75,17 @@ export function mountHistoryWorkspace(
     if (previous !== kind) workspace[previous].cancelExport();
     if (!available()) return false;
     active = kind;
+    if (kind === 'usage') auditOpenedFromUsage = false;
     return true;
+  }
+  function openHistory(kind: Kind) {
+    if (active === kind || !select(kind)) return;
+    const review = workspace[kind];
+    const state = review.snapshot().state;
+    // Recheck current authority before showing any previously visible page.
+    if (state === 'idle') void review.load(filters[kind]);
+    else if (['ready', 'empty', 'unavailable', 'cancelled'].includes(state)) void review.retry();
+    else render();
   }
   function element(tag: string, text?: string, className?: string) {
     const node = root.ownerDocument.createElement(tag);
@@ -98,6 +109,7 @@ export function mountHistoryWorkspace(
       [
         'Usage',
         'Audit',
+        'Back to usage',
         'Apply filters',
         'Discard filter edits',
         'Clear filters',
@@ -159,6 +171,7 @@ export function mountHistoryWorkspace(
     }
     const snapshot = workspace.snapshot();
     if (snapshot.state !== 'active') {
+      auditOpenedFromUsage = false;
       drafts.usage.clear();
       drafts.audit.clear();
       filters.usage = {};
@@ -193,17 +206,7 @@ export function mountHistoryWorkspace(
     for (const tab of ['usage', 'audit'] as const) {
       const node = button(
         tab === 'usage' ? 'Usage' : 'Audit',
-        () => {
-          if (active === tab) return;
-          if (!select(tab)) return;
-          const state = workspace[tab].snapshot().state;
-          // Read before rendering: never expose the old authorized page while
-          // fresh IAM is being checked, even for one synchronous render.
-          if (state === 'idle') void workspace[tab].load(filters[tab]);
-          else if (['ready', 'empty', 'unavailable', 'cancelled'].includes(state))
-            void workspace[tab].retry();
-          else render();
-        },
+        () => openHistory(tab),
         true,
         false,
         'og-segment',
@@ -213,6 +216,9 @@ export function mountHistoryWorkspace(
     }
     const headerActions = element('div', undefined, 'og-page-actions');
     headerActions.append(nav);
+    if (kind === 'audit' && auditOpenedFromUsage) {
+      headerActions.append(button('Back to usage', () => openHistory('usage')));
+    }
     header.append(headerCopy, headerActions);
     section.append(header);
 
@@ -265,6 +271,7 @@ export function mountHistoryWorkspace(
     }
     updateDraftStatus();
     function applyFilters() {
+      if (kind === 'audit') auditOpenedFromUsage = false;
       const input: {
         principalId?: string;
         model?: string;
@@ -305,6 +312,7 @@ export function mountHistoryWorkspace(
         render();
       }),
       button('Clear filters', () => {
+        if (kind === 'audit') auditOpenedFromUsage = false;
         // Explicit reset only; the existing review retires cursors and pending JSON/CSV.
         drafts[kind].clear();
         filters[kind] = {};
@@ -457,6 +465,7 @@ export function mountHistoryWorkspace(
             // Usage visibility never grants Audit authority. Intersect only
             // the destination applied scope, then perform a fresh read.
             if (!select('audit')) return;
+            auditOpenedFromUsage = true;
             filters.audit = { ...filters.audit, requestId: row.requestId };
             drafts.audit.clear();
             void workspace.audit.load(filters.audit);
