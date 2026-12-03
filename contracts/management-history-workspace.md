@@ -46,3 +46,7 @@ Same-tab renders preserve keyboard focus only on the same still-enabled action. 
 ## Reentrant cancellation teardown
 
 Existing cancelRead retires the pending revision before transport abort and rechecks revision/blocked state before publishing cancelled. Abort observers that dispose or start newer work own the resulting state; cancellation cannot overwrite them. Exact attempted scope remains available only for ordinary explicit retry in an active controller. No second cancellation API or automatic replay.
+
+## Audit row scope filters (#784)
+
+A visible Audit row can apply its exact principal or its projected model alias to a fresh Audit read. The action replaces only the selected applied dimension and preserves request, time, page size and the other applied dimension. It discards unapplied edits and resets pagination. Rows without an allowlisted model alias offer only the principal action. Existing server authorization and mandatory read audit apply to the new request. Detached actions are retired by the normal render lifecycle.

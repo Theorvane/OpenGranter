@@ -1649,3 +1649,7 @@ Internal administration code can look up one credential or page through credenti
 ### Bounded whole filtered history CSV (#1113)
 
 The management layer supports an explicit whole-filtered CSV operation over existing authorized Usage and Audit pages. It applies one action deadline and bounded page and byte limits. See the [export contract](../contracts/filtered-history-csv.md).
+
+## Canonical Audit row scope filters (#784)
+
+An authorized Audit row can filter the current Audit history by its principal or projected model. The action preserves the other applied filters, restarts pagination and requires a fresh authorized read. See the [workspace contract](../contracts/management-history-workspace.md).
