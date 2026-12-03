@@ -2225,3 +2225,7 @@ With exact installed OpenCode 1.18.5, isolated configuration/environment and bou
 
 - Given a valid caller-supplied management grant, requests to its approved endpoints carry its bearer with same-origin mode, omitted cookies, no caching and redirects rejected. Absolute URLs, unsupported paths and caller authorization headers are rejected without calling the request port.
 - Replacement, denial, expiry and session disposal abort request delivery, clear the browser session's private state and release the bearer. Existing approved request-port callers retain their behavior.
+
+### Explicit UTC proxy-token expiry (#1107)
+
+The canonical issuance panel accepts explicit UTC and existing integer values, rejects invalid dates before sending requests, and shows UTC when representable alongside the exact milliseconds. Confirmation sends those milliseconds once through the existing issuance path.

@@ -1633,3 +1633,7 @@ An exactly read saved revision can initialize a separate draft in the existing e
 ### Approved management SSO transport (#1105)
 
 The canonical management operations session can optionally receive an already approved management SSO access token from its caller. It uses the existing session and forwards the token only for the scoped [management operations transport](../contracts/sso-management-operations-transport.md). Management routing configuration retains its separate authority.
+
+### Readable proxy-token expiry (#1107)
+
+The canonical management issuance panel accepts an explicit UTC ISO timestamp or integer Unix milliseconds, then shows the exact expiry for confirmation. The gateway remains responsible for issuance permission and lifetime policy.
