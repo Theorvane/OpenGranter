@@ -2249,3 +2249,7 @@ Apply Audit filters and download metadata for the current page. Verify a fresh r
 ## Model lookup recovery (#784)
 
 For both catalog mounts, fail a model detail request with a temporary error and retry from the error view. Verify the same model URL is requested once, the list is not fetched, and controls held from earlier renders issue no requests.
+
+## Local native Usage acceptance (#642)
+
+Run `CHROMIUM_PATH=/path/to/chromium npm run management:usage:browser` with a local browser executable. The runner uses a temporary profile, loopback requests and signed synthetic credentials kept in server memory. It exercises canonical History with migrated PGlite and checks self scope, Unknown metadata, filters, opaque paging, downloaded CSV bytes, fresh IAM denial, expired credentials, audit failure and late-result teardown. See the [plan](plans/642-canonical-usage-browser.md).
