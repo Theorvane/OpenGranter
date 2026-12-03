@@ -1,11 +1,7 @@
 import { CheckCircle2, Info, RefreshCw, Route } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { CatalogRequest } from '../../catalog-client.ts';
-import {
-  type ConfigurationRead,
-  listOwnedConfigurationRevisions,
-  readOwnedConfiguration,
-} from '../../owned-configuration-client.ts';
+import type { ConfigurationRead } from '../../owned-configuration-client.ts';
 import { Alert, AlertDescription } from '../components/ui/alert.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -28,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table.tsx';
+import { loadRoutingViewState, type RoutingRevisionSummary } from '../lib/routing-loader.ts';
 import { BoundaryCard } from './BoundaryCard.tsx';
 
 export interface RoutingViewProps {
@@ -36,11 +33,11 @@ export interface RoutingViewProps {
 }
 
 export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'denied' | 'unavailable'>('loading');
+  const [status, setStatus] = useState<
+    'loading' | 'ready' | 'denied' | 'unavailable' | 'unauthenticated'
+  >('loading');
   const [data, setData] = useState<ConfigurationRead | null>(null);
-  const [revisions, setRevisions] = useState<
-    readonly { readonly revision: number; readonly createdAtMs: number }[]
-  >([]);
+  const [revisions, setRevisions] = useState<readonly RoutingRevisionSummary[]>([]);
   const [selectedRevision, setSelectedRevision] = useState<number | null>(null);
   const [lookupInput, setLookupInput] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -57,42 +54,26 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
     const abort = new AbortController();
     setStatus('loading');
 
-    void (async () => {
-      const pubRes = await readOwnedConfiguration(request, null, abort.signal);
-      if (!active) return;
-      if (pubRes.state === 'unauthenticated') {
+    void loadRoutingViewState(request, selectedRevision, abort.signal).then((res) => {
+      if (!active || res.status === 'cancelled') return;
+      if (res.status === 'unauthenticated') {
         active = false;
+        setData(null);
+        setRevisions([]);
+        setStatus('unauthenticated');
         onUnauthenticated();
         return;
       }
-      if (pubRes.state === 'denied') {
-        setStatus('denied');
+      if (res.status === 'denied' || res.status === 'unavailable') {
+        setData(null);
+        setRevisions([]);
+        setStatus(res.status);
         return;
       }
-      if (pubRes.state !== 'ready') {
-        setStatus('unavailable');
-        return;
-      }
-      const targetRev = selectedRevision ?? pubRes.data.publication.revision;
-      if (targetRev !== null) {
-        const revRes = await readOwnedConfiguration(request, targetRev, abort.signal);
-        if (!active) return;
-        if (revRes.state === 'ready') {
-          setData(revRes.data);
-        } else {
-          setData(pubRes.data);
-        }
-      } else {
-        setData(pubRes.data);
-      }
-
-      const listRes = await listOwnedConfigurationRevisions(request, null, abort.signal);
-      if (!active) return;
-      if (listRes.state === 'ready') {
-        setRevisions(listRes.data.revisions);
-      }
+      setData(res.data);
+      setRevisions(res.revisions);
       setStatus('ready');
-    })();
+    });
 
     return () => {
       active = false;
@@ -100,6 +81,7 @@ export function RoutingView({ request, onUnauthenticated }: RoutingViewProps) {
     };
   }, [request, onUnauthenticated, selectedRevision, reloadTick]);
 
+  if (status === 'unauthenticated') return <BoundaryCard kind="unauthenticated" />;
   if (status === 'denied') return <BoundaryCard kind="denied" />;
   if (status === 'unavailable') return <BoundaryCard kind="unavailable" onRetry={refresh} />;
 

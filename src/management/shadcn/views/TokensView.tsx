@@ -1,5 +1,5 @@
 import { KeyRound, ShieldAlert, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CatalogRequest } from '../../catalog-client.ts';
 import { issueManagementToken } from '../../token-issue-client.ts';
 import { revokeManagementToken } from '../../token-revoke-client.ts';
@@ -16,6 +16,7 @@ import {
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Separator } from '../components/ui/separator.tsx';
+import { createSingleFlightGuard } from '../lib/single-flight.ts';
 
 export interface TokensViewProps {
   readonly request: CatalogRequest;
@@ -31,6 +32,7 @@ export function TokensView({
   const [principalId, setPrincipalId] = useState(initialPrincipalId);
   const [expiresAt, setExpiresAt] = useState('');
   const [reviewIssue, setReviewIssue] = useState(false);
+  const [issuing, setIssuing] = useState(false);
   const [issueStatus, setIssueStatus] = useState<string | null>(null);
   const [issuedSecret, setIssuedSecret] = useState<{
     readonly credentialId: string;
@@ -40,7 +42,12 @@ export function TokensView({
 
   const [credentialId, setCredentialId] = useState('');
   const [reviewRevoke, setReviewRevoke] = useState(false);
+  const [revoking, setRevoking] = useState(false);
   const [revokeStatus, setRevokeStatus] = useState<string | null>(null);
+
+  const issueGuardRef = useRef(createSingleFlightGuard());
+  const revokeGuardRef = useRef(createSingleFlightGuard());
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     setPrincipalId(initialPrincipalId);
@@ -48,61 +55,86 @@ export function TokensView({
 
   // Clear one-time revealed bearer tokens on unmount / view switch.
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       setIssuedSecret(null);
     };
   }, []);
 
-  async function confirmIssue() {
-    setIssueStatus('Issuing proxy token…');
-    setIssuedSecret(null);
-    const parsedExpiry = Number(expiresAt.trim());
-    const result = await issueManagementToken(request, principalId.trim(), parsedExpiry);
-    setReviewIssue(false);
-    if (result.state === 'unauthenticated') {
-      onUnauthenticated();
-      return;
-    }
-    if (result.state === 'ready') {
-      setIssuedSecret({
-        credentialId: result.credentialId,
-        token: result.token,
-        expiresAt: parsedExpiry,
-      });
-      setIssueStatus('Proxy token issued. Copy it now — it will not be shown again.');
-    } else if (result.state === 'denied') {
-      setIssueStatus('Access denied (HTTP 403): insufficient permission to issue token.');
-    } else if (result.state === 'invalid_input') {
-      setIssueStatus('Invalid input: check principal ID and expiry (Unix milliseconds).');
-    } else {
-      setIssueStatus('Token issuance unavailable (HTTP 405 in read-only preview or server error).');
-    }
+  function confirmIssue() {
+    void issueGuardRef.current.run(async () => {
+      setIssuing(true);
+      setIssueStatus('Issuing proxy token…');
+      setIssuedSecret(null);
+      try {
+        const parsedExpiry = Number(expiresAt.trim());
+        const result = await issueManagementToken(request, principalId.trim(), parsedExpiry);
+        if (!mountedRef.current) return;
+        setReviewIssue(false);
+        if (result.state === 'unauthenticated') {
+          onUnauthenticated();
+          return;
+        }
+        if (result.state === 'ready') {
+          setIssuedSecret({
+            credentialId: result.credentialId,
+            token: result.token,
+            expiresAt: parsedExpiry,
+          });
+          setIssueStatus('Proxy token issued. Copy it now — it will not be shown again.');
+        } else if (result.state === 'denied') {
+          setIssueStatus('Access denied (HTTP 403): insufficient permission to issue token.');
+        } else if (result.state === 'invalid_input') {
+          setIssueStatus('Invalid input: check principal ID and expiry (Unix milliseconds).');
+        } else {
+          setIssueStatus(
+            'Token issuance unavailable (HTTP 405 in read-only preview or server error).',
+          );
+        }
+      } finally {
+        if (mountedRef.current) {
+          setIssuing(false);
+        }
+      }
+    });
   }
 
-  async function confirmRevoke() {
-    setRevokeStatus('Revoking proxy token…');
-    const result = await revokeManagementToken(request, credentialId.trim());
-    setReviewRevoke(false);
-    if (result.state === 'unauthenticated') {
-      onUnauthenticated();
-      return;
-    }
-    if (result.state === 'ready') {
-      setRevokeStatus(
-        result.revoked
-          ? `Revoked credential ${credentialId.trim()}.`
-          : `Credential ${credentialId.trim()} was already inactive or unknown.`,
-      );
-      setCredentialId('');
-    } else if (result.state === 'denied') {
-      setRevokeStatus('Access denied (HTTP 403): insufficient permission to revoke token.');
-    } else if (result.state === 'invalid_input') {
-      setRevokeStatus('Invalid credential ID.');
-    } else {
-      setRevokeStatus(
-        'Token revocation unavailable (HTTP 405 in read-only preview or server error).',
-      );
-    }
+  function confirmRevoke() {
+    void revokeGuardRef.current.run(async () => {
+      setRevoking(true);
+      setRevokeStatus('Revoking proxy token…');
+      try {
+        const targetId = credentialId.trim();
+        const result = await revokeManagementToken(request, targetId);
+        if (!mountedRef.current) return;
+        setReviewRevoke(false);
+        if (result.state === 'unauthenticated') {
+          onUnauthenticated();
+          return;
+        }
+        if (result.state === 'ready') {
+          setRevokeStatus(
+            result.revoked
+              ? `Revoked credential ${targetId}.`
+              : `Credential ${targetId} was already inactive or unknown.`,
+          );
+          setCredentialId('');
+        } else if (result.state === 'denied') {
+          setRevokeStatus('Access denied (HTTP 403): insufficient permission to revoke token.');
+        } else if (result.state === 'invalid_input') {
+          setRevokeStatus('Invalid credential ID.');
+        } else {
+          setRevokeStatus(
+            'Token revocation unavailable (HTTP 405 in read-only preview or server error).',
+          );
+        }
+      } finally {
+        if (mountedRef.current) {
+          setRevoking(false);
+        }
+      }
+    });
   }
 
   return (
@@ -151,6 +183,7 @@ export function TokensView({
                 <Input
                   id="token-principal"
                   className="min-h-11 md:min-h-9"
+                  disabled={issuing}
                   value={principalId}
                   onChange={(e) => setPrincipalId(e.target.value)}
                   placeholder="human-admin-01"
@@ -161,6 +194,7 @@ export function TokensView({
                 <Input
                   id="token-expiry"
                   className="min-h-11 md:min-h-9"
+                  disabled={issuing}
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                   placeholder="1798761600000"
@@ -171,6 +205,7 @@ export function TokensView({
               <div>
                 <Button
                   className="w-full min-h-11 sm:w-auto md:min-h-9"
+                  disabled={issuing}
                   onClick={() => {
                     if (!principalId.trim() || !/^[1-9]\d*$/u.test(expiresAt.trim())) {
                       setIssueStatus(
@@ -196,6 +231,7 @@ export function TokensView({
                     variant="outline"
                     size="sm"
                     className="min-h-11 md:min-h-9"
+                    disabled={issuing}
                     onClick={() => setReviewIssue(false)}
                   >
                     Cancel
@@ -203,9 +239,10 @@ export function TokensView({
                   <Button
                     size="sm"
                     className="min-h-11 md:min-h-9"
-                    onClick={() => void confirmIssue()}
+                    disabled={issuing}
+                    onClick={confirmIssue}
                   >
-                    Confirm issuance
+                    {issuing ? 'Issuing…' : 'Confirm issuance'}
                   </Button>
                 </div>
               </div>
@@ -256,6 +293,7 @@ export function TokensView({
               <Input
                 id="token-cred-id"
                 className="min-h-11 md:min-h-9"
+                disabled={revoking}
                 value={credentialId}
                 onChange={(e) => setCredentialId(e.target.value)}
                 placeholder="cred-sample-001"
@@ -266,6 +304,7 @@ export function TokensView({
                 <Button
                   variant="destructive"
                   className="w-full min-h-11 sm:w-auto md:min-h-9"
+                  disabled={revoking}
                   onClick={() => {
                     if (!credentialId.trim()) {
                       setRevokeStatus('Enter a credential ID to revoke.');
@@ -289,6 +328,7 @@ export function TokensView({
                     variant="outline"
                     size="sm"
                     className="min-h-11 md:min-h-9"
+                    disabled={revoking}
                     onClick={() => setReviewRevoke(false)}
                   >
                     Cancel
@@ -297,9 +337,10 @@ export function TokensView({
                     variant="destructive"
                     size="sm"
                     className="min-h-11 md:min-h-9"
-                    onClick={() => void confirmRevoke()}
+                    disabled={revoking}
+                    onClick={confirmRevoke}
                   >
-                    Confirm revocation
+                    {revoking ? 'Revoking…' : 'Confirm revocation'}
                   </Button>
                 </div>
               </div>

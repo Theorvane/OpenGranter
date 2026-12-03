@@ -12,6 +12,9 @@ import {
   buildProviderUsageSummary,
   STACKED_BAR_VIEWBOX_WIDTH,
 } from '../src/management/shadcn/lib/provider-usage.ts';
+import { loadRoutingViewState } from '../src/management/shadcn/lib/routing-loader.ts';
+import { createSingleFlightGuard } from '../src/management/shadcn/lib/single-flight.ts';
+import { issueManagementToken } from '../src/management/token-issue-client.ts';
 import type { UsageRecord } from '../src/usage/record-usage.ts';
 
 const EXPECTED_CSP =
@@ -307,4 +310,130 @@ test('buildProviderUsageSummary aggregates tokens by provider and computes conti
   assert.equal(empty.totalTokens, 0);
   assert.equal(empty.segments.length, 0);
   assert.equal(empty.excludedMissingRecords, 1);
+});
+
+const SAMPLE_ROUTING_CONFIG = {
+  schemaVersion: 1,
+  providers: [{ id: 'openai-direct', kind: 'openai', origin: 'https://api.openai.com' }],
+  routes: [
+    {
+      id: 'route-chat-primary',
+      alias: 'chat/primary',
+      strategy: 'administrator-priority',
+      candidates: [
+        {
+          id: 'cand-openai-direct',
+          transportProviderId: 'openai-direct',
+          providerId: 'openai-direct',
+          upstreamModelId: 'gpt-4.1-mini',
+          providerSlug: null,
+          priority: 0,
+        },
+      ],
+      research: { enabled: false, environment: 'research', sharePrompt: false },
+    },
+  ],
+};
+
+test('loadRoutingViewState fails closed on 401 at publication, revision detail, and revision list requests', async () => {
+  for (const expireOn of ['publication', 'revision', 'revisions'] as const) {
+    let phase: 'initial' | 'refresh' = 'initial';
+    const refreshBodies: Array<Record<string, unknown>> = [];
+
+    const request = async (_path: string, init: RequestInit): Promise<Response> => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      if (phase === 'refresh') refreshBodies.push(body);
+
+      if (body.view === 'revisions') {
+        if (phase === 'refresh' && expireOn === 'revisions') {
+          return new Response(null, { status: 401 });
+        }
+        return Response.json({
+          revisions: [{ revision: 2, createdAtMs: 1796080000000 }],
+          nextCursor: null,
+        });
+      }
+      if (body.revision === null) {
+        if (phase === 'refresh' && expireOn === 'publication') {
+          return new Response(null, { status: 401 });
+        }
+        return Response.json({ publication: { revision: 2, generation: 7 } });
+      }
+      if (phase === 'refresh' && expireOn === 'revision') {
+        return new Response(null, { status: 401 });
+      }
+      return Response.json({
+        publication: { revision: 2, generation: 7 },
+        configuration: SAMPLE_ROUTING_CONFIG,
+        provenance: null,
+      });
+    };
+
+    const initial = await loadRoutingViewState(request, null);
+    assert.equal(initial.status, 'ready', `initial load ready before ${expireOn} 401`);
+    assert.equal(initial.data?.publication.revision, 2);
+    assert.equal(initial.revisions.length, 1);
+
+    phase = 'refresh';
+    const refreshed = await loadRoutingViewState(request, null);
+    assert.equal(refreshed.status, 'unauthenticated', `401 on ${expireOn} must be unauthenticated`);
+    assert.equal(refreshed.data, null, `401 on ${expireOn} must not retain private routing data`);
+    assert.deepEqual(
+      refreshed.revisions,
+      [],
+      `401 on ${expireOn} must clear retained revision metadata`,
+    );
+
+    if (expireOn === 'publication') {
+      assert.equal(refreshBodies.length, 1, 'stop immediately after publication 401');
+    } else if (expireOn === 'revision') {
+      assert.equal(refreshBodies.length, 2, 'stop immediately after revision detail 401');
+    } else {
+      assert.equal(refreshBodies.length, 3, 'fail closed after revision list 401');
+    }
+  }
+});
+
+test('createSingleFlightGuard prevents duplicate token issuance mutations on repeated confirmation', async () => {
+  const guard = createSingleFlightGuard();
+  const deferredResponses: Array<(response: Response) => void> = [];
+  let mutationCount = 0;
+
+  const request = async (path: string, init: RequestInit): Promise<Response> => {
+    assert.equal(path, '/management/v1/proxy-tokens');
+    assert.equal(init.method, 'POST');
+    mutationCount += 1;
+    return await new Promise<Response>((resolve) => {
+      deferredResponses.push(resolve);
+    });
+  };
+
+  let observedResult: Awaited<ReturnType<typeof issueManagementToken>> | null = null;
+  const confirm = () =>
+    guard.run(async () => {
+      observedResult = await issueManagementToken(request, 'human-admin-01', 1798761600000);
+      return observedResult;
+    });
+
+  // Repeated synchronous confirmations while the first issuance is still pending.
+  const firstRun = confirm();
+  assert.equal(guard.isPending(), true, 'guard must synchronously mark pending on first click');
+  const secondRun = confirm();
+
+  assert.equal(mutationCount, 1, 'repeated confirmation must send exactly one issuance request');
+  assert.equal(deferredResponses.length, 1);
+  assert.equal(await secondRun, undefined, 'duplicate confirmation must be dropped immediately');
+
+  deferredResponses[0]?.(
+    Response.json({ credentialId: 'cred-first', token: 'og_tok_first_secret' }, { status: 201 }),
+  );
+  const settled = await firstRun;
+  assert.equal(guard.isPending(), false, 'guard must reset after completion');
+  assert.deepEqual(settled, {
+    state: 'ready',
+    credentialId: 'cred-first',
+    token: 'og_tok_first_secret',
+  });
+  assert.deepEqual(observedResult, settled);
+  assert.equal(mutationCount, 1, 'total mutations must remain 1');
 });
