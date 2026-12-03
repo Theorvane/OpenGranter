@@ -1702,3 +1702,7 @@ A separate owned function-stream port enables the existing validated function pr
 ## Copy saved revision to draft (#641 / THE-21)
 
 The panel passes its bounded credential-free exact-read projection to the existing registration editor and clears selection, list and publication authority. Fresh approved-registry discovery reconciles exact provider ID/kind/origin and alias/transport/final-provider/model/slug mappings before exposing the draft. All source provider registrations, including unused ones, remain members; current references stay ephemeral. Every route resets to disabled private research. Ordinary complete create adds no lineage or publication effect; current registry, IAM and mandatory audit revalidation remain server authoritative. Epochs, disposal, denial locks and uncertain-create recovery also govern seeded creation. See [plan](plans/641-configuration-copy-draft.md).
+
+### Caller-owned management SSO transport (#1105)
+
+The canonical operations session owns expiry, request cancellation and private UI teardown. Its opt-in SSO request adapter composes a caller-supplied access token with a trusted same-origin fetch port under the [transport contract](../contracts/sso-management-operations-transport.md). Session acquisition and server authorization remain outside this adapter.

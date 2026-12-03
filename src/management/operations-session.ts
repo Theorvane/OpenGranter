@@ -4,6 +4,10 @@ import type { CatalogRequest } from './catalog-client.ts';
 import type { CatalogElement } from './catalog-view.ts';
 import type { HistoryDownload } from './history-app.ts';
 import { mountManagementOperations } from './operations-app.ts';
+import {
+  createSsoManagementRequest,
+  type SsoManagementRequestOptions,
+} from './sso-bearer-request.ts';
 
 type LockedState = Exclude<ManagementBoundaryState, 'loading'>;
 
@@ -27,6 +31,7 @@ export function mountSessionManagementOperations(
   let disposed = false;
   let expiresAt: number | undefined;
   let cancel: (() => void) | undefined;
+  let disposeTransport: (() => void) | undefined;
   let child: { dispose(): void } | undefined;
 
   function invalidate() {
@@ -34,8 +39,11 @@ export function mountSessionManagementOperations(
     expiresAt = undefined;
     const previous = child;
     const cleanup = cancel;
+    const release = disposeTransport;
     child = undefined;
     cancel = undefined;
+    disposeTransport = undefined;
+    release?.();
     try {
       previous?.dispose();
     } catch {
@@ -107,105 +115,143 @@ export function mountSessionManagementOperations(
     const current = invalidate();
     if (revision === current) root.replaceChildren();
   }
+  function authorize(grant: CatalogAuthorityGrant, release?: () => void) {
+    if (disposed) {
+      release?.();
+      return;
+    }
+    const current = invalidate();
+    if (disposed || revision !== current) {
+      release?.();
+      return;
+    }
+    const value = time();
+    if (disposed || revision !== current) {
+      release?.();
+      return;
+    }
+    if (
+      !Number.isSafeInteger(grant.expiresAt) ||
+      !Number.isFinite(value) ||
+      grant.expiresAt <= value
+    ) {
+      release?.();
+      mountManagementBoundaryView(root, 'expired');
+      return;
+    }
+    disposeTransport = release;
+    expiresAt = grant.expiresAt;
+    if (!arm(current)) return;
+    const guarded: CatalogRequest = async (path, init) => {
+      if (!valid(current) || init.signal?.aborted) throw new Error('Management session stopped');
+      let response: Response;
+      try {
+        response = await grant.request(path, init);
+      } catch {
+        valid(current);
+        throw new Error('Management request unavailable');
+      }
+      if (!valid(current) || init.signal?.aborted) {
+        // The request port may ignore abort and deliver headers after teardown.
+        // No consumer receives this response, so we own its body disposal.
+        try {
+          void response.body?.cancel().catch(() => {
+            /* Source diagnostics must remain private. */
+          });
+        } catch {
+          /* Locked bodies may refuse cancellation; still reject stale data. */
+        }
+        throw new Error('Management session stopped');
+      }
+      if (response.status === 401 || response.status === 403) {
+        clear(response.status === 401 ? 'unauthenticated' : 'denied');
+      }
+      if (!response.body) return response;
+      const reader = response.body.getReader();
+      const stop = async () => {
+        try {
+          await reader.cancel();
+        } catch {
+          /* Source diagnostics must remain private. */
+        }
+      };
+      const active = () => valid(current) && !init.signal?.aborted;
+      // Do not prefetch: every delivery, including EOF, must check authority
+      // after the source read completes, not just when headers arrive.
+      const body = new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            try {
+              if (!active()) throw new Error('Management session stopped');
+              const chunk = await reader.read();
+              if (!active()) throw new Error('Management session stopped');
+              if (chunk.done) controller.close();
+              else controller.enqueue(chunk.value);
+            } catch {
+              valid(current);
+              // Do not wait for a potentially stalled source cancellation.
+              void stop();
+              controller.error(new Error('Management response unavailable'));
+            }
+          },
+          cancel: stop,
+        },
+        { highWaterMark: 0 },
+      );
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    };
+    // Isolate each grant's DOM so reentrant construction/late teardown cannot
+    // clear a replacement grant's root or revive detached private content.
+    const content = root.ownerDocument.createElement('div');
+    root.replaceChildren(content);
+    let mounted: { dispose(): void };
+    try {
+      mounted = mountManagementOperations(content, guarded, createDownload);
+    } catch {
+      if (revision === current) clear('unavailable');
+      return;
+    }
+    if (valid(current)) child = mounted;
+    else {
+      try {
+        mounted.dispose();
+      } catch {
+        /* Never expose cleanup diagnostics. */
+      }
+    }
+  }
+
   mountManagementBoundaryView(root, 'unauthenticated');
   page?.addEventListener('pagehide', dispose);
   return Object.freeze({
     authorize(grant: CatalogAuthorityGrant) {
+      authorize(grant);
+    },
+    authorizeSso(grant: Omit<SsoManagementRequestOptions, 'now'>) {
       if (disposed) return;
-      const current = invalidate();
-      if (disposed || revision !== current) return;
-      const value = time();
-      if (
-        !Number.isSafeInteger(grant.expiresAt) ||
-        !Number.isFinite(value) ||
-        grant.expiresAt <= value
-      ) {
-        mountManagementBoundaryView(root, 'expired');
-        return;
-      }
-      expiresAt = grant.expiresAt;
-      if (!arm(current)) return;
-      const guarded: CatalogRequest = async (path, init) => {
-        if (!valid(current) || init.signal?.aborted) throw new Error('Management session stopped');
-        let response: Response;
-        try {
-          response = await grant.request(path, init);
-        } catch {
-          valid(current);
-          throw new Error('Management request unavailable');
-        }
-        if (!valid(current) || init.signal?.aborted) {
-          // The request port may ignore abort and deliver headers after teardown.
-          // No consumer receives this response, so we own its body disposal.
-          try {
-            void response.body?.cancel().catch(() => {
-              /* Source diagnostics must remain private. */
-            });
-          } catch {
-            /* Locked bodies may refuse cancellation; still reject stale data. */
-          }
-          throw new Error('Management session stopped');
-        }
-        if (response.status === 401 || response.status === 403) {
-          clear(response.status === 401 ? 'unauthenticated' : 'denied');
-        }
-        if (!response.body) return response;
-        const reader = response.body.getReader();
-        const stop = async () => {
-          try {
-            await reader.cancel();
-          } catch {
-            /* Source diagnostics must remain private. */
-          }
-        };
-        const active = () => valid(current) && !init.signal?.aborted;
-        // Do not prefetch: every delivery, including EOF, must check authority
-        // after the source read completes, not just when headers arrive.
-        const body = new ReadableStream<Uint8Array>(
-          {
-            async pull(controller) {
-              try {
-                if (!active()) throw new Error('Management session stopped');
-                const chunk = await reader.read();
-                if (!active()) throw new Error('Management session stopped');
-                if (chunk.done) controller.close();
-                else controller.enqueue(chunk.value);
-              } catch {
-                valid(current);
-                // Do not wait for a potentially stalled source cancellation.
-                void stop();
-                controller.error(new Error('Management response unavailable'));
-              }
-            },
-            cancel: stop,
-          },
-          { highWaterMark: 0 },
-        );
-        return new Response(body, {
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-        });
-      };
-      // Isolate each grant's DOM so reentrant construction/late teardown cannot
-      // clear a replacement grant's root or revive detached private content.
-      const content = root.ownerDocument.createElement('div');
-      root.replaceChildren(content);
-      let mounted: { dispose(): void };
+      const current = revision;
+      const expiresAt = grant.expiresAt;
+      let transport: ReturnType<typeof createSsoManagementRequest>;
       try {
-        mounted = mountManagementOperations(content, guarded, createDownload);
+        transport = createSsoManagementRequest({
+          accessToken: grant.accessToken,
+          expiresAt,
+          request: grant.request,
+          now,
+        });
       } catch {
         if (revision === current) clear('unavailable');
         return;
       }
-      if (valid(current)) child = mounted;
-      else {
-        try {
-          mounted.dispose();
-        } catch {
-          /* Never expose cleanup diagnostics. */
-        }
+      if (revision !== current) {
+        transport.dispose();
+        return;
       }
+      authorize({ expiresAt, request: transport.request }, transport.dispose);
     },
     clear,
     dispose,
