@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIGURATION_015, OWNED_BRIDGE_016, RESERVATIONS_015 } from './owned-storage-schema.ts';
 import type { MigrationSource } from './postgres-migrations.ts';
+import { PROTECTED_IMPORT_017 } from './protected-import-schema.ts';
 
 // Update this manifest whenever a migration is added; deployment must ship every listed file.
 const migrationFiles = [
@@ -24,6 +25,7 @@ const migrationFiles = [
   '015_durable_reservations.sql',
   '015_owned_configuration.sql',
   '016_owned_storage_bridge.sql',
+  '017_protected_source_inventory.sql',
 ] as const;
 
 export class MigrationSourceUnavailable extends Error {
@@ -52,7 +54,12 @@ export async function loadPostgresMigrationSources(
     let historicalSql: string | undefined;
     for (const name of migrationFiles) {
       const sql = await readFile(join(path, name), 'utf8');
-      if (sql.trim().length === 0) throw new MigrationSourceUnavailable();
+      if (
+        sql.trim().length === 0 ||
+        (name === '017_protected_source_inventory.sql' &&
+          createHash('sha256').update(sql).digest('hex') !== PROTECTED_IMPORT_017)
+      )
+        throw new MigrationSourceUnavailable();
       if (name === '015_durable_reservations.sql') {
         if (createHash('sha256').update(sql).digest('hex') !== RESERVATIONS_015)
           throw new MigrationSourceUnavailable();
