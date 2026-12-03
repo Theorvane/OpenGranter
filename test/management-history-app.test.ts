@@ -139,6 +139,10 @@ test('history mount connects actual clients to filters, tabs and exact usage met
   click(root, 'Audit');
   await tick();
   assert.match(text(root), /models-listed/);
+  assert.equal(
+    nodes(root).some((node) => node.textContent === 'Filter audit by this model'),
+    false,
+  );
   assert.equal(nodes(root).filter((n) => n.tag === 'details').length, 1);
   assert.match(text(root), /Event ID/);
   assert.match(text(root), /Credential ID/);
@@ -722,6 +726,55 @@ test('returning to a pending tab coalesces its read and active-tab clicks do not
     const count = paths.length;
     click(root, 'Audit');
     assert.equal(paths.length, count);
+  } finally {
+    app.dispose();
+  }
+});
+
+test('Audit row filters reload exact applied scope and retire detached actions', async () => {
+  const root = new Element();
+  const queries: URLSearchParams[] = [];
+  const app = mountHistoryWorkspace(
+    root,
+    async (path) => {
+      if (!path.includes('/audit?')) return page();
+      queries.push(new URL(path, 'http://localhost').searchParams);
+      const response = (await page(true).json()) as { data: AuditHistoryEvent[] };
+      response.data = response.data.map((row) => ({
+        ...row,
+        kind: 'request-denied',
+        details: { reason: 'unknown-model', modelAlias: 'a-model' },
+      }));
+      return Response.json(response);
+    },
+    downloads(),
+  );
+  try {
+    await tick();
+    click(root, 'Audit');
+    await tick();
+    input(root, 'Request ID', 'req');
+    input(root, 'From (UTC or Unix ms, inclusive)', '10');
+    click(root, 'Apply filters');
+    await tick();
+    const detached = nodes(root).find(
+      (node) => node.textContent === 'Filter audit by this principal',
+    )?.listeners.click;
+    assert.ok(detached);
+    input(root, 'Request ID', 'unapplied');
+    click(root, 'Filter audit by this model');
+    await tick();
+    assert.equal(queries.at(-1)?.get('model'), 'a-model');
+    assert.equal(queries.at(-1)?.get('request_id'), 'req');
+    assert.equal(queries.at(-1)?.get('from_ms'), '10');
+    assert.equal(queries.at(-1)?.has('cursor'), false);
+    const count = queries.length;
+    detached();
+    assert.equal(queries.length, count);
+    click(root, 'Filter audit by this principal');
+    await tick();
+    assert.equal(queries.at(-1)?.get('principal_id'), 'human');
+    assert.equal(queries.at(-1)?.get('model'), 'a-model');
   } finally {
     app.dispose();
   }

@@ -78,6 +78,11 @@ export function mountHistoryWorkspace(
     if (kind === 'usage') auditOpenedFromUsage = false;
     return true;
   }
+  function filterAuditRow(field: 'principalId' | 'model', value: string) {
+    filters.audit = { ...filters.audit, [field]: value };
+    drafts.audit.clear();
+    void workspace.audit.load(filters.audit);
+  }
   function openHistory(kind: Kind) {
     if (active === kind || !select(kind)) return;
     const review = workspace[kind];
@@ -502,6 +507,14 @@ export function mountHistoryWorkspace(
             void workspace.usage.load(filters.usage);
           }),
         );
+        pivot.append(
+          button('Filter audit by this principal', () =>
+            filterAuditRow('principalId', row.principalId),
+          ),
+        );
+        const model = row.details.modelAlias;
+        if (typeof model === 'string' && model.length > 0)
+          pivot.append(button('Filter audit by this model', () => filterAuditRow('model', model)));
         item.append(pivot);
         rows.append(item);
       }
