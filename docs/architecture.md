@@ -1718,3 +1718,7 @@ The history workspace uses the same fresh read for its existing Usage tab and th
 ### Proxy credential metadata projection (#1111)
 
 The internal readers share a validated projection over the existing credential table. Exact detail binds principal and credential IDs, and inventory uses bounded C-collated keyset pagination. The existing issue and revoke store remains responsible for mutations and their audit events.
+
+### Whole filtered history CSV aggregation (#1113)
+
+A dedicated canonical CSV client follows the cursor against captured filters without replacing a displayed page. The action validates matching headers, retains row bytes, and invalidates the client at the whole-action deadline or on caller cancellation.
