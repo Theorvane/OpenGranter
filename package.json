@@ -18,6 +18,7 @@
     "start": "node --experimental-strip-types scripts/start-gateway.ts",
     "codex:auth": "node --experimental-strip-types scripts/codex-auth.ts",
     "management:build": "node --experimental-strip-types scripts/build-management-browser.ts",
+    "management:workspace:build": "node --experimental-strip-types scripts/build-management-workspace.ts",
     "management:usage:browser": "node --experimental-strip-types scripts/check-usage-browser.ts",
     "management:start": "node --experimental-strip-types scripts/start-management.ts"
   },

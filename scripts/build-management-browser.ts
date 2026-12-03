@@ -96,6 +96,18 @@ export async function buildManagementBrowser(
   return output.text;
 }
 
+/** Publish complete UTF-8 bytes beside the destination without overwriting it. */
+export async function publishManagementBrowserArtifact(javascript: string, destination: string) {
+  const staging = await mkdtemp(resolve(dirname(destination), '.opengranter-build-'));
+  try {
+    const artifact = resolve(staging, 'app.js');
+    await writeFile(artifact, javascript, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    await link(artifact, destination);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
@@ -118,14 +130,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       // A new versioned artifact is published only after a complete build/write.
       // Hard-link creation is atomic and cannot replace files or symlinks.
       const destination = resolve(output);
-      const staging = await mkdtemp(resolve(dirname(destination), '.opengranter-build-'));
-      try {
-        const artifact = resolve(staging, 'app.js');
-        await writeFile(artifact, javascript, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
-        await link(artifact, destination);
-      } finally {
-        await rm(staging, { recursive: true, force: true });
-      }
+      await publishManagementBrowserArtifact(javascript, destination);
     }
   } catch {
     process.stderr.write(

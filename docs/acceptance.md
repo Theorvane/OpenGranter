@@ -2253,3 +2253,7 @@ For both catalog mounts, fail a model detail request with a temporary error and 
 ## Local native Usage acceptance (#642)
 
 Run `CHROMIUM_PATH=/path/to/chromium npm run management:usage:browser` with a local browser executable. The runner uses a temporary profile, loopback requests and signed synthetic credentials kept in server memory. It exercises canonical History with migrated PGlite and checks self scope, Unknown metadata, filters, opaque paging, downloaded CSV bytes, fresh IAM denial, expired credentials, audit failure and late-result teardown. See the [plan](plans/642-canonical-usage-browser.md).
+
+## Canonical workspace artifact (#643)
+
+Run `npm run --silent management:workspace:build -- --output /absolute/new/workspace.js` locally. Verify repeat builds produce identical bytes and SHA-256 receipts, existing paths are preserved, and the owned canonical listener serves the pinned module. The public module begins signed out. Trusted session mounting and installed acceptance are separate.
