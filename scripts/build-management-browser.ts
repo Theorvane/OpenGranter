@@ -37,6 +37,7 @@ export async function buildManagementBrowser(
   }
   // Fixed reviewed pure closure, not a general shared/server source allowlist.
   const shared = new Set([
+    resolve(root, 'src/export/csv.ts'),
     ...['attribution', 'record-usage', 'stored-row', 'cost-comparison', 'json'].map((name) =>
       resolve(root, 'src/shared/usage', `${name}.ts`),
     ),

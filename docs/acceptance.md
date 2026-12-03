@@ -2241,3 +2241,7 @@ Exact detail returns no result for missing and other-principal IDs. Inventory pr
 ### Bounded whole filtered history CSV (#1113)
 
 Both history exports start at the first page of the captured scope, keep one header, and preserve multiline CSV values. Denial, changed headers, invalid continuation, cancellation, deadline, and limits do not return partial CSV.
+
+## Audit current-page metadata CSV (#784)
+
+Apply Audit filters and download metadata for the current page. Verify a fresh read with the exact applied query, six columns of projected metadata, and no delivery on denial. Check the bundled controller and the canonical mounted History action. The existing server CSV action remains available.

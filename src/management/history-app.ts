@@ -124,6 +124,7 @@ export function mountHistoryWorkspace(
         'Refresh current page',
         'Retry',
         'Download current page CSV',
+        'Download Audit metadata CSV',
         'Cancel CSV export',
       ].includes(text)
     )
@@ -135,9 +136,11 @@ export function mountHistoryWorkspace(
     });
     return node;
   }
-  async function exportCsv(kind: Kind) {
+  async function exportCsv(kind: Kind, format: 'server' | 'metadata' = 'server') {
     deliveryFailed[kind] = false;
-    const result = await workspace[kind].exportCsv();
+    const result = await (kind === 'audit'
+      ? workspace.audit.exportCsv(format)
+      : workspace.usage.exportCsv());
     if (!available() || result.state !== 'ready') return;
     let started = false;
     try {
@@ -572,15 +575,25 @@ export function mountHistoryWorkspace(
           'og-btn-primary',
         ),
       );
+    const exportReady =
+      (view.state === 'ready' || view.state === 'empty') && view.exportState !== 'loading';
     pager.append(
       button(
         'Download current page CSV',
         () => {
           void exportCsv(kind);
         },
-        (view.state === 'ready' || view.state === 'empty') && view.exportState !== 'loading',
+        exportReady,
       ),
     );
+    if (kind === 'audit')
+      pager.append(
+        button(
+          'Download Audit metadata CSV',
+          () => void exportCsv('audit', 'metadata'),
+          exportReady,
+        ),
+      );
     if (view.exportState === 'loading')
       pager.append(
         button('Cancel CSV export', () => {
