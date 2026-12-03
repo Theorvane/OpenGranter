@@ -1629,3 +1629,7 @@ The opt-in owned gateway composes bounded function declarations, assistant calls
 ## Copy saved revision to draft (#641 / THE-21)
 
 An exactly read saved revision can initialize a separate draft in the existing editor. Copy preserves provider membership and exact route/candidate identities, destinations and priorities, requires fresh matching approvals, resets private disabled research consent and allows explicit re-consent. Source revision is an editor-only label; ordinary immutable saving and separate publication remain unchanged. See [plan](plans/641-configuration-copy-draft.md) and [viewer contract](contracts/owned-configuration-viewer.md).
+
+### Approved management SSO transport (#1105)
+
+The canonical management operations session can optionally receive an already approved management SSO access token from its caller. It uses the existing session and forwards the token only for the scoped [management operations transport](../contracts/sso-management-operations-transport.md). Management routing configuration retains its separate authority.

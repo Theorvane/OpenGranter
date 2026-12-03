@@ -678,3 +678,45 @@ for (const mode of ['throw', 'reject', 'locked', 'empty'] as const) {
     f.app.dispose();
   });
 }
+
+test('approved SSO operations release the active bearer on replacement and denial', async () => {
+  const f = fixture();
+  const requests: {
+    path: string;
+    bearer: string | null;
+    signal: AbortSignal | null | undefined;
+  }[] = [];
+  let deny = false;
+  let denied = false;
+  const request = async (path: string, init: RequestInit) => {
+    requests.push({
+      path,
+      bearer: new Headers(init.headers).get('authorization'),
+      signal: init.signal,
+    });
+    if (deny) {
+      denied = true;
+      return new Response(null, { status: 403 });
+    }
+    return empty();
+  };
+  f.app.authorizeSso({ accessToken: 'fixture.first', expiresAt: 2000, request });
+  await tick();
+  const previous = requests.slice();
+  assert.ok(previous.length > 0);
+  assert.ok(previous.every((entry) => entry.bearer === 'Bearer fixture.first'));
+  assert.ok(previous.every((entry) => !entry.path.includes('/routing-configurations/')));
+
+  deny = true;
+  f.app.authorizeSso({ accessToken: 'fixture.second', expiresAt: 2000, request });
+  await tick();
+  assert.equal(denied, true);
+  assert.ok(previous.every((entry) => entry.signal?.aborted));
+  const replacement = requests.slice(previous.length);
+  assert.ok(replacement.length > 0);
+  assert.ok(replacement.every((entry) => entry.bearer === 'Bearer fixture.second'));
+  assert.ok(replacement.every((entry) => entry.signal?.aborted));
+  assert.match(text(f.root), /Access denied/);
+  assert.doesNotMatch(text(f.root), /fixture\./);
+  f.app.dispose();
+});
