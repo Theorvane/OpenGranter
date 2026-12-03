@@ -5,6 +5,10 @@ export interface ManagementBrowserHttpOptions {
    * Own its versioning/build separately. This server neither bundles nor authenticates it.
    */
   readonly javascript: string;
+  /** Optional trusted, compiled PUBLIC stylesheet served at /management/app.css.
+   * Defaults to the built-in fixed stylesheet when omitted.
+   */
+  readonly stylesheet?: string;
   /** Existing application boundary, with its own fresh authentication and IAM.
    * Receives non-static requests unchanged; no SSO-to-proxy authority is inferred.
    */
@@ -217,7 +221,7 @@ const policy =
  * There is deliberately no SPA fallback, filesystem resolution, cookie or token bridge.
  */
 export function createManagementBrowserHandler(options: ManagementBrowserHttpOptions) {
-  const { javascript, application } = options;
+  const { javascript, application, stylesheet: customStylesheet = stylesheet } = options;
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     const script = url.pathname === '/management/app.js';
@@ -258,7 +262,7 @@ export function createManagementBrowserHandler(options: ManagementBrowserHttpOpt
           ? 'text/css; charset=utf-8'
           : 'text/html; charset=utf-8',
     );
-    return respond(script ? javascript : style ? stylesheet : document, 200);
+    return respond(script ? javascript : style ? customStylesheet : document, 200);
   };
 }
 
