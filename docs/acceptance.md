@@ -2229,3 +2229,7 @@ With exact installed OpenCode 1.18.5, isolated configuration/environment and bou
 ### Explicit UTC proxy-token expiry (#1107)
 
 The canonical issuance panel accepts explicit UTC and existing integer values, rejects invalid dates before sending requests, and shows UTC when representable alongside the exact milliseconds. Confirmation sends those milliseconds once through the existing issuance path.
+
+### Return from request audit (#1109)
+
+From a paginated Usage view with unsaved edits, open the related audit and return. The fresh Usage request uses the prior applied filters and exact cursor, displays the unsaved edits, and prevents late Audit downloads. Terminal authorization failures still clear history.
