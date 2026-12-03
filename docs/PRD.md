@@ -1645,3 +1645,7 @@ A request investigation opened from Usage offers an explicit return to the prior
 ### Scoped internal proxy credential metadata (#1111)
 
 Internal administration code can look up one credential or page through credential metadata for one exact principal. The read model exposes lifecycle metadata under the [metadata contract](../contracts/proxy-credential-metadata.md); public authorization and read auditing are separate requirements.
+
+### Bounded whole filtered history CSV (#1113)
+
+The management layer supports an explicit whole-filtered CSV operation over existing authorized Usage and Audit pages. It applies one action deadline and bounded page and byte limits. See the [export contract](../contracts/filtered-history-csv.md).

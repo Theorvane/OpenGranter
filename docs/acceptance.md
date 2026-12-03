@@ -2237,3 +2237,7 @@ From a paginated Usage view with unsaved edits, open the related audit and retur
 ### Scoped proxy credential metadata (#1111)
 
 Exact detail returns no result for missing and other-principal IDs. Inventory preserves stable ordering through timestamp ties, excludes foreign rows, and returns only bounded pages. Both paths reject malformed results privately and report revocation before expiry without selecting secrets or writing lifecycle events.
+
+### Bounded whole filtered history CSV (#1113)
+
+Both history exports start at the first page of the captured scope, keep one header, and preserve multiline CSV values. Denial, changed headers, invalid continuation, cancellation, deadline, and limits do not return partial CSV.
