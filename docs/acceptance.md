@@ -2233,3 +2233,7 @@ The canonical issuance panel accepts explicit UTC and existing integer values, r
 ### Return from request audit (#1109)
 
 From a paginated Usage view with unsaved edits, open the related audit and return. The fresh Usage request uses the prior applied filters and exact cursor, displays the unsaved edits, and prevents late Audit downloads. Terminal authorization failures still clear history.
+
+### Scoped proxy credential metadata (#1111)
+
+Exact detail returns no result for missing and other-principal IDs. Inventory preserves stable ordering through timestamp ties, excludes foreign rows, and returns only bounded pages. Both paths reject malformed results privately and report revocation before expiry without selecting secrets or writing lifecycle events.
