@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
+import type { ProtectedImportSchemaCheck } from '../src/storage/protected-import-schema.ts';
 
 type Stage =
   | 'bootstrap'
@@ -12,6 +13,7 @@ type Stage =
   | 'transaction-completion-unexpected'
   | 'completed';
 type Rollback = 'not-started' | 'unverified';
+type SchemaCheck = 'not-started' | ProtectedImportSchemaCheck | 'complete';
 type Relations = 'not-observed' | 'unknown' | 'absent-observed' | 'present-observed';
 type Finalization = 'not-started' | 'complete' | 'deferred-close-unconfirmed' | 'unexpected';
 
@@ -97,18 +99,20 @@ async function protectedRelations(admin: PostgresConnection, schema: string): Pr
 
 function report(
   stage: Stage,
+  check: SchemaCheck,
   rollback: Rollback,
   relations: Relations,
   finalization: Finalization,
   version: string,
 ): void {
   console.log(
-    `migration-probe-outcome=stage-${stage}-rollback-${rollback}-relations-${relations}-finalization-${finalization}-postgres-${version}`,
+    `migration-probe-outcome=stage-${stage}-check-${check}-rollback-${rollback}-relations-${relations}-finalization-${finalization}-postgres-${version}`,
   );
 }
 
 async function probe(): Promise<void> {
   let stage: Stage = 'bootstrap';
+  let check: SchemaCheck = 'not-started';
   let rollback: Rollback = 'not-started';
   let relations: Relations = 'not-observed';
   let finalization: Finalization = 'not-started';
@@ -119,12 +123,12 @@ async function probe(): Promise<void> {
   const connectionString = disposableCiTarget(process.env.OPENGRANTER_TEST_DATABASE_URL);
   if (!connectionString) {
     stage = 'target-rejected';
-    report(stage, rollback, relations, finalization, version);
+    report(stage, check, rollback, relations, finalization, version);
     return;
   }
   const loaded = await dependencies();
   if (!loaded) {
-    report(stage, rollback, relations, finalization, version);
+    report(stage, check, rollback, relations, finalization, version);
     return;
   }
   schema = `protected_migration_probe_${randomUUID().replaceAll('-', '')}`;
@@ -171,7 +175,12 @@ async function probe(): Promise<void> {
         stage = '017-sql';
         await tx.exec(inventory.sql);
         stage = '017-schema-validation';
-        await loaded.validateProtectedImportSchema(tx);
+        await loaded.validateProtectedImportSchema(tx, {
+          onCheck: (current) => {
+            check = current;
+          },
+        });
+        check = 'complete';
         throw new ProbeRollback();
       });
       stage = 'transaction-completion-unexpected';
@@ -214,7 +223,7 @@ async function probe(): Promise<void> {
       }
     }
     if (finalization === 'not-started' && (connection || admin)) finalization = 'complete';
-    report(stage, rollback, relations, finalization, version);
+    report(stage, check, rollback, relations, finalization, version);
   }
 }
 

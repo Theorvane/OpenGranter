@@ -633,6 +633,70 @@ test('017 rejects unsupported Unicode descriptor separators', async () => {
   }
 });
 
+test('017 reports fixed validator checks without changing valid schema acceptance', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    const checks: string[] = [];
+    await db.transaction((tx) =>
+      validateProtectedImportSchema(
+        { exec: tx.exec, query: tx.query },
+        { onCheck: (check) => checks.push(check) },
+      ),
+    );
+    assert.deepEqual(checks, [
+      'namespaces',
+      'snapshots',
+      'rows',
+      'audit',
+      'snapshots-import-id',
+      'audit-id',
+    ]);
+  } finally {
+    await db.close();
+  }
+});
+
+test('017 reports the failing rows check without exposing its descriptor', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    const checks: string[] = [];
+    await assert.rejects(
+      db.transaction((tx) =>
+        validateProtectedImportSchema(
+          {
+            exec: tx.exec,
+            query: async (sql, params) => {
+              const result = await tx.query(sql, params);
+              if (!sql.includes("'constraints'") || params[0] !== 'protected_import_rows')
+                return result;
+              return {
+                rows: result.rows.map((row) => {
+                  if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+                  const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+                  if (!Array.isArray(descriptor.constraints)) return row;
+                  descriptor.constraints = descriptor.constraints.map((constraint) =>
+                    constraint === 'CHECK ((NOT effective_enabled))'
+                      ? 'CHECK (effective_enabled = false)'
+                      : constraint,
+                  );
+                  return { ...row, descriptor };
+                }),
+              };
+            },
+          },
+          { onCheck: (check) => checks.push(check) },
+        ),
+      ),
+      { message: 'Protected inventory schema unavailable' },
+    );
+    assert.deepEqual(checks, ['namespaces', 'snapshots', 'rows']);
+  } finally {
+    await db.close();
+  }
+});
+
 test('017 explicit revocations override PUBLIC default object grants without changing legacy schema usage', async () => {
   const db = await openMigrationTestDatabase();
   try {

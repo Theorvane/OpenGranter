@@ -12,6 +12,36 @@ const tables = [
 ] as const;
 
 type ProtectedImportTable = (typeof tables)[number];
+export const protectedImportSchemaChecks = [
+  'namespaces',
+  'snapshots',
+  'rows',
+  'audit',
+  'snapshots-import-id',
+  'audit-id',
+] as const;
+export type ProtectedImportSchemaCheck = (typeof protectedImportSchemaChecks)[number];
+
+export interface ProtectedImportSchemaValidationOptions {
+  /** Optional diagnostic-only progress hook; normal validation has no observer. */
+  readonly onCheck?: (check: ProtectedImportSchemaCheck) => void;
+}
+
+const tableChecks: Record<ProtectedImportTable, ProtectedImportSchemaCheck> = {
+  protected_import_namespaces: 'namespaces',
+  protected_import_snapshots: 'snapshots',
+  protected_import_rows: 'rows',
+  protected_import_audit: 'audit',
+};
+
+const sequenceChecks = [
+  ['protected_import_snapshots', 'import_id', 'snapshots-import-id'],
+  ['protected_import_audit', 'audit_id', 'audit-id'],
+] as const satisfies readonly (readonly [
+  ProtectedImportTable,
+  string,
+  ProtectedImportSchemaCheck,
+])[];
 type ProtectedImportColumn = readonly [
   name: string,
   type: string,
@@ -327,16 +357,18 @@ const canonicalExpected: Record<ProtectedImportTable, CanonicalProtectedImportSc
     }),
   ) as Record<ProtectedImportTable, CanonicalProtectedImportSchemaDescriptor>;
 
-export async function validateProtectedImportSchema(tx: MigrationTransaction): Promise<void> {
+export async function validateProtectedImportSchema(
+  tx: MigrationTransaction,
+  options: ProtectedImportSchemaValidationOptions = {},
+): Promise<void> {
   for (const table of tables) {
+    options.onCheck?.(tableChecks[table]);
     const actual = await protectedImportSchemaDescriptor(tx, table);
     if (!isDeepStrictEqual(canonicalDescriptor(actual), canonicalExpected[table]))
       throw new Error('Protected inventory schema unavailable');
   }
-  for (const [table, column] of [
-    ['protected_import_snapshots', 'import_id'],
-    ['protected_import_audit', 'audit_id'],
-  ]) {
+  for (const [table, column, check] of sequenceChecks) {
+    options.onCheck?.(check);
     const result = await tx.query(
       `SELECT c.relkind='S' AND c.relpersistence='p'
       AND c.relnamespace=(SELECT relnamespace FROM pg_class WHERE oid='schema_migrations'::regclass)
