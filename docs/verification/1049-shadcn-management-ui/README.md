@@ -52,4 +52,4 @@
   ```
 - **Compiled static asset SHA-256 hashes** (strict CSP `style-src 'self'`, `script-src 'self'`, zero external URLs, 100% unmodified official `shadcn` CLI components in `src/management/shadcn/components/ui/`):
   - `/management/app.css` (Tailwind CSS v4 + shadcn/ui OKLCH): `79f3ff2c31f47a8845db2d867403624cd42c496c70521d38351b31b6f1fe0f69`
-  - `/management/app.js` (React 19 + shadcn/ui preview bundle): `b7d78ca0f3490911d9fad5c53bf4e8beeadeec8bb58108112cf63b0237268c70`
+  - `/management/app.js` (React 19 + shadcn/ui preview bundle): `82cea1b17ac2e7a349a667ee79b9981720a7239a61167b37c4b4132db0e29504`
