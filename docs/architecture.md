@@ -1697,3 +1697,8 @@ Owned-routing audit metadata reuses the existing shared projector, parameterized
 ## Owned function execution composition (#1029 / THE-41)
 
 A separate owned function-stream port enables the existing validated function profile at the common HTTP boundary. The owned composition selects registered direct/OpenRouter function adapters and shares managed function framing/identity checks without nesting its accounting lifecycle. Runtime approval explicitly distinguishes nonstream-function-v1 and function-stream-v1 from both text modes; full bounded request, capability and destination scope remain bound to the reservation. Tool fragments stay on response delivery; content-free completion summaries alone reach routing/accounting. Existing freshness, cancellation, mandatory persistence and no-replay fences remain authoritative. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
+
+
+## Copy saved revision to draft (#641 / THE-21)
+
+The panel passes its bounded credential-free exact-read projection to the existing registration editor and clears selection, list and publication authority. Fresh approved-registry discovery reconciles exact provider ID/kind/origin and alias/transport/final-provider/model/slug mappings before exposing the draft. All source provider registrations, including unused ones, remain members; current references stay ephemeral. Every route resets to disabled private research. Ordinary complete create adds no lineage or publication effect; current registry, IAM and mandatory audit revalidation remain server authoritative. Epochs, disposal, denial locks and uncertain-create recovery also govern seeded creation. See [plan](plans/641-configuration-copy-draft.md).
