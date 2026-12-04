@@ -65,7 +65,11 @@ export interface ManagementBoundaryElement {
 }
 
 /** Presentation only: caller selects trusted state and owns resource cleanup. */
-export function mountManagementBoundaryView(root: ManagementBoundaryElement, state: unknown): void {
+export function mountManagementBoundaryView(
+  root: ManagementBoundaryElement,
+  state: unknown,
+  context?: 'Audit',
+): void {
   const { selected, heading, description, role } = boundaryContent(state);
   const host = root as ManagementBoundaryElement & {
     readonly tagName?: string;
@@ -74,11 +78,11 @@ export function mountManagementBoundaryView(root: ManagementBoundaryElement, sta
   const insideMain = host.tagName?.toUpperCase() === 'MAIN' || Boolean(host.closest?.('main'));
   const container = root.ownerDocument.createElement(insideMain ? 'section' : 'main');
   container.setAttribute('class', `og-boundary-card og-boundary-${selected}`);
-  container.setAttribute('aria-label', heading);
+  container.setAttribute('aria-label', context ?? heading);
   const title = root.ownerDocument.createElement('h1');
   const message = root.ownerDocument.createElement('p');
-  title.textContent = heading;
-  message.textContent = description;
+  title.textContent = context ?? heading;
+  message.textContent = context ? `${heading}. ${description}` : description;
   message.setAttribute('role', role);
   if (selected === 'loading') message.setAttribute('aria-live', 'polite');
   container.append(title, message);

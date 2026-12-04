@@ -186,7 +186,8 @@ export function mountHistoryWorkspace(
       filters.audit = {};
       releaseDownload();
       if (snapshot.state === 'disposed') root.replaceChildren();
-      else mountManagementBoundaryView(root, snapshot.state);
+      else
+        mountManagementBoundaryView(root, snapshot.state, active === 'audit' ? 'Audit' : undefined);
       return;
     }
     const kind = active;
@@ -202,7 +203,7 @@ export function mountHistoryWorkspace(
     const header = element('div', undefined, 'og-page-header');
     const headerCopy = element('div', undefined, 'og-page-header-copy');
     headerCopy.append(
-      element('h1', 'Usage and audit history', 'og-page-title'),
+      element('h1', kind === 'audit' ? 'Audit' : 'Usage and audit history', 'og-page-title'),
       element(
         'p',
         'Paginated authorized records from GET /management/v1/usage and /management/v1/audit with explicit applied-scope filters.',
@@ -636,6 +637,7 @@ export function mountHistoryWorkspace(
   render();
   void workspace.usage.load(filters.usage);
   return Object.freeze({
+    isAuditSelected: () => active === 'audit',
     dispose() {
       if (disposed) return;
       disposed = true;
