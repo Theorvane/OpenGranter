@@ -720,3 +720,52 @@ test('approved SSO operations release the active bearer on replacement and denia
   assert.doesNotMatch(text(f.root), /fixture\./);
   f.app.dispose();
 });
+
+for (const status of [401, 403, 503, 'expiry'] as const) {
+  test(`Audit heading survives ${status} without restoring private controls`, async () => {
+    const f = fixture();
+    let reply: (response: Response) => void = () => assert.fail('Audit not pending');
+    const heading = () => nodes(f.root).find((node) => node.tag === 'h1')?.textContent;
+    try {
+      f.app.authorize({
+        expiresAt: 2000,
+        request: async (path) =>
+          path.includes('/audit?')
+            ? new Promise<Response>((resolve) => {
+                reply = resolve;
+              })
+            : empty(),
+      });
+      await tick();
+      const oldAudit = click(f.root, 'Audit');
+      assert.equal(heading(), 'Audit');
+      assert.match(text(f.root), /Loading history/);
+      if (status === 'expiry') {
+        f.setTime(2000);
+        f.timers[0]?.fire();
+        reply(empty());
+      } else {
+        reply(new Response(null, { status }));
+      }
+      await tick();
+      assert.equal(heading(), 'Audit');
+      assert.doesNotMatch(text(f.root), /Identity is not permission/);
+      if (status === 503) {
+        assert.match(text(f.root), /History unavailable/);
+      } else {
+        assert.match(text(f.root), /Access denied|Sign-in required|Session expired/);
+        assert.equal(
+          nodes(f.root).some((node) => node.tag === 'input'),
+          false,
+        );
+        oldAudit.listeners.click?.();
+        assert.equal(heading(), 'Audit');
+      }
+      f.app.authorize({ expiresAt: 3000, request: async () => empty() });
+      await tick();
+      assert.equal(heading(), 'Usage and audit history');
+    } finally {
+      f.app.dispose();
+    }
+  });
+}

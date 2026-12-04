@@ -32,7 +32,7 @@ export function mountSessionManagementOperations(
   let expiresAt: number | undefined;
   let cancel: (() => void) | undefined;
   let disposeTransport: (() => void) | undefined;
-  let child: { dispose(): void } | undefined;
+  let child: ReturnType<typeof mountManagementOperations> | undefined;
 
   function invalidate() {
     const current = ++revision;
@@ -58,8 +58,9 @@ export function mountSessionManagementOperations(
   }
   function clear(state: LockedState = 'unauthenticated') {
     if (disposed) return;
+    const context = child?.isAuditSelected() ? 'Audit' : undefined;
     const current = invalidate();
-    if (revision === current) mountManagementBoundaryView(root, state);
+    if (revision === current) mountManagementBoundaryView(root, state, context);
   }
   function time() {
     try {
@@ -208,7 +209,7 @@ export function mountSessionManagementOperations(
     // clear a replacement grant's root or revive detached private content.
     const content = root.ownerDocument.createElement('div');
     root.replaceChildren(content);
-    let mounted: { dispose(): void };
+    let mounted: ReturnType<typeof mountManagementOperations>;
     try {
       mounted = mountManagementOperations(content, guarded, createDownload);
     } catch {

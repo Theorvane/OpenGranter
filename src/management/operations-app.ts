@@ -375,6 +375,7 @@ export function mountManagementOperations(
   let stopped = false;
   let epoch = 0;
   let child: { dispose(): void } | undefined;
+  let history: ReturnType<typeof mountHistoryWorkspace> | undefined;
   const element = (tag: string, label?: string, className?: string) => {
     const node = root.ownerDocument.createElement(tag);
     if (label !== undefined) node.textContent = label;
@@ -384,15 +385,17 @@ export function mountManagementOperations(
   function clear() {
     const previous = child;
     child = undefined;
+    history = undefined;
     previous?.dispose();
     root.replaceChildren();
   }
   function terminate(state: 'unauthenticated' | 'denied') {
     if (stopped) return;
+    const context = history?.isAuditSelected() ? 'Audit' : undefined;
     stopped = true;
     ++epoch;
     clear();
-    mountManagementBoundaryView(root, state);
+    mountManagementBoundaryView(root, state, context);
   }
   function navigate(kind: ManagementOperationsView, principalId?: string) {
     if (stopped) return;
@@ -540,7 +543,9 @@ export function mountManagementOperations(
         }
         return;
       }
-      mounted = mountHistoryWorkspace(content, guarded, download, principalId);
+      const workspace = mountHistoryWorkspace(content, guarded, download, principalId);
+      if (active()) history = workspace;
+      mounted = workspace;
     } else if (kind === 'routing') {
       const routingHeader = element('div', undefined, 'og-page-header');
       const copy = element('div', undefined, 'og-page-header-copy');
@@ -575,6 +580,7 @@ export function mountManagementOperations(
   }
   navigate(options.initialView ?? 'history');
   return Object.freeze({
+    isAuditSelected: () => history?.isAuditSelected() ?? false,
     dispose() {
       stopped = true;
       ++epoch;
