@@ -1523,7 +1523,7 @@ Re-entering a loaded Usage/Audit tab now clears its prior rendered records befor
 
 ## Scoped usage record inspection (#642)
 
-The existing authorized usage list now provides collapsed [content-free record details](../contracts/management-usage-record-details.md): attempt, route, and provider provenance, partial counters, historical price version, separate estimated/reported costs and exact comparison. The Usage and Audit detail panels omit credential IDs and recorded policy versions. Usage details reuse the current page without additional requests or authority; loading, failure, denial and disposal remove them. Unknown values are not zero, and recorded billing metadata is not invoice reconciliation. Original login, installed deployment and live-provider release gates remain open.
+The existing authorized usage list now provides collapsed [content-free record details](../contracts/management-usage-record-details.md): attempt, route, and provider provenance, partial counters, historical price version, separate estimated/reported costs and exact comparison. The Usage and Audit detail panels omit credential IDs and recorded policy versions. When present, a recorded upstream target is distinguished from the actual model served. Audit explains when a recorded attempt may have incurred a charge. Usage details reuse the current page without additional requests or authority; loading, failure, denial and disposal remove them. Unknown values are not zero, and recorded billing metadata is not invoice reconciliation. Original login, installed deployment and live-provider release gates remain open.
 
 
 ## Issued-token revocation handoff (#640)

@@ -1726,4 +1726,4 @@ A dedicated canonical CSV client follows the cursor against captured filters wit
 ## Signed-in history detail disclosure (#642)
 
 
-The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. The canonical history API and CSV serializers keep their existing projections.
+The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. Guidance about target identity and possible billing is derived from those same projected fields. The canonical history API and CSV serializers keep their existing projections.
