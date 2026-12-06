@@ -1510,7 +1510,7 @@ The approved-caller management operations workspace now connects Account alongsi
 
 ## Scoped audit record details (#642)
 
-The explicit history screen lets users expand already-authorized audit metadata records to inspect exact event/credential references, recorded policy versions and allowlisted metadata. Native details are collapsed initially and require no second fetch. Loading and identity teardown remove displayed details; no content retention or new permission is introduced. See [contract](../contracts/management-audit-record-details.md) and [plan](plans/642-audit-record-detail.md).
+The explicit history screen lets users expand already-authorized audit metadata records to inspect exact event references and individually labeled diagnostic fields. Native details are collapsed initially and require no second fetch. Loading and identity teardown remove displayed details; no content retention or new permission is introduced. See [contract](../contracts/management-audit-record-details.md) and [plan](plans/642-audit-record-detail.md).
 
 ## History initialization recovery (#642)
 
@@ -1523,7 +1523,7 @@ Re-entering a loaded Usage/Audit tab now clears its prior rendered records befor
 
 ## Scoped usage record inspection (#642)
 
-The existing authorized usage list now provides collapsed [content-free record details](../contracts/management-usage-record-details.md): attempt/credential/policy/route/provider provenance, partial counters, historical price version, separate estimated/reported costs and exact comparison. Details reuse the current page without additional requests or authority; loading, failure, denial and disposal remove them. Unknown values are not zero, and recorded billing metadata is not invoice reconciliation. Original login, installed deployment and live-provider release gates remain open.
+The existing authorized usage list now provides collapsed [content-free record details](../contracts/management-usage-record-details.md): attempt, route, and provider provenance, partial counters, historical price version, separate estimated/reported costs and exact comparison. The Usage and Audit detail panels omit credential IDs and recorded policy versions. Usage details reuse the current page without additional requests or authority; loading, failure, denial and disposal remove them. Unknown values are not zero, and recorded billing metadata is not invoice reconciliation. Original login, installed deployment and live-provider release gates remain open.
 
 
 ## Issued-token revocation handoff (#640)

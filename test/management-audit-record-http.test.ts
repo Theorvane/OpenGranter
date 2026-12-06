@@ -183,9 +183,11 @@ test('audit record details use owned HTTP, fresh IAM and mandatory durable acces
     await waitFor(() => text(root).includes('historical-request'));
     const details = nodes(root).find((node) => node.tag === 'details');
     assert.ok(details);
-    assert.match(text(details), /historical-credential/);
-    assert.match(text(details), /old-policy.*v7/);
-    assert.match(text(details), /"count": 2/);
+    assert.doesNotMatch(
+      text(details),
+      /historical-credential|old-policy|Credential ID|Policy versions/,
+    );
+    assert.match(text(details), /Count 2/);
     assert.equal(paths.filter((path) => path.includes('/audit?')).length, 1);
     await f.db.exec('ALTER TABLE sso_audit_history_access_events RENAME TO paused_history_audit');
     click(root, 'Apply filters');
