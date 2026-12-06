@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import { mountManagementOperations } from '../src/management/operations-app.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
 import { Element, nodes, text } from './account-token-dom-fixture.ts';
@@ -44,7 +44,7 @@ for (const outcome of ['ready', 'fresh-deny', 'audit-failure'] as const) {
         await db.close();
       },
     };
-    const runtime = await startPostgresSsoManagementGateway({
+    const runtime = await startPostgresSsoCanonicalReviewGateway({
       ...jwt.config,
       host: '127.0.0.1',
       port: 0,
