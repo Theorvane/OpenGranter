@@ -1562,9 +1562,9 @@ The native token-issuance panel consumes the existing caller-owned authorized Ca
 
 The shared token-management panel wraps the approved request port and composes the existing issuance/revocation modules without new endpoints, session decisions or IAM behavior. Fresh 401/403 terminates both children before rendering the safe boundary view. Caller disposal on known expiry/logout/identity/navigation remains mandatory; cleanup never implies revocation or rollback. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Owned management history dispatch (#642)
+### Dedicated history runtime dispatch (#642)
 
-The existing opt-in management runtime dispatches exact usage/audit API paths to their canonical durable factories on its one migrated connection; trusted configuration is explicitly enumerated. Catalog/token dispatch and optional shell remain unchanged. The separate canonical read-only runtime remains separate and read-only. No new schema, session authority or default activation.
+The canonical read-only review runtime dispatches the exact Usage and Audit paths to their durable factories on its owned connection. The SSO management runtime leaves those paths unmounted and retains Account, token and catalog dispatch. No new schema, session authority or default activation.
 
 ## Shared usage wire projection (#642)
 
@@ -1620,7 +1620,7 @@ The canonical read composition now routes exact /management/v1/me and /managemen
 
 
 ## Owned Account API integration (#639)
-The existing management runtime dispatches only exact /me and /principal to the canonical current-principal composition with enumerated JWT configuration, newRequestId and the one owned connection. Existing token/catalog/history routing and lifecycle are preserved. The public shell acquires no authority. Optional audit schema is not migrated or installed. See contracts/current-principal-owned-runtime.md.
+The existing management runtime dispatches only exact /me and /principal to the canonical current-principal composition with enumerated JWT configuration, newRequestId and the one owned connection. Token and catalog routing retain the existing lifecycle. History is served by the dedicated canonical review runtime. The public shell acquires no authority. Optional audit schema is not migrated or installed. See contracts/current-principal-owned-runtime.md.
 
 ## Opt-in SSO operations HTTP checkpoint (#637)
 

@@ -1407,9 +1407,9 @@ An independently mountable proxy-token issuance panel now reuses the existing au
 
 The additive shared token-management panel composes explicit issuance and revocation with a common terminal authentication/authorization boundary, clearing sibling one-time credentials and aborting pending work on fresh 401/403. Canonical navigation, approved session wiring and installed acceptance remain separate gates. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Management-process history integration (#642)
+### Dedicated history review service (#642)
 
-The explicit owned SSO management listener composes reviewed usage/audit JSON/CSV APIs alongside catalog and token management with fresh SSO binding/IAM and mandatory durable access audit. This does not enable browser sessions or select a production deployment.
+The dedicated canonical read-only review service serves Usage and Audit JSON and CSV with fresh SSO binding, scoped IAM, and mandatory durable access audit. The SSO management listener continues to serve Account, catalog, and token operations. This source change does not enable sessions or select a production deployment.
 
 ## Canonical usage browser artifact (#642)
 

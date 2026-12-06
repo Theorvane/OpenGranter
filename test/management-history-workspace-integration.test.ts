@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { buildManagementBrowser } from '../scripts/build-management-browser.ts';
 import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
 import { createPostgresUsageLedger } from '../src/usage/postgres-ledger.ts';
 import { buildUsageRecord } from '../src/usage/record-usage.ts';
@@ -74,13 +74,13 @@ for (const source of ['usage', 'audit'] as const) {
         await db.close();
       },
     };
-    const runtime = await startPostgresSsoManagementGateway({
+    const runtime = await startPostgresSsoCanonicalReviewGateway({
       ...jwt.config,
       host: '127.0.0.1',
       port: 0,
       newRequestId: () => 'workspace-read',
       openConnection: () => client,
-      browserJavascript: javascript,
+      javascript,
     });
     try {
       const base = `http://127.0.0.1:${runtime.address.port}`;
