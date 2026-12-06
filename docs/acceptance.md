@@ -1970,11 +1970,11 @@ The additive [token revocation panel](../contracts/token-revocation-panel.md) re
 
 With both token operations mounted, review/cancel performs no mutation; explicit confirmation uses the existing SSO HTTP contracts. Fresh 401/403 from either operation clears sibling owned credential nodes (even detached references), aborts pending work and suppresses late results/stale callbacks. Idempotent disposal clears both. Network/audit uncertainty is not fabricated as access denial; independently mounted instances remain isolated. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Management-process history APIs (#642)
+### Dedicated history review APIs (#642)
 
-- On the actual owned management listener, signed API JWT plus active binding and scoped IAM can read usage/audit JSON and CSV with no-store headers and attributed mandatory durable audit.
+- On the owned canonical read-only listener, a signed API JWT with an active binding and scoped IAM can read Usage and Audit JSON and CSV with no-store headers and attributed mandatory durable audit.
 - Cookie-only, invalid proxy credential, removed binding and fresh Deny cannot read; failed mandatory audit withholds data/errors. History method/framing and unknown/prefix paths keep existing 400/404 semantics.
-- With or without optional public shell, catalog and token boundaries stay available; one connection is owned and shutdown awaits in-flight required audit before closing SQL. Local signed JWT/PGlite/HTTP tests do not certify native browser login or installed PostgreSQL/provider acceptance.
+- The SSO management listener returns 404 for both history paths with or without its optional public shell. Its catalog and token boundaries remain available. The review listener rejects token writes and awaits in-flight required audit before closing SQL.
 
 ## Canonical usage artifact integration (#642)
 
@@ -2198,7 +2198,7 @@ Through the public migration runner, both immutable015 histories deny016 for rem
 - First registration/new revision creation explicitly reads the approved registry through the authenticated request port, exposes only approved aliases/destinations, permits candidate omission and safe integer priorities, and preserves stable candidate IDs on priority edits/removals. Reject empty/invalid choices and malformed/secret-bearing responses without raw diagnostic display. References never render or persist outside ephemeral operation state.
 - Saving appends a complete immutable revision, accepts only exact 201 revision acknowledgement and does not publish. Omitted routes are absent from the new revision. Known-revision read and existing explicit publish confirmation obtain fresh CAS metadata; stale publication rejects without overwrite. Failed or uncertain saves clear choices/draft and cannot automatically retry; denial/revocation/disposal clears private registration state and invalidates detached controls/late completions.
 - Jev remains disabled/research-only with separate explicit private-by-default prompt-sharing consent. Invalid priorities survive consent changes and produce labeled focused errors; native keyboard controls and concrete fixture rendering cover registration, saved state, denied discovery and unconfirmed save.
-- Label import creation, existing-revision editing, registry provisioning, live discovery and runtime readiness as pending. Saved or published state conveys no activation, health, budget or production Jev authority. See [viewer plan](plans/641-owned-configuration-viewer.md), [registration plan](plans/641-first-registration.md) and [contract](contracts/owned-configuration-viewer.md).
+- Label import creation, in-place revision mutation, registry provisioning, live discovery and runtime readiness as pending. Copying an exactly read revision into a new draft is specified below. Saved or published state conveys no activation, health, budget or production Jev authority. See [viewer plan](plans/641-owned-configuration-viewer.md), [registration plan](plans/641-first-registration.md) and [contract](contracts/owned-configuration-viewer.md).
 
 ## Authenticated owned function calls and streams (#1029 / THE-41)
 
@@ -2208,6 +2208,60 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
 
+
+## Copy saved revision to draft (#641 / THE-21)
+
+- Given an exact authorized revision read, copying discovers fresh approvals and preserves all provider registrations, arbitrary route/candidate IDs, aliases, candidate subsets, priorities and direct/OpenRouter destinations without adding newly approved mappings.
+- Given unchanged provider ID/kind/origin with rotated references, ordinary create uses only current approved references; missing providers (including unused registrations), changed identities or any unmatched alias/transport/final-provider/model/slug block the entire copy. No candidate is dropped or substituted.
+- Given copied prompt-sharing consent, the draft resets to disabled research with consent false; explicit re-consent records only local consent and leaves Jev disabled.
+- Given a copied route whose ID equals a different approved alias, adding that alias allocates an unused `route-N` ID without renaming copied routes. Consent/removal affect only the intended route and saving succeeds with unique route IDs, including when `route-1` is already occupied.
+- Given denial, expiry, validation/audit unavailability, disposal or stale controls/completions, no private draft is restored or mutation retried. Unconfirmed create clears choices and requires saved-history inspection.
+- Given successful ordinary immutable create, source revision appears nowhere in submitted configuration/provenance or the saved display; publication requires a fresh exact read and its separate authorized review/CAS. Listing or create acknowledgement alone cannot enable copy.
+- Verify native controls, focus, wrapping and secret-free rendering using synthetic fixtures only. No live provider, deployment or runtime-readiness acceptance is implied. See [plan](plans/641-configuration-copy-draft.md).
+
 ## Offline owned OpenCode baseline (#1035 / THE-51)
 
 With exact installed OpenCode 1.18.5, isolated configuration/environment and bounded processes, verify both owned chat bases through published direct OpenAI and singleton OpenRouter fixtures. Configured model listing must be measured separately from authenticated HTTP discovery: the client lists the explicit alias without contacting GET models, while a harness GET validates its exact visible alias without reservations. Actual synthetic text streaming must render the fixture and successful stop after persisted usage; Default Deny and explicit model/transport/final-provider Deny must return403 with no secret/upstream/usage. Required completion-audit failure must produce a client error without successful stop, retain usage and unresolved liability, and never retry inference. Keep operational content/credentials private. This opt-in gate does not expand production capability or certify owned tools/images/signed Gemini, automatic discovery, interactive cancellation/retries, other versions, installed PostgreSQL, distributed/live acceptance or complete #116; ordinary hosted CI skips installed-client cases. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
+
+### Approved management SSO transport (#1105)
+
+- Given a valid caller-supplied management grant, requests to its approved endpoints carry its bearer with same-origin mode, omitted cookies, no caching and redirects rejected. Absolute URLs, unsupported paths and caller authorization headers are rejected without calling the request port.
+- Replacement, denial, expiry and session disposal abort request delivery, clear the browser session's private state and release the bearer. Existing approved request-port callers retain their behavior.
+
+### Explicit UTC proxy-token expiry (#1107)
+
+The canonical issuance panel accepts explicit UTC and existing integer values, rejects invalid dates before sending requests, and shows UTC when representable alongside the exact milliseconds. Confirmation sends those milliseconds once through the existing issuance path.
+
+### Return from request audit (#1109)
+
+From a paginated Usage view with unsaved edits, open the related audit and return. The fresh Usage request uses the prior applied filters and exact cursor, displays the unsaved edits, and prevents late Audit downloads. Terminal authorization failures still clear history.
+
+### Scoped proxy credential metadata (#1111)
+
+Exact detail returns no result for missing and other-principal IDs. Inventory preserves stable ordering through timestamp ties, excludes foreign rows, and returns only bounded pages. Both paths reject malformed results privately and report revocation before expiry without selecting secrets or writing lifecycle events.
+
+### Bounded whole filtered history CSV (#1113)
+
+Both history exports start at the first page of the captured scope, keep one header, and preserve multiline CSV values. Denial, changed headers, invalid continuation, cancellation, deadline, and limits do not return partial CSV.
+
+## Audit current-page metadata CSV (#784)
+
+Apply Audit filters and download metadata for the current page. Verify a fresh read with the exact applied query, six columns of projected metadata, and no delivery on denial. Check the bundled controller and the canonical mounted History action. The existing server CSV action remains available.
+
+## Model lookup recovery (#784)
+
+For both catalog mounts, fail a model detail request with a temporary error and retry from the error view. Verify the same model URL is requested once, the list is not fetched, and controls held from earlier renders issue no requests.
+
+## Local native Usage acceptance (#642)
+
+Run `CHROMIUM_PATH=/path/to/chromium npm run management:usage:browser` with a local browser executable. The runner uses a temporary profile, loopback requests and signed synthetic credentials kept in server memory. It exercises canonical History with migrated PGlite and checks self scope, Unknown metadata, filters, opaque paging, downloaded CSV bytes, fresh IAM denial, expired credentials, audit failure and late-result teardown. See the [plan](plans/642-canonical-usage-browser.md).
+
+## Canonical workspace artifact (#643)
+
+Run `npm run --silent management:workspace:build -- --output /absolute/new/workspace.js` locally. Verify repeat builds produce identical bytes and SHA-256 receipts, existing paths are preserved, and the owned canonical listener serves the pinned module. The public module begins signed out. Trusted session mounting and installed acceptance are separate.
+
+## Signed-in history detail disclosure (#642)
+
+- Usage details retain exact attempt and billing metadata, including historical price versions. Both detail panels omit credential IDs and recorded policy versions.
+- Audit details render individually labeled scalar diagnostics. Zero and false remain explicit, absent values read Unknown, and nested metadata stays out of the panel. Usage identifies one recorded attempt. The panels explain a recorded upstream target, and Audit explains a possible charge only when the event marks it as possibly billed.
+- Expanding details uses the authorized page already loaded in the workspace. Existing export, refresh, denial, and identity teardown behavior continues to apply.

@@ -20,6 +20,7 @@ function mountCatalog(
   createAuthority: typeof createManagementCatalogAuthority,
 ) {
   let navigate = false;
+  let selectedAlias: string | undefined;
   let disposed = false;
   // BFCache restoration is not a fresh grant. Mirror the Operations adapter
   // lifecycle without supplying authentication or activating a public entry.
@@ -39,12 +40,18 @@ function mountCatalog(
   });
   const actions = {
     list() {
+      selectedAlias = undefined;
       navigate = true;
       void authority.list();
     },
     detail(id: string) {
+      selectedAlias = id;
       navigate = true;
       void authority.detail(id);
+    },
+    retry() {
+      if (selectedAlias === undefined) actions.list();
+      else actions.detail(selectedAlias);
     },
   };
   function dispose() {
@@ -58,6 +65,7 @@ function mountCatalog(
   return {
     /** No UI input may be promoted to a grant. */
     async authorize(grant: CatalogAuthorityGrant) {
+      selectedAlias = undefined;
       authority.authorize(grant);
       await authority.list();
     },
