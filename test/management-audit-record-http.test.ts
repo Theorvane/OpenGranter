@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import type { CatalogElement } from '../src/management/catalog-view.ts';
 import { mountSessionManagementOperations } from '../src/management/operations-session.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
@@ -38,13 +38,13 @@ async function fixture(installAudit = true, shell = false) {
       return db.query(sql, [...params]);
     },
   };
-  const runtime = await startPostgresSsoManagementGateway({
+  const runtime = await startPostgresSsoCanonicalReviewGateway({
     ...jwt.config,
     host: '127.0.0.1',
     port: 0,
     openConnection: () => client,
     newRequestId: () => 'account-read',
-    ...(shell ? { browserJavascript: '// public Account shell' } : {}),
+    ...(shell ? { javascript: '// public Account shell' } : {}),
   });
   if (installAudit)
     await db.exec(
