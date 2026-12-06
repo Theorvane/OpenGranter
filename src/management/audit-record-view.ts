@@ -70,6 +70,20 @@ export function renderAuditRecord(root: CatalogElement, row: AuditHistoryEvent):
       fields.append(pair);
     }
     detail.append(fields);
+    if (typeof safe.details.upstreamModelId === 'string') {
+      detail.append(
+        element(
+          'p',
+          'The recorded upstream target does not confirm which model served the request.',
+          'og-muted',
+        ),
+      );
+    }
+    if (safe.details.possiblyBilled === true) {
+      detail.append(
+        element('p', 'A possibly billed attempt does not confirm a charge.', 'og-muted'),
+      );
+    }
   } catch {
     detail.replaceChildren(element('summary', 'Audit record unavailable.'));
   }

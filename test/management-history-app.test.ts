@@ -531,6 +531,31 @@ test('standalone audit renderer never stringifies raw or unsupported metadata', 
     },
   }) as Element;
   assert.match(text(interrupted), /Upstream completed false/);
+  assert.doesNotMatch(text(interrupted), /does not confirm/);
+  const attempt = {
+    routeVersion: 'r1',
+    modelAlias: 'chat',
+    upstreamModelId: 'recorded-model',
+    candidateIds: ['hidden-candidate'],
+    authorizedProviderSlugs: ['hidden-provider'],
+    outcome: 'failed',
+  };
+  const possiblyBilled = renderAuditRecord(root, {
+    ...valid,
+    kind: 'delegated-attempt',
+    details: { ...attempt, possiblyBilled: true },
+  }) as Element;
+  assert.match(text(possiblyBilled), /Recorded upstream target recorded-model/);
+  assert.match(text(possiblyBilled), /does not confirm which model served the request/);
+  assert.match(text(possiblyBilled), /does not confirm a charge/);
+  assert.doesNotMatch(text(possiblyBilled), /hidden-candidate|hidden-provider/);
+  const noBillingFlag = renderAuditRecord(root, {
+    ...valid,
+    kind: 'delegated-attempt',
+    details: { ...attempt, possiblyBilled: false },
+  }) as Element;
+  assert.match(text(noBillingFlag), /Possibly billed false/);
+  assert.doesNotMatch(text(noBillingFlag), /does not confirm a charge/);
   const selection = renderAuditRecord(root, {
     ...valid,
     kind: 'selection-started',

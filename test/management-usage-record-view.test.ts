@@ -163,6 +163,9 @@ test('detail allowlists text and retains exact historical billing', () => {
   assert.equal(data['Model alias'], '<script>unsafe</script>');
   assert.equal(data['Prompt tokens'], '0');
   assert.equal(data['Actual inference provider'], 'provider');
+  assert.equal(data['Recorded upstream target'], 'upstream');
+  assert.match(text(detail), /One recorded attempt/);
+  assert.match(text(detail), /does not confirm which model served the request/);
   assert.equal(data['Price version'], 'historical-v9');
   assert.equal(data['Comparison currency'], 'USD');
   assert.equal(data['Reported minus estimate'], '0.000000000000000001');

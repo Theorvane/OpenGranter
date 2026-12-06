@@ -26,7 +26,7 @@ export function renderUsageRecordDetails(root: CatalogElement, row: unknown): Ca
       ['Principal ID', safe.principalId],
       ['Model alias', safe.modelAlias],
       ['Route kind', safe.routeKind],
-      ['Upstream model', safe.upstreamModelId],
+      ['Recorded upstream target', safe.upstreamModelId],
       ['Selected candidate', safe.selectedCandidateId ?? 'Unknown'],
       ['Actual inference provider', safe.actualInferenceProviderId ?? 'Unknown'],
       ['Outcome', safe.outcome],
@@ -53,7 +53,7 @@ export function renderUsageRecordDetails(root: CatalogElement, row: unknown): Ca
       fields,
       element(
         'p',
-        'Recorded metadata only; not invoice reconciliation. Unknown values are not zero.',
+        'One recorded attempt. The recorded upstream target does not confirm which model served the request. Unknown values are not zero. Billing metadata does not reconcile invoices.',
         'og-muted',
       ),
     );
