@@ -2257,3 +2257,9 @@ Run `CHROMIUM_PATH=/path/to/chromium npm run management:usage:browser` with a lo
 ## Canonical workspace artifact (#643)
 
 Run `npm run --silent management:workspace:build -- --output /absolute/new/workspace.js` locally. Verify repeat builds produce identical bytes and SHA-256 receipts, existing paths are preserved, and the owned canonical listener serves the pinned module. The public module begins signed out. Trusted session mounting and installed acceptance are separate.
+
+## Signed-in history detail disclosure (#642)
+
+- Usage details retain exact attempt and billing metadata, including historical price versions. Both detail panels omit credential IDs and recorded policy versions.
+- Audit details render individually labeled scalar diagnostics. Zero and false remain explicit, absent values read Unknown, and nested metadata stays out of the panel.
+- Expanding details uses the authorized page already loaded in the workspace. Existing export, refresh, denial, and identity teardown behavior continues to apply.

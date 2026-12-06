@@ -197,8 +197,10 @@ for (const status of [401, 403] as const)
       assert.ok(details);
       assert.equal(nodes(root).filter((n) => n.tag === 'details').length, 1);
       assert.doesNotMatch(text(root), /other-private/);
-      assert.match(text(details), /historical-credential/);
-      assert.match(text(details), /old-policy.*v7/);
+      assert.doesNotMatch(
+        text(details),
+        /historical-credential|old-policy|Credential ID|Policy versions/,
+      );
       assert.match(text(details), /historical-attempt/);
       assert.match(text(details), /historical-v9/);
       assert.match(text(details), /0.000000000000000001/);

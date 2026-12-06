@@ -1722,3 +1722,8 @@ The internal readers share a validated projection over the existing credential t
 ### Whole filtered history CSV aggregation (#1113)
 
 A dedicated canonical CSV client follows the cursor against captured filters without replacing a displayed page. The action validates matching headers, retains row bytes, and invalidates the client at the whole-action deadline or on caller cancellation.
+
+## Signed-in history detail disclosure (#642)
+
+
+The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. The canonical history API and CSV serializers keep their existing projections.

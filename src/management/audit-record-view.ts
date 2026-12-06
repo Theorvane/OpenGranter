@@ -3,6 +3,22 @@ import type { AuditHistoryEvent } from '../shared/audit/history-types.ts';
 import type { CatalogElement } from './catalog-view.ts';
 import { formatHistoryTimestamp } from './history-timestamp.ts';
 
+const auditDetailFields = [
+  ['Model', 'modelAlias'],
+  ['Route version', 'routeVersion'],
+  ['Selected candidate', 'candidateId'],
+  ['Attempt ID', 'attemptId'],
+  ['Recorded upstream target', 'upstreamModelId'],
+  ['Outcome', 'outcome'],
+  ['Failure category', 'failureCategory'],
+  ['Denial reason', 'reason'],
+  ['Possibly billed', 'possiblyBilled'],
+  ['Upstream completed', 'upstreamCompleted'],
+  ['Count', 'count'],
+  ['Target principal', 'targetPrincipalId'],
+  ['Read mode', 'mode'],
+] as const;
+
 /** One already-authorized page row. No fetch, cache, content retention or authority. */
 export function renderAuditRecord(root: CatalogElement, row: AuditHistoryEvent): CatalogElement {
   const element = (tag: string, text?: string, className?: string) => {
@@ -42,25 +58,18 @@ export function renderAuditRecord(root: CatalogElement, row: AuditHistoryEvent):
       ['Event kind', safe.kind],
       ['Request ID', safe.requestId],
       ['Principal ID', safe.principalId ?? 'Unknown'],
-      ['Credential ID', safe.credentialId ?? 'Unknown'],
+      ...auditDetailFields.map(([label, key]) => {
+        const value = safe.details[key];
+        const isScalar =
+          typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+        return [label, isScalar ? String(value) : 'Unknown'];
+      }),
     ]) {
       const pair = element('div', undefined, 'og-meta-pair');
       pair.append(element('dt', label, 'og-meta-term'), element('dd', value, 'og-meta-value'));
       fields.append(pair);
     }
-    detail.append(fields, element('h3', 'Policy versions', 'og-meta-term'));
-    if (!safe.policyVersions?.length)
-      detail.append(element('p', 'No policy versions recorded.', 'og-muted'));
-    else {
-      const policies = element('ul', undefined, 'og-record-list');
-      for (const policy of safe.policyVersions)
-        policies.append(element('li', `${policy.id} · ${policy.version}`, 'og-code'));
-      detail.append(policies);
-    }
-    detail.append(
-      element('h3', 'Redacted metadata', 'og-meta-term'),
-      element('pre', JSON.stringify(safe.details, null, 2), 'og-pre'),
-    );
+    detail.append(fields);
   } catch {
     detail.replaceChildren(element('summary', 'Audit record unavailable.'));
   }
