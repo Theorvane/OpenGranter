@@ -1,5 +1,7 @@
 # OpenRouter external-client compatibility
 
+The provider-local Rime WAV codec (#1100) is an offline protocol proposal, not an OpenRouter public speech API or integrated route. It requires explicit native speaker/English/WAV fields and preserves both static literals, ZERO catalog models, unknown key binding and inactive destinations. Supplied PCM16/container checks prove no provider quality/current validity; actual auth/IAM/approval/health/quota/audit/accounting/invocation remains uncomposed. See [contract](../contracts/rime-wav-speech.md); no new compatibility claim.
+
 ## Offline owned OpenCode baseline (#1035 / THE-51)
 
 The explicit offline gate measures actual OpenCode 1.18.5 text streaming against the authenticated owned gateway on both bases with fixed-host direct OpenAI and singleton OpenRouter fixtures, real reservations and mandatory usage/audit. Its 24 cases preserve Default Deny and model/transport/final-provider Deny, and withhold successful client completion after mandatory audit failure without replay. OpenCode's configured model listing performs no HTTP discovery; separate authenticated harness GET models checks the exact visible alias without admission. No runtime capability or API behavior is expanded; owned tools/images/signed Gemini, interactive cancellation/retry variants, automatic discovery, other versions and deployed/live/full #116 acceptance remain open. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
