@@ -90,7 +90,7 @@ function record() {
     },
   });
 }
-test('usage list exposes collapsed provenance without another request and clears on loading/denial', async () => {
+test('usage list exposes scoped details without another request and clears on loading/denial', async () => {
   const root = new Element();
   const paths: string[] = [];
   let status = 200;
@@ -117,7 +117,7 @@ test('usage list exposes collapsed provenance without another request and clears
   assert.equal(paths.length, 1);
   assert.match(text(root), /attempt-2/);
   assert.match(text(root), /historical-v9/);
-  assert.match(text(root), /old-policy/);
+  assert.doesNotMatch(text(detail), /old-credential|old-policy|Credential ID|Policy versions/);
   assert.match(text(root), /Prompt tokens/);
   assert.match(text(root), /0.000000000000000001/);
   click(root, 'Apply filters');
@@ -145,7 +145,7 @@ function fields(root: Element) {
   }
   return result;
 }
-test('detail allowlists text, recomputes comparison and retains historical provenance', () => {
+test('detail allowlists text and retains exact historical billing', () => {
   const root = new Element();
   const detail = renderUsageRecordDetails(root, {
     ...record(),
@@ -166,7 +166,7 @@ test('detail allowlists text, recomputes comparison and retains historical prove
   assert.equal(data['Price version'], 'historical-v9');
   assert.equal(data['Comparison currency'], 'USD');
   assert.equal(data['Reported minus estimate'], '0.000000000000000001');
-  assert.match(text(detail), /old-credential.*old-policy.*v7/);
+  assert.doesNotMatch(text(detail), /old-credential|old-policy|Credential ID|Policy versions/);
 });
 for (const [status, usage] of [
   ['partial', { status: 'partial', promptTokens: 0, completionTokens: null, totalTokens: null }],
@@ -192,7 +192,7 @@ for (const [status, usage] of [
     assert.equal(data['Estimated cost'], 'Unknown');
     assert.equal(data['Price version'], 'Unknown');
     assert.equal(data['Actual inference provider'], 'Unknown');
-    assert.match(text(detail), /No policy versions recorded/);
+    assert.doesNotMatch(text(detail), /credential|policy versions/i);
   });
 test('currency mismatch does not fabricate comparison or currency conversion', () => {
   const detail = renderUsageRecordDetails(new Element(), {
