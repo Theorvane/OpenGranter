@@ -1423,6 +1423,10 @@ Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the aut
 
 The provider-local historical Cohere compatibility/v1 codec adds no public chat API, stream or tool support. Source literal/model framing and strict text/usage projections are synthetic offline conformance only; required model/transport/final-provider IAM, limits, audit, real accounting/cancellation and runtime admission remain separate held integration. Unsupported multimodal/tool/schema stripping is denied, missing usage stays unknown, and no current upstream or complete OpenRouter compatibility claim is made. See [contract](../contracts/source-cohere-text-protocol.md).
 
+## Keenable search source codec (#1070)
+
+This separate pure search codec is not an OpenRouter chat route or complete client compatibility. Explicit anonymous/keyed source metadata and unfetched results grant no capability, key assignment or IAM/limits/audit/usage exception; the real invoker and mandatory admission/accounting integration remain absent and safety-held. See [contract](../contracts/source-keenable-search-protocol.md); full THE55 remains incomplete.
+
 ## Offline Linkup result/answer subset (#1068 / THE-92)
 
 The pure Linkup codec adds no public search/chat endpoint or gateway capability. Explicit requested mode selects native results versus sourced-answer data without switching based on metadata; source-disabled credential52/NULL selection and unknown answer final-provider scope remain non-executable. All links are unfetched data and usage/cost unknown; no IAM/admission/audit/accounting/cancellation/transport integration or complete compatibility is implied. See [contract](../contracts/source-linkup-search-protocol.md).

@@ -2220,6 +2220,10 @@ The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases
 
 Preserve all26 Cohere source records and source flags/key NULLs/scopes/priorities; exercise exact17 historical chat identities through strict pure native nonstream text framing. Deny unsupported caller fields/URLs/tools/streams/vision, malformed identity/finish/usage and exceeded input/wire/response/projection/text/token caps. Verify immutable original contexts, absent/partial/zero usage distinctions and no billed-money or tokenizer inference. This adds no invoker/admission/network or complete family parity. See [contract](../contracts/source-cohere-text-protocol.md) and [plan](plans/1064-source-cohere-text.md).
 
+## Keenable explicit source search modes (#1070)
+
+A pure offline codec preserves media52/NULLkey/flags and explicit anonymous or authenticated source framing, exact alias/intent, complete byte bounds, native fallback/rank and unfetched authority-validated results. Malformed/unsupported/forged inputs deny with opaque errors and unknown usage; metadata never activates same-platform credential13 or bypasses full IAM/approval/health/reservation/audit safeguards. See [contract](../contracts/source-keenable-search-protocol.md); no runtime integration or live validity is established, and full THE55 remains active.
+
 ## Source Linkup result/answer protocol (#1068 / THE-92)
 
 Preserve enabled media26 versus disabled credential52 as independent source facts, NULL binding and full57-row search accounting. Exercise both exact wire modes, selected answer/collection absent-null-empty-text observations, raw answer preservation, source nontext filtering/entity/rank semantics and unsupported caller-intent denial. Verify independent body/wire/query/response/field/answer/URL/projection caps, explicit authority/encoding controls, immutable source/private captures and zero fetch. Parser data never enables a route or key; unknown final-provider/usage and held integration remain blockers to live execution. See [contract](../contracts/source-linkup-search-protocol.md) and [plan](plans/1068-linkup-search-protocol.md).
