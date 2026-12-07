@@ -1,5 +1,8 @@
 # OpenRouter external-client compatibility
 
+## Non-routable Cloudflare source codec (#1096 / THE-106)
+
+The pure text codec changes no public chat/model discovery API, active provider kind or OpenRouter route. Eighteen native wire proposals preserve source normalization under strict intent/response limits, while target account remains UNKNOWN/routable:false and source platform credentials absent. This is not an admitted account endpoint, native streaming/tools/current API certification or full compatibility. Actual model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay remain integration prerequisites. See [contract](../contracts/cloudflare-nonroutable-chat.md).
 ## Zhipu console namespace source facet (#1098 / THE-107)
 
 The pure codec changes no public chat/model discovery API, active registry kind, OpenRouter route or existing1054 admitted endpoint consumer. Both console origins are source proposals with credential namespace UNKNOWN/routable:false; native string-history/stop/stream:false and strict response tests do not establish native vision/stream/tools/current key compatibility. Complete model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay and real console binding remain integration prerequisites. No full compatibility/live claim; see [contract](../contracts/zhipu-console-text.md).

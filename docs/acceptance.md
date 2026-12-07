@@ -1,5 +1,8 @@
 # Acceptance and Verification Scenarios
 
+## Non-routable Cloudflare source chat (#1096 / THE-106)
+
+Verify all 18 exact native wire proposals and supported block concatenation while all 41 cross-modal model rows, 68 credential identities and ZERO Cloudflare credential rows remain explicit. Target must contain UNKNOWN account/routable:false/public template/header names only, never a concrete path/account/token or admitted endpoint. Deny caller overrides, richer intent, source leading reasoning, malformed model/choice/finish/UTF8/decoded duplicate JSON/usage/byte bounds, forged contexts and any contact. Source NULL/empty/column-absent semantics stay distinct. These observations establish no real account, IAM/approval/health/quota/audit/accounting/cancellation, model validity or full parity; see [contract](../contracts/cloudflare-nonroutable-chat.md).
 ## Zhipu explicit console proposals (#1098 / THE-107)
 
 Verify six exact model/console bodies with mandatory explicit console and no domestic default/key inference. Both fixed public targets must retain credential-console UNKNOWN/routable:false, and identical wire digests must not conflate distinct console fingerprints. Deny key/host/route overrides, richer/vision/partial history, unsafe byte/Unicode/model/finish/usage/duplicate responses and any contact or error-driven console switch. Preserve all three source model scopes, ambiguous credential55 relationship and 68 inactive identities. This extends the source-specific proposal facet beyond1054's existing domestic example, not actual admission/health/region/IAM/accounting/cancellation or full runtime parity; see [contract](../contracts/zhipu-console-text.md).
