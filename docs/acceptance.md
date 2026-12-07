@@ -2289,3 +2289,7 @@ Run `npm run --silent management:workspace:build -- --output /absolute/new/works
 - Usage details retain exact attempt and billing metadata, including historical price versions. Both detail panels omit credential IDs and recorded policy versions.
 - Audit details render individually labeled scalar diagnostics. Zero and false remain explicit, absent values read Unknown, and nested metadata stays out of the panel. Usage identifies one recorded attempt. The panels explain a recorded upstream target, and Audit explains a possible charge only when the event marks it as possibly billed.
 - Expanding details uses the authorized page already loaded in the workspace. Existing export, refresh, denial, and identity teardown behavior continues to apply.
+
+## Source GET search protocols (#1066 / THE-91)
+
+Exact SerpSearch/Brave rows and general/news shapes must preserve canonical percentencoding, full input/URL/response/field/projection bounds, native versus generated-rank provenance, scalar-safe entity clipping and unknown usage. Reject defaults/unsupported answers/routing overrides, malformed native/error/UTF8/URL data and forged/mutated contexts with no fetch/DNS/secret work. Full57-row evidence and8model/9credential axes remain inert; limited pure codec coverage is not invoker/authority/health/full search parity. See [contract](../contracts/source-search-get-protocol.md) and [plan](plans/1066-search-get-codecs.md).
