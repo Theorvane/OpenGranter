@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Zhipu console namespace source facet (#1098 / THE-107)
+
+The pure codec changes no public chat/model discovery API, active registry kind, OpenRouter route or existing1054 admitted endpoint consumer. Both console origins are source proposals with credential namespace UNKNOWN/routable:false; native string-history/stop/stream:false and strict response tests do not establish native vision/stream/tools/current key compatibility. Complete model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay and real console binding remain integration prerequisites. No full compatibility/live claim; see [contract](../contracts/zhipu-console-text.md).
+
 The provider-local Rime WAV codec (#1100) is an offline protocol proposal, not an OpenRouter public speech API or integrated route. It requires explicit native speaker/English/WAV fields and preserves both static literals, ZERO catalog models, unknown key binding and inactive destinations. Supplied PCM16/container checks prove no provider quality/current validity; actual auth/IAM/approval/health/quota/audit/accounting/invocation remains uncomposed. See [contract](../contracts/rime-wav-speech.md); no new compatibility claim.
 
 ## Offline owned OpenCode baseline (#1035 / THE-51)

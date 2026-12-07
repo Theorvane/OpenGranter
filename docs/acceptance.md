@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Zhipu explicit console proposals (#1098 / THE-107)
+
+Verify six exact model/console bodies with mandatory explicit console and no domestic default/key inference. Both fixed public targets must retain credential-console UNKNOWN/routable:false, and identical wire digests must not conflate distinct console fingerprints. Deny key/host/route overrides, richer/vision/partial history, unsafe byte/Unicode/model/finish/usage/duplicate responses and any contact or error-driven console switch. Preserve all three source model scopes, ambiguous credential55 relationship and 68 inactive identities. This extends the source-specific proposal facet beyond1054's existing domestic example, not actual admission/health/region/IAM/accounting/cancellation or full runtime parity; see [contract](../contracts/zhipu-console-text.md).
+
 Rime's offline `source-rime-wav-speech-v1` facet serializes both static model proposals with explicit native speaker/English/WAV intent. It rejects default/alias voice remapping, incompatible intent and byte/unit bounds; validates supplied finalized PCM16 WAV and preserves original bytes under complete response/encoded/projection caps. ZERO catalog rows, credential-row-38 relationship UNKNOWN, all68 inactive identities and absent runtime authority remain explicit. See [contract](../contracts/rime-wav-speech.md); not full Rime/STT/runtime parity or provider quality/validity proof.
 
 ## Installed owned gateway acceptance (#1037 / THE-53)
