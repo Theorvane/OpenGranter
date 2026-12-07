@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { buildManagementBrowser } from '../scripts/build-management-browser.ts';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
 import { createPostgresUsageLedger } from '../src/usage/postgres-ledger.ts';
 import { buildUsageRecord } from '../src/usage/record-usage.ts';
@@ -12,7 +12,7 @@ test('canonical usage browser artifact traverses owned HTTP runtime, scoped SQL,
   const jwt = await createSsoAccessTokenFixture();
   const token = await jwt.token();
   const db = new PGlite();
-  let runtime: Awaited<ReturnType<typeof startPostgresSsoManagementGateway>> | undefined;
+  let runtime: Awaited<ReturnType<typeof startPostgresSsoCanonicalReviewGateway>> | undefined;
   try {
     let auditFails = false;
     const client: PostgresConnection = {
@@ -37,13 +37,13 @@ test('canonical usage browser artifact traverses owned HTTP runtime, scoped SQL,
     const { createUsageReview } = (await import(
       `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
     )) as typeof import('../src/management/usage-review.ts');
-    runtime = await startPostgresSsoManagementGateway({
+    runtime = await startPostgresSsoCanonicalReviewGateway({
       ...jwt.config,
       host: '127.0.0.1',
       port: 0,
       openConnection: () => client,
       newRequestId: () => 'review',
-      browserJavascript: javascript,
+      javascript,
     });
     await db.exec(`INSERT INTO iam_principals VALUES ('human', 'human', true);
       INSERT INTO iam_policies VALUES ('reader', 'v1', '[{"effect":"Allow","actions":["usage:ReadSelf"],"resources":["principal:human"]}]');

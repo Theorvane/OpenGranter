@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
+import { publishManagementWorkspace } from '../scripts/build-management-workspace.ts';
 import { startPostgresSsoCanonicalReviewBrowserGateway } from '../src/gateway/postgres-sso-browser-bootstrap.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
+import { Element, text } from './account-token-dom-fixture.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const jwt = await createSsoAccessTokenFixture();
 const token = await jwt.token();
 const pin = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
 
-test('reviewed catalog bundle and canonical signed APIs share an owned read-only listener', async () => {
+test('reviewed workspace bundle and canonical signed APIs share an owned read-only listener', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'og-canonical-artifact-'));
   const artifact = join(directory, 'app.js');
   const db = new PGlite();
@@ -40,24 +42,26 @@ test('reviewed catalog bundle and canonical signed APIs share an owned read-only
   try {
     const build = spawnSync(
       process.execPath,
-      [
-        '--experimental-strip-types',
-        'scripts/build-management-browser.ts',
-        'src/management/catalog-entry.ts',
-        '--output',
-        artifact,
-      ],
+      ['--experimental-strip-types', 'scripts/build-management-workspace.ts', '--output', artifact],
       { encoding: 'utf8' },
     );
     assert.equal(build.status, 0, build.stderr);
     const javascript = await readFile(artifact, 'utf8');
+    const receipt = JSON.parse(build.stdout);
+    assert.deepEqual(receipt, {
+      profile: 'sso-workspace-v1',
+      entry: 'src/management/workspace-entry.ts',
+      bytes: Buffer.byteLength(javascript),
+      sha256: pin(javascript),
+      artifactPath: artifact,
+    });
     runtime = await startPostgresSsoCanonicalReviewBrowserGateway({
       ...jwt.config,
       host: '127.0.0.1',
       port: 0,
       newRequestId: () => 'canonical-artifact',
       browserArtifactPath: artifact,
-      browserArtifactSha256: pin(javascript),
+      browserArtifactSha256: receipt.sha256,
       openConnection: () => {
         opens++;
         return connection;
@@ -181,6 +185,38 @@ test('required exact pin and valid file are checked before SQL ownership', async
     }
     assert.equal(opens, 0);
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('fixed workspace profile publishes deterministic bytes and preserves existing paths', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'og-workspace-release-'));
+  const first = join(directory, 'first.js');
+  const second = join(directory, 'second.js');
+  const occupied = join(directory, 'occupied.js');
+  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  try {
+    const original = await publishManagementWorkspace(process.cwd(), first);
+    const rebuilt = await publishManagementWorkspace(process.cwd(), second);
+    const bytes = await readFile(first);
+    assert.deepEqual(await readFile(second), bytes);
+    assert.equal(rebuilt.sha256, original.sha256);
+    await symlink(first, occupied);
+    for (const path of [first, occupied]) {
+      await assert.rejects(publishManagementWorkspace(process.cwd(), path), { code: 'EEXIST' });
+      assert.deepEqual(await readFile(path), bytes);
+    }
+    const root = new Element('main');
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { getElementById: (id: string) => (id === 'app' ? root : null) },
+    });
+    const module = await import(`data:text/javascript;base64,${bytes.toString('base64')}`);
+    assert.match(text(root), /Sign-in required/);
+    assert.equal(typeof module.mountSessionManagementOperations, 'function');
+  } finally {
+    if (savedDocument) Object.defineProperty(globalThis, 'document', savedDocument);
+    else Reflect.deleteProperty(globalThis, 'document');
     await rm(directory, { recursive: true, force: true });
   }
 });
