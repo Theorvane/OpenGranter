@@ -1,0 +1,102 @@
+{
+  "sourceRevision": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "sourceTree": "a9712739e0c1c40d152d27c785c96c380e036e5a",
+  "license": "MIT; copyright2026 Tashfeen Ahmed; LICENSE retained",
+  "files": [
+    {
+      "path": "server/src/services/decision.ts",
+      "originalSha256": "c09bf36672b29b55e90349caeae100212060dd76274963d94db6e554c9b83956",
+      "exportSha256": "b370b36f4a1be6954df095b31769bae70cda83b3ce3b500d7a01cd1aa9c31a10",
+      "sourceRanges": "full",
+      "excerpt": false
+    },
+    {
+      "path": "server/src/routes/decisions.ts",
+      "originalSha256": "286e68aa99fc546311acdbc1aac4363739a238f4f622dfa216a863320f1b43dd",
+      "exportSha256": "286e68aa99fc546311acdbc1aac4363739a238f4f622dfa216a863320f1b43dd",
+      "sourceRanges": "full",
+      "excerpt": false
+    },
+    {
+      "path": "server/src/routes/proxy.ts",
+      "originalSha256": "9ce031f9735f0b594da91350c51065a3efbb4afea31516fc9481b69f3a9f620d",
+      "exportSha256": "f69f8e977ffcb3a8582868b51a8f047292e1d5372f5321a9dd12dd66c7b76f94",
+      "sourceRanges": [
+        [
+          1006,
+          1074
+        ],
+        [
+          1088,
+          1095
+        ]
+      ],
+      "excerpt": true
+    },
+    {
+      "path": "server/src/providers/beatapi.ts",
+      "originalSha256": "96df4798e8c51b9de8030f23fd00ea3e1beb992ec47bc8c707a0edb63a009270",
+      "exportSha256": "4b41a8ad0900f1d917d52f79b70a3ba9892e38e83eec9396a8055fa676f0a73e",
+      "sourceRanges": [
+        [
+          4,
+          4
+        ]
+      ],
+      "excerpt": true
+    },
+    {
+      "path": "server/src/providers/apinex.ts",
+      "originalSha256": "fd0bcecf0008b42b25d68097d9ac5165b2c813375e17650a750f58b083a26b98",
+      "exportSha256": "a737a9cbd70c40bcf79f844f70e2e6829d5338f359be3011229c6c51882772ef",
+      "sourceRanges": [
+        [
+          6,
+          6
+        ]
+      ],
+      "excerpt": true
+    },
+    {
+      "path": "server/src/providers/blockrun.ts",
+      "originalSha256": "43fd8b792a4cdd808776efd2e7c32c7708fc26781220325b2d2957250cd79eed",
+      "exportSha256": "6023e114f5e909a8bff557571762f61d50301c39d72d8345fff364c391903d6b",
+      "sourceRanges": [
+        [
+          6,
+          6
+        ]
+      ],
+      "excerpt": true
+    },
+    {
+      "path": "server/src/providers/silvr.ts",
+      "originalSha256": "a7ec471b16ba7c593a3689ffaae22d6aa559d8c1da1ec69901e3f4f6106c16ba",
+      "exportSha256": "2bcbe3e1060244fdeeef47d4f48d70116aae0a35cc02a10481c9ec60aea08cf4",
+      "sourceRanges": [
+        [
+          6,
+          6
+        ]
+      ],
+      "excerpt": true
+    },
+    {
+      "path": "LICENSE",
+      "originalSha256": "d32d45dfea4847f158db264ae8afb67f1a390e4f28cf18bf088a564f44c7f0b9",
+      "exportSha256": "d32d45dfea4847f158db264ae8afb67f1a390e4f28cf18bf088a564f44c7f0b9",
+      "sourceRanges": "full",
+      "excerpt": false
+    }
+  ],
+  "redactionLog": [
+    {
+      "path": "server/src/services/decision.ts",
+      "category": "private URL example",
+      "replacement": "WITHHELD_PRIVATE_URL"
+    }
+  ],
+  "validationLocation": "Zod request validation is inline in routes/proxy.ts, not a separate shared validator",
+  "fixtures": "No fixture files exported; no tests run; source comments claiming tested behavior are upstream comments, not evidence from this task",
+  "runtimeFilesRead": false
+}

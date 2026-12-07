@@ -56,6 +56,11 @@ test('canonical audit review executes real coordinator and clears data on denial
   assert.equal(paths.length, 1);
   assert.equal((await review.exportCsv()).state, 'ready');
   assert.equal(paths.length, 2);
+  const metadata = await review.exportCsv('metadata');
+  assert.equal(metadata.state, 'ready');
+  assert.match(metadata.csv, /^"event_id","time_utc","kind","request_id","principal_id","model"/);
+  assert.doesNotMatch(metadata.csv, /credential_id|policy_versions|PRIVATE/);
+  assert.equal(paths[2], paths[0]);
   empty = true;
   await review.load();
   assert.equal(review.snapshot().state, 'empty');
