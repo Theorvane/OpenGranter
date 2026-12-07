@@ -125,6 +125,47 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
     if (className !== undefined) node.setAttribute('class', className);
     return node;
   };
+  function startRegistration(source?: {
+    readonly revision: number;
+    readonly configuration: ConfigurationDisplay;
+  }) {
+    revisionPage = undefined;
+    current = undefined;
+    acknowledged = undefined;
+    selected = undefined;
+    inputDraft = '';
+    clearInput();
+    ++epoch;
+    registration = mountConfigurationRegistration(
+      root,
+      request,
+      {
+        saved(revision, configuration) {
+          selected = {
+            revision,
+            data: {
+              configuration,
+              provenance: null,
+            },
+          };
+          render(
+            `Saved revision: ${revision}. Not published by this save. Refresh or read this saved revision to obtain current publication metadata. Runtime readiness: unknown.`,
+            false,
+            'status',
+          );
+        },
+        denied: deny,
+        cancel() {
+          render(
+            'Registration closed. Any saved revision remains immutable; refresh publication before publishing.',
+            false,
+            'status',
+          );
+        },
+      },
+      source,
+    );
+  }
   function active(turn: number) {
     return !stopped && !locked && !pending && epoch === turn;
   }
@@ -233,7 +274,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
       element('h3', 'Scope and pending prerequisites', 'og-cfg-section-heading'),
       element(
         'p',
-        'First registration uses approved registry choices. New revisions are complete replacement configurations; editing an existing revision and import creation remain pending. No credentials can be entered here.',
+        'First registration uses approved registry choices. New revisions are complete replacement configurations; copying an exactly read revision creates a separate draft; import creation remains pending. No credentials can be entered here.',
       ),
       element(
         'p',
@@ -392,37 +433,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
       toolbar.append(revisions);
       toolbar.append(
         makeButton('Create new revision', () => {
-          revisionPage = undefined;
-          current = undefined;
-          acknowledged = undefined;
-          selected = undefined;
-          inputDraft = '';
-          clearInput();
-          ++epoch;
-          registration = mountConfigurationRegistration(root, request, {
-            saved(revision, configuration) {
-              selected = {
-                revision,
-                data: {
-                  configuration,
-                  provenance: null,
-                },
-              };
-              render(
-                `Saved revision: ${revision}. Not published by this save. Refresh or read this saved revision to obtain current publication metadata. Runtime readiness: unknown.`,
-                false,
-                'status',
-              );
-            },
-            denied: deny,
-            cancel() {
-              render(
-                'Registration closed. Any saved revision remains immutable; refresh publication before publishing.',
-                false,
-                'status',
-              );
-            },
-          });
+          startRegistration();
         }),
       );
 
@@ -492,6 +503,17 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
           ),
         );
         revisionHeader.append(revisionMeta);
+        if (current && selected.data.configuration) {
+          const source = {
+            revision: selected.revision,
+            configuration: selected.data.configuration,
+          };
+          revisionHeader.append(
+            makeButton(`Copy revision ${source.revision} to draft`, () =>
+              startRegistration(source),
+            ),
+          );
+        }
         if (current) {
           const transition = classifyTransition(selected.revision, current);
           if (transition.kind === 'noop') {
