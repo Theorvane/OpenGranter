@@ -87,3 +87,10 @@
 - Run focused Puter/decision/Cohere synthetic tests, commit exact candidate, then one stock offline Node22 full check in the exclusive slot. Only full green and fresh actor/OPEN/main/old-head/sole-writer/ancestry guards permit one non-force push. Stop on failure/drift; no inherited approval, merge, live/provider or held work.
 
 - Focused Node v22.23.2 tests passed 39/39 with zero failure/cancellation/skip and five original SHA256 pins unchanged (`/tmp/ogpm-1093-r7bc-focused.log`). Exact committed-candidate full check and publication guard receipts will use the same prefix; no full-green claim before completion.
+
+## Refresh onto main bcfa9a5c
+
+- Conflict-free merge of verified main `bcfa9a5c116a60d464c98cb29ead700448c6d207` into published `cc2d680aaf25b15f03bfaf8808cc8eeb1920e24f`, preserving non-force ancestry. Main drift is only #1074 Parallel REST/MCP search; Puter scope, implementation, helpers, tests and fixture bytes remain unchanged.
+- Run focused Puter/decision/Parallel synthetic tests, commit the exact candidate, then one stock offline Node22 full check in the exclusive slot. Full green plus fresh actor/OPEN/main/old-head/sole-writer/ancestry guards permit one non-force push. Stop on failure/drift; no inherited approval, merge, live/provider or held work.
+
+- Focused Node v22.23.2 tests passed 42/42 with zero failure/cancellation/skip and five original SHA256 pins unchanged (`/tmp/ogpm-1093-rbcfa-focused.log`). Exact committed-candidate full-check/publication receipts use the same prefix; no full-green claim before completion.

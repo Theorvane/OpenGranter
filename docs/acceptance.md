@@ -2219,6 +2219,10 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
 
+## Parallel REST/MCP source fixture codecs (#1071)
+
+Explicit source REST/MCP proposals preserve media27/credential4 independent flags/NULLbinding and exact request framing, with synthetic session identity DATA only. Malformed intent/RPC/SSE/depth/bytes/URLs deny without network or raw errors; bounded earlier SSE frames cannot evade validation, native rank/excerpt observations stay separate from unknown usage. See [contract](../contracts/source-parallel-search-protocol.md): no real streaming, invoker, grants or held Backend integration, and eight model framing candidates do not complete nine credentials or full THE55.
+
 
 ## Historical Cohere text protocol (#1064 / THE-90)
 
