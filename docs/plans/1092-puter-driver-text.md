@@ -66,3 +66,10 @@
 - Keep Puter implementation, canonical helpers, tests and fixtures unchanged. Run focused offline Puter/decision/Linkup tests and supporting type, scoped Biome, planning and schema checks. No full run until assigned and no publication or remote writes. Prior full-green receipt belongs to 488c4dd7 only.
 
 - Node v22.23.2 focused checks passed: 41/41 tests, zero failures/cancellations/skips; strict service/UI typecheck; scoped Biome six files/no fixes; planning/link/contract/fixture scanning; six pinned schemas. Five original Puter/helper/test/fixture SHA256 pins still match. Receipts use `/tmp/ogpm-1093-r0e-` prefix. Full check remains not run for this refreshed candidate.
+
+## Local refresh onto main 0890936a
+
+- Merge verified main `0890936a10506be15262e225eb6d103cabc88add` into published `8cb542d664019f13bbe0832718735e849f2d6610`, preserving non-force ancestry. Main drift is #1042 inactive FreeLLMAPI contracts/bounded Google text. Merge is conflict-free; no Puter production/helper/test/fixture changes.
+- Run focused offline Puter, decision-helper, FreeLLMAPI migration/Google-text tests and supporting strict type, scoped Biome, planning and pinned-schema checks. No full slot yet (#1072 owns it), no publication or remote writes. Previous full-green evidence and approval belong to their historical head and cannot transfer to this candidate.
+
+- Node v22.23.2 focused checks passed: 64/64 tests with zero failure/cancellation/skip, strict service/UI typecheck, scoped Biome eight files/no fixes, planning/link/contract/fixture scanning and all six pinned schemas. Five original Puter/helper/test/fixture SHA256 values remain unchanged. Receipts use `/tmp/ogpm-1093-r089-` prefix. Full check and refreshed-head independent review remain pending assigned gates.
