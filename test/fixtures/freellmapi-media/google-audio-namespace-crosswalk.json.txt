@@ -1,0 +1,610 @@
+{
+  "format": "source-google-audio-namespace-crosswalk-v1",
+  "sourceBuild": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "sourceMatrixSha256": "9d4bd3504ca9a3a383bf8eb17ec59148800fe8b86a684797aa36b01fb11e4a1a",
+  "familyInventorySha256": "0dd204061bd9b975cf556b9137a123b0ce3ef55e146decbfc471cfa060b5d0ab",
+  "credentialRows": [
+    {
+      "rowRef": "credential-row-1",
+      "sourceId": "1",
+      "platform": "aihorde",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-2",
+      "sourceId": "2",
+      "platform": "kilo",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-3",
+      "sourceId": "3",
+      "platform": "ovh",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-4",
+      "sourceId": "4",
+      "platform": "parallel",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-5",
+      "sourceId": "5",
+      "platform": "groq",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-6",
+      "sourceId": "6",
+      "platform": "openrouter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-7",
+      "sourceId": "7",
+      "platform": "google",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-8",
+      "sourceId": "8",
+      "platform": "sealion",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-9",
+      "sourceId": "9",
+      "platform": "mistral",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-10",
+      "sourceId": "10",
+      "platform": "nvidia",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-11",
+      "sourceId": "11",
+      "platform": "aisense",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-12",
+      "sourceId": "12",
+      "platform": "halx",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-13",
+      "sourceId": "13",
+      "platform": "keenable",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-14",
+      "sourceId": "14",
+      "platform": "routeway",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-15",
+      "sourceId": "15",
+      "platform": "cohere",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-16",
+      "sourceId": "16",
+      "platform": "typhoon",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-17",
+      "sourceId": "17",
+      "platform": "moondream",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-18",
+      "sourceId": "18",
+      "platform": "agnes",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-19",
+      "sourceId": "19",
+      "platform": "requesty",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-20",
+      "sourceId": "20",
+      "platform": "llmkiwi",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-22",
+      "sourceId": "22",
+      "platform": "siliconflow",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-23",
+      "sourceId": "23",
+      "platform": "pollinations",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-24",
+      "sourceId": "24",
+      "platform": "iteracompute",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-25",
+      "sourceId": "25",
+      "platform": "orcarouter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-26",
+      "sourceId": "26",
+      "platform": "plugsky",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-27",
+      "sourceId": "27",
+      "platform": "unorouter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-28",
+      "sourceId": "28",
+      "platform": "kiosapi",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-29",
+      "sourceId": "29",
+      "platform": "speka",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-30",
+      "sourceId": "30",
+      "platform": "kenari",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-31",
+      "sourceId": "31",
+      "platform": "onomeo",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-32",
+      "sourceId": "32",
+      "platform": "beatapi",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-33",
+      "sourceId": "33",
+      "platform": "inferbase",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-34",
+      "sourceId": "34",
+      "platform": "nabh",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-35",
+      "sourceId": "35",
+      "platform": "zro",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-36",
+      "sourceId": "36",
+      "platform": "jamai",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-37",
+      "sourceId": "37",
+      "platform": "meldport",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-38",
+      "sourceId": "38",
+      "platform": "rime",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-39",
+      "sourceId": "39",
+      "platform": "cartesia",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-40",
+      "sourceId": "40",
+      "platform": "electronhub",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-41",
+      "sourceId": "41",
+      "platform": "router9",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-42",
+      "sourceId": "42",
+      "platform": "freeai",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-43",
+      "sourceId": "43",
+      "platform": "clod",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-44",
+      "sourceId": "44",
+      "platform": "airforce",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-45",
+      "sourceId": "45",
+      "platform": "dreamprompting",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-46",
+      "sourceId": "46",
+      "platform": "powertokens",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-47",
+      "sourceId": "47",
+      "platform": "xkiro",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-48",
+      "sourceId": "48",
+      "platform": "tavily",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-49",
+      "sourceId": "49",
+      "platform": "exa",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-50",
+      "sourceId": "50",
+      "platform": "firecrawl",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-51",
+      "sourceId": "51",
+      "platform": "tokenreply",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-52",
+      "sourceId": "52",
+      "platform": "linkup",
+      "sourceEnabled": false,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-53",
+      "sourceId": "53",
+      "platform": "ollama",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-54",
+      "sourceId": "54",
+      "platform": "tinyfish",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-55",
+      "sourceId": "55",
+      "platform": "zhipu",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-56",
+      "sourceId": "56",
+      "platform": "serpsearch",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-57",
+      "sourceId": "57",
+      "platform": "outcrawl",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-58",
+      "sourceId": "58",
+      "platform": "speechify",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-59",
+      "sourceId": "59",
+      "platform": "speechflow",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-60",
+      "sourceId": "60",
+      "platform": "freetts",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-61",
+      "sourceId": "61",
+      "platform": "cheapllm",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-62",
+      "sourceId": "62",
+      "platform": "puter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-63",
+      "sourceId": "63",
+      "platform": "novai",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-64",
+      "sourceId": "64",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-64"
+    },
+    {
+      "rowRef": "credential-row-65",
+      "sourceId": "65",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-65"
+    },
+    {
+      "rowRef": "credential-row-66",
+      "sourceId": "66",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-66"
+    },
+    {
+      "rowRef": "credential-row-67",
+      "sourceId": "67",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-67"
+    },
+    {
+      "rowRef": "credential-row-68",
+      "sourceId": "68",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-68"
+    },
+    {
+      "rowRef": "credential-row-69",
+      "sourceId": "69",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-69"
+    }
+  ],
+  "modelRows": [
+    {
+      "rowRef": "models-2",
+      "platform": "google",
+      "sourceModelId": "gemini-2.5-flash",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "chat"
+    },
+    {
+      "rowRef": "media_models-7",
+      "platform": "google",
+      "sourceModelId": "gemini-2.5-flash-preview-tts",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "audio"
+    },
+    {
+      "rowRef": "media_models-8",
+      "platform": "google",
+      "sourceModelId": "gemini-3.1-flash-tts-preview",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "audio"
+    },
+    {
+      "rowRef": "media_models-14",
+      "platform": "google",
+      "sourceModelId": "gemini-3.8-live",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "audio"
+    },
+    {
+      "rowRef": "media_models-15",
+      "platform": "google",
+      "sourceModelId": "gemini-3.8-live-extended-thinking",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "audio"
+    },
+    {
+      "rowRef": "media_models-20",
+      "platform": "google",
+      "sourceModelId": "gemini-3.8-flash-tts",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "audio"
+    },
+    {
+      "rowRef": "media_models-21",
+      "platform": "google",
+      "sourceModelId": "gemini-3.8-flash-lite-tts",
+      "keyRow": null,
+      "endpointScope": "",
+      "modality": "audio"
+    }
+  ]
+}
