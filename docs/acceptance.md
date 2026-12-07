@@ -1,5 +1,14 @@
 # Acceptance and Verification Scenarios
 
+## Non-routable Cloudflare source chat (#1096 / THE-106)
+
+Verify all 18 exact native wire proposals and supported block concatenation while all 41 cross-modal model rows, 68 credential identities and ZERO Cloudflare credential rows remain explicit. Target must contain UNKNOWN account/routable:false/public template/header names only, never a concrete path/account/token or admitted endpoint. Deny caller overrides, richer intent, source leading reasoning, malformed model/choice/finish/UTF8/decoded duplicate JSON/usage/byte bounds, forged contexts and any contact. Source NULL/empty/column-absent semantics stay distinct. These observations establish no real account, IAM/approval/health/quota/audit/accounting/cancellation, model validity or full parity; see [contract](../contracts/cloudflare-nonroutable-chat.md).
+## Zhipu explicit console proposals (#1098 / THE-107)
+
+Verify six exact model/console bodies with mandatory explicit console and no domestic default/key inference. Both fixed public targets must retain credential-console UNKNOWN/routable:false, and identical wire digests must not conflate distinct console fingerprints. Deny key/host/route overrides, richer/vision/partial history, unsafe byte/Unicode/model/finish/usage/duplicate responses and any contact or error-driven console switch. Preserve all three source model scopes, ambiguous credential55 relationship and 68 inactive identities. This extends the source-specific proposal facet beyond1054's existing domestic example, not actual admission/health/region/IAM/accounting/cancellation or full runtime parity; see [contract](../contracts/zhipu-console-text.md).
+
+Rime's offline `source-rime-wav-speech-v1` facet serializes both static model proposals with explicit native speaker/English/WAV intent. It rejects default/alias voice remapping, incompatible intent and byte/unit bounds; validates supplied finalized PCM16 WAV and preserves original bytes under complete response/encoded/projection caps. ZERO catalog rows, credential-row-38 relationship UNKNOWN, all68 inactive identities and absent runtime authority remain explicit. See [contract](../contracts/rime-wav-speech.md); not full Rime/STT/runtime parity or provider quality/validity proof.
+
 ## Installed owned gateway acceptance (#1037 / THE-53)
 
 The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
@@ -1968,11 +1977,11 @@ The additive [token revocation panel](../contracts/token-revocation-panel.md) re
 
 With both token operations mounted, review/cancel performs no mutation; explicit confirmation uses the existing SSO HTTP contracts. Fresh 401/403 from either operation clears sibling owned credential nodes (even detached references), aborts pending work and suppresses late results/stale callbacks. Idempotent disposal clears both. Network/audit uncertainty is not fabricated as access denial; independently mounted instances remain isolated. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Management-process history APIs (#642)
+### Dedicated history review APIs (#642)
 
-- On the actual owned management listener, signed API JWT plus active binding and scoped IAM can read usage/audit JSON and CSV with no-store headers and attributed mandatory durable audit.
+- On the owned canonical read-only listener, a signed API JWT with an active binding and scoped IAM can read Usage and Audit JSON and CSV with no-store headers and attributed mandatory durable audit.
 - Cookie-only, invalid proxy credential, removed binding and fresh Deny cannot read; failed mandatory audit withholds data/errors. History method/framing and unknown/prefix paths keep existing 400/404 semantics.
-- With or without optional public shell, catalog and token boundaries stay available; one connection is owned and shutdown awaits in-flight required audit before closing SQL. Local signed JWT/PGlite/HTTP tests do not certify native browser login or installed PostgreSQL/provider acceptance.
+- The SSO management listener returns 404 for both history paths with or without its optional public shell. Its catalog and token boundaries remain available. The review listener rejects token writes and awaits in-flight required audit before closing SQL.
 
 ## Canonical usage artifact integration (#642)
 
@@ -2196,7 +2205,7 @@ Through the public migration runner, both immutable015 histories deny016 for rem
 - First registration/new revision creation explicitly reads the approved registry through the authenticated request port, exposes only approved aliases/destinations, permits candidate omission and safe integer priorities, and preserves stable candidate IDs on priority edits/removals. Reject empty/invalid choices and malformed/secret-bearing responses without raw diagnostic display. References never render or persist outside ephemeral operation state.
 - Saving appends a complete immutable revision, accepts only exact 201 revision acknowledgement and does not publish. Omitted routes are absent from the new revision. Known-revision read and existing explicit publish confirmation obtain fresh CAS metadata; stale publication rejects without overwrite. Failed or uncertain saves clear choices/draft and cannot automatically retry; denial/revocation/disposal clears private registration state and invalidates detached controls/late completions.
 - Jev remains disabled/research-only with separate explicit private-by-default prompt-sharing consent. Invalid priorities survive consent changes and produce labeled focused errors; native keyboard controls and concrete fixture rendering cover registration, saved state, denied discovery and unconfirmed save.
-- Label import creation, existing-revision editing, registry provisioning, live discovery and runtime readiness as pending. Saved or published state conveys no activation, health, budget or production Jev authority. See [viewer plan](plans/641-owned-configuration-viewer.md), [registration plan](plans/641-first-registration.md) and [contract](contracts/owned-configuration-viewer.md).
+- Label import creation, in-place revision mutation, registry provisioning, live discovery and runtime readiness as pending. Copying an exactly read revision into a new draft is specified below. Saved or published state conveys no activation, health, budget or production Jev authority. See [viewer plan](plans/641-owned-configuration-viewer.md), [registration plan](plans/641-first-registration.md) and [contract](contracts/owned-configuration-viewer.md).
 
 ## Authenticated owned function calls and streams (#1029 / THE-41)
 
@@ -2206,7 +2215,85 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
 
-
 ## Source Linkup result/answer protocol (#1068 / THE-92)
 
 Preserve enabled media26 versus disabled credential52 as independent source facts, NULL binding and full57-row search accounting. Exercise both exact wire modes, selected answer/collection absent-null-empty-text observations, raw answer preservation, source nontext filtering/entity/rank semantics and unsupported caller-intent denial. Verify independent body/wire/query/response/field/answer/URL/projection caps, explicit authority/encoding controls, immutable source/private captures and zero fetch. Parser data never enables a route or key; unknown final-provider/usage and held integration remain blockers to live execution. See [contract](../contracts/source-linkup-search-protocol.md) and [plan](plans/1068-linkup-search-protocol.md).
+
+## Source-bound Speechify audio envelopes (#1062 / THE-89)
+
+All three preserved Speechify models and four explicit format envelopes must roundtrip independent synthetic fixtures. Reject absent defaults, unsupported fields/aliases/voices/formats, malformed UTF-8/base64, high-bit magic aliases, mismatched/truncated/oversized containers and forged contexts. Verify separate full-input/wire/text/response/decoded/projection bounds, immutable exact request-bound model/voice metadata, unknown usage and byte-identical merged evidence dependency. No runtime invocation, approval or complete media/family parity is implied. See [contract](../contracts/speechify-audio-protocol.md) and [plan](plans/1062-speechify-audio-protocol.md).
+
+## Offline Google inline audio subset (#1082 / THE-99)
+
+The six exact historical REST audio source identities require explicit voice/rate/profile and strict single-candidate/audio-only framing. Synthetic tests must verify bounded canonical inline PCM-to-WAV and supplied WAV byte preservation, no guessed rate, malformed/ambiguous intent and resource denials, duplicate raw JSON, absent-versus-zero usage and zero fetch. These pure codecs do not establish native Live/current model validity, sound quality, billing, invocation, authority, public API/discovery or full OpenRouter/provider/runtime parity. See [plan](plans/1082-google-inline-audio.md) and [contract](../contracts/source-google-inline-audio.md).
+
+## HALX/AISense choice/noul source codec (#1075)
+
+Four exact proposed source rows53–56 preserve all9decision identities/NULLkeys/flags, source wire transforms and complete original JSON intent within explicit bounds. Raw duplicate decoded names, malformed/oversize/deep JSON and native model/answer/type/range/extra mismatches deny; confidence/usage absence stays distinct from zero, with no fabricated calibration or money. See [contract](../contracts/source-decision-choice-noul.md): judgment DATA never authenticates IAM/admission, and score/extraction/richer protocols plus actual invocation/accounting/held bridge remain unsupported, not completed parity.
+
+## Source search JSON protocol increment (1060)
+
+- Exact57-row source evidence and both namespaces preserve all flags/NULL/empty/metadata distinctions, separate8-model/9-credential search accounting and unsupported source gaps without granting routes or selecting credentials.
+- Source Tavily/Exa/Firecrawl framing retains whole request/profile/wire limits and client alias/native engine identity. Unsupported answers/defaults/URLs/headers deny; Unicode-safe entity normalization and separate raw/projection byte and character caps preserve bounded results with explicit score provenance and unknown usage.
+- Returned links are unfetched untrusted data, never followed/probed/resolved/executed. Pure parsers do not implement held invoker/IAM/approval/health/intent/accounting/cancellation/no-replay guarantees. Remaining search/media/decision/provider work and fullTHE55 parity stay open. See [contract](../contracts/source-search-json-protocol.md).
+
+## Copy saved revision to draft (#641 / THE-21)
+
+- Given an exact authorized revision read, copying discovers fresh approvals and preserves all provider registrations, arbitrary route/candidate IDs, aliases, candidate subsets, priorities and direct/OpenRouter destinations without adding newly approved mappings.
+- Given unchanged provider ID/kind/origin with rotated references, ordinary create uses only current approved references; missing providers (including unused registrations), changed identities or any unmatched alias/transport/final-provider/model/slug block the entire copy. No candidate is dropped or substituted.
+- Given copied prompt-sharing consent, the draft resets to disabled research with consent false; explicit re-consent records only local consent and leaves Jev disabled.
+- Given a copied route whose ID equals a different approved alias, adding that alias allocates an unused `route-N` ID without renaming copied routes. Consent/removal affect only the intended route and saving succeeds with unique route IDs, including when `route-1` is already occupied.
+- Given denial, expiry, validation/audit unavailability, disposal or stale controls/completions, no private draft is restored or mutation retried. Unconfirmed create clears choices and requires saved-history inspection.
+- Given successful ordinary immutable create, source revision appears nowhere in submitted configuration/provenance or the saved display; publication requires a fresh exact read and its separate authorized review/CAS. Listing or create acknowledgement alone cannot enable copy.
+- Verify native controls, focus, wrapping and secret-free rendering using synthetic fixtures only. No live provider, deployment or runtime-readiness acceptance is implied. See [plan](plans/641-configuration-copy-draft.md).
+
+## Offline owned OpenCode baseline (#1035 / THE-51)
+
+With exact installed OpenCode 1.18.5, isolated configuration/environment and bounded processes, verify both owned chat bases through published direct OpenAI and singleton OpenRouter fixtures. Configured model listing must be measured separately from authenticated HTTP discovery: the client lists the explicit alias without contacting GET models, while a harness GET validates its exact visible alias without reservations. Actual synthetic text streaming must render the fixture and successful stop after persisted usage; Default Deny and explicit model/transport/final-provider Deny must return403 with no secret/upstream/usage. Required completion-audit failure must produce a client error without successful stop, retain usage and unresolved liability, and never retry inference. Keep operational content/credentials private. This opt-in gate does not expand production capability or certify owned tools/images/signed Gemini, automatic discovery, interactive cancellation/retries, other versions, installed PostgreSQL, distributed/live acceptance or complete #116; ordinary hosted CI skips installed-client cases. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
+
+### Approved management SSO transport (#1105)
+
+- Given a valid caller-supplied management grant, requests to its approved endpoints carry its bearer with same-origin mode, omitted cookies, no caching and redirects rejected. Absolute URLs, unsupported paths and caller authorization headers are rejected without calling the request port.
+- Replacement, denial, expiry and session disposal abort request delivery, clear the browser session's private state and release the bearer. Existing approved request-port callers retain their behavior.
+
+### Explicit UTC proxy-token expiry (#1107)
+
+The canonical issuance panel accepts explicit UTC and existing integer values, rejects invalid dates before sending requests, and shows UTC when representable alongside the exact milliseconds. Confirmation sends those milliseconds once through the existing issuance path.
+
+### Return from request audit (#1109)
+
+From a paginated Usage view with unsaved edits, open the related audit and return. The fresh Usage request uses the prior applied filters and exact cursor, displays the unsaved edits, and prevents late Audit downloads. Terminal authorization failures still clear history.
+
+### Scoped proxy credential metadata (#1111)
+
+Exact detail returns no result for missing and other-principal IDs. Inventory preserves stable ordering through timestamp ties, excludes foreign rows, and returns only bounded pages. Both paths reject malformed results privately and report revocation before expiry without selecting secrets or writing lifecycle events.
+
+### Bounded whole filtered history CSV (#1113)
+
+Both history exports start at the first page of the captured scope, keep one header, and preserve multiline CSV values. Denial, changed headers, invalid continuation, cancellation, deadline, and limits do not return partial CSV.
+
+## Audit current-page metadata CSV (#784)
+
+Apply Audit filters and download metadata for the current page. Verify a fresh read with the exact applied query, six columns of projected metadata, and no delivery on denial. Check the bundled controller and the canonical mounted History action. The existing server CSV action remains available.
+
+## Model lookup recovery (#784)
+
+For both catalog mounts, fail a model detail request with a temporary error and retry from the error view. Verify the same model URL is requested once, the list is not fetched, and controls held from earlier renders issue no requests.
+
+## Local native Usage acceptance (#642)
+
+Run `CHROMIUM_PATH=/path/to/chromium npm run management:usage:browser` with a local browser executable. The runner uses a temporary profile, loopback requests and signed synthetic credentials kept in server memory. It exercises canonical History with migrated PGlite and checks self scope, Unknown metadata, filters, opaque paging, downloaded CSV bytes, fresh IAM denial, expired credentials, audit failure and late-result teardown. See the [plan](plans/642-canonical-usage-browser.md).
+
+## Canonical workspace artifact (#643)
+
+Run `npm run --silent management:workspace:build -- --output /absolute/new/workspace.js` locally. Verify repeat builds produce identical bytes and SHA-256 receipts, existing paths are preserved, and the owned canonical listener serves the pinned module. The public module begins signed out. Trusted session mounting and installed acceptance are separate.
+
+## Signed-in history detail disclosure (#642)
+
+- Usage details retain exact attempt and billing metadata, including historical price versions. Both detail panels omit credential IDs and recorded policy versions.
+- Audit details render individually labeled scalar diagnostics. Zero and false remain explicit, absent values read Unknown, and nested metadata stays out of the panel. Usage identifies one recorded attempt. The panels explain a recorded upstream target, and Audit explains a possible charge only when the event marks it as possibly billed.
+- Expanding details uses the authorized page already loaded in the workspace. Existing export, refresh, denial, and identity teardown behavior continues to apply.
+
+## Source GET search protocols (#1066 / THE-91)
+
+Exact SerpSearch/Brave rows and general/news shapes must preserve canonical percentencoding, full input/URL/response/field/projection bounds, native versus generated-rank provenance, scalar-safe entity clipping and unknown usage. Reject defaults/unsupported answers/routing overrides, malformed native/error/UTF8/URL data and forged/mutated contexts with no fetch/DNS/secret work. Full57-row evidence and8model/9credential axes remain inert; limited pure codec coverage is not invoker/authority/health/full search parity. See [contract](../contracts/source-search-get-protocol.md) and [plan](plans/1066-search-get-codecs.md).
