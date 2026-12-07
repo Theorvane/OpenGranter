@@ -59,3 +59,10 @@
 - Keep Puter production, helper, fixture and test bytes unchanged. Run focused offline Puter/decision/Speechify tests and supporting strict type, scoped Biome, planning and pinned-schema checks. Full suite is withheld because the slot belongs to #1042; no publication or remote writes are authorized.
 
 - Node v22.23.2 focused refresh checks passed: 39/39 tests with no failure/cancellation/skip, strict service/UI typecheck, scoped Biome (six files/no fixes), planning/link/contract/fixture scanning and all six pinned schemas. Five original Puter/helper/test/fixture SHA256 values still match. Receipts: `/tmp/ogpm-1093-r625-` prefix. Full check remains not run for the refreshed candidate; no new production change or TDD claim.
+
+## Local refresh onto main 0e3eb243
+
+- Merge verified main `0e3eb24389758daa12ebca83ec9a74761f9f8cde` into full-green published `488c4dd774210333924e47e78eaa7ba839001d43`, retaining non-force ancestry. Only main drift is the Linkup result/answer codec commit #1069. Merge is conflict-free; preserve all main/Puter documentation.
+- Keep Puter implementation, canonical helpers, tests and fixtures unchanged. Run focused offline Puter/decision/Linkup tests and supporting type, scoped Biome, planning and schema checks. No full run until assigned and no publication or remote writes. Prior full-green receipt belongs to 488c4dd7 only.
+
+- Node v22.23.2 focused checks passed: 41/41 tests, zero failures/cancellations/skips; strict service/UI typecheck; scoped Biome six files/no fixes; planning/link/contract/fixture scanning; six pinned schemas. Five original Puter/helper/test/fixture SHA256 pins still match. Receipts use `/tmp/ogpm-1093-r0e-` prefix. Full check remains not run for this refreshed candidate.
