@@ -37,7 +37,7 @@ const input = {
 const fixture = (format: string) =>
   readFileSync(new URL(`./fixtures/speechify-audio/silence.${format}`, import.meta.url));
 
-test('pinned unmerged evidence helper is reused byte-for-byte with explicit dependency provenance', () => {
+test('pinned merged evidence helper is reused byte-for-byte with explicit dependency provenance', () => {
   const helper = readFileSync(
     new URL('../src/providers/source-media-evidence.ts', import.meta.url),
   );

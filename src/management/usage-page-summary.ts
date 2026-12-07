@@ -28,10 +28,10 @@ function totals(records: readonly UsageRecord[], key: 'estimatedCost' | 'upstrea
         const decimal =
           scale === 0
             ? digits
-            : (digits.slice(0, -scale) + '.' + digits.slice(-scale))
+            : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
                 .replace(/0+$/u, '')
                 .replace(/\.$/u, '');
-        return decimal + ' ' + currency;
+        return `${decimal} ${currency}`;
       })
       .join('; ') || 'Unknown'
   );
@@ -45,34 +45,50 @@ export function renderUsagePageSummary(
   document: CatalogElement['ownerDocument'],
   records: readonly UsageRecord[],
 ): CatalogElement {
-  const section = document.createElement('section');
+  const el = (tag: string, text?: string, className?: string) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className !== undefined) node.setAttribute('class', className);
+    return node;
+  };
+  const section = el('section', undefined, 'og-card');
   section.setAttribute('aria-label', 'Current page cost summary');
-  const heading = document.createElement('h2');
-  heading.textContent = 'Current page only — not an invoice or all-pages total';
-  section.append(heading);
+  const head = el('div', undefined, 'og-card-header');
+  head.append(el('h2', 'Current page only — not an invoice or all-pages total', 'og-card-title'));
+  const grid = el('div', undefined, 'og-kpi-grid');
+
   const estimated = records.filter((row) => row.estimatedCost !== null).length;
   const reported = records.filter((row) => row.upstreamBilledCost !== null).length;
-  for (const line of [
-    'Records: ' + records.length,
-    'Estimated cost coverage: ' + estimated + ' of ' + records.length + ' records',
-    'Estimated totals: ' + totals(records, 'estimatedCost'),
-    'Reported cost coverage: ' + reported + ' of ' + records.length + ' records',
-    'Reported totals: ' + totals(records, 'upstreamBilledCost'),
-    ...(['reported', 'partial', 'missing', 'invalid'] as const).map(
-      (state) =>
-        state.charAt(0).toUpperCase() +
-        state.slice(1) +
-        ' usage: ' +
-        records.filter((row) => row.usage.status === state).length,
-    ),
-    'Possibly billed: ' + records.filter((row) => row.possiblyBilled).length,
-    'Possible duplicates: ' +
-      records.filter((row) => row.possibleDuplicate).length +
-      ' (included, not deduplicated)',
-  ]) {
-    const paragraph = document.createElement('p');
-    paragraph.textContent = line;
-    section.append(paragraph);
-  }
+
+  const tile = (label: string, lines: readonly string[]) => {
+    const card = el('article', undefined, 'og-kpi-card');
+    card.append(el('p', label, 'og-kpi-label'));
+    for (const line of lines) card.append(el('p', line, 'og-kpi-line'));
+    return card;
+  };
+
+  grid.append(
+    tile('Estimated cost', [
+      `Estimated totals: ${totals(records, 'estimatedCost')}`,
+      `Estimated cost coverage: ${estimated} of ${records.length} records`,
+    ]),
+    tile('Reported cost', [
+      `Reported totals: ${totals(records, 'upstreamBilledCost')}`,
+      `Reported cost coverage: ${reported} of ${records.length} records`,
+    ]),
+    tile('Usage availability', [
+      `Records: ${records.length}`,
+      ...(['reported', 'partial', 'missing', 'invalid'] as const).map(
+        (state) =>
+          `${state.charAt(0).toUpperCase()}${state.slice(1)} usage: ${records.filter((row) => row.usage.status === state).length}`,
+      ),
+    ]),
+    tile('Accounting flags', [
+      `Possibly billed: ${records.filter((row) => row.possiblyBilled).length}`,
+      `Possible duplicates: ${records.filter((row) => row.possibleDuplicate).length} (included, not deduplicated)`,
+    ]),
+  );
+
+  section.append(head, grid);
   return section;
 }

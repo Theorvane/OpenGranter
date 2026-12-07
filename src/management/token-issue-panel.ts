@@ -1,6 +1,7 @@
 import type { CatalogRequest } from './catalog-client.ts';
 import type { CatalogElement } from './catalog-view.ts';
 import { issueManagementToken, validIssuance } from './token-issue-client.ts';
+import { parseUtcMilliseconds } from './utc-milliseconds-input.ts';
 
 /** Caller MUST dispose on logout, expiry, or identity change. Clearing is not revocation. */
 export function mountTokenIssuancePanel(
@@ -20,13 +21,14 @@ export function mountTokenIssuancePanel(
       ? initialPrincipalId
       : '';
   initialPrincipalId = undefined;
-  const element = (tag: string, text?: string) => {
+  const element = (tag: string, text?: string, className?: string) => {
     const node = root.ownerDocument.createElement(tag);
     if (text !== undefined) node.textContent = text;
+    if (className !== undefined) node.setAttribute('class', className);
     return node;
   };
-  const button = (label: string, action: () => void) => {
-    const node = element('button', label);
+  const button = (label: string, action: () => void, className?: string) => {
+    const node = element('button', label, className);
     node.setAttribute('type', 'button');
     node.addEventListener('click', action);
     return node;
@@ -37,13 +39,19 @@ export function mountTokenIssuancePanel(
     clearSecrets = () => {};
     const turn = ++generation;
     const current = () => !stopped && !locked && !pending && generation === turn;
-    const section = element('section');
+    const section = element('section', undefined, 'og-card');
     section.setAttribute('aria-label', 'Proxy-token issuance');
-    const status = element('p', message);
+    const cardHead = element('div', undefined, 'og-card-header');
+    cardHead.append(
+      element('h2', 'Issue proxy token', 'og-card-title'),
+      element('span', 'POST /management/v1/proxy-tokens', 'og-badge og-badge-neutral'),
+    );
+    const status = element('p', message, locked ? 'og-banner og-banner-danger' : 'og-muted');
     status.setAttribute('role', locked ? 'alert' : 'status');
-    section.append(element('h2', 'Issue proxy token'), status);
+    section.append(cardHead, status);
     if (!locked) {
-      const principalLabel = element('label', 'Principal ID');
+      const fields = element('div', undefined, 'og-filter-grid');
+      const principalLabel = element('label', 'Principal ID', 'og-field');
       const principal = element('input');
       principal.setAttribute('type', 'text');
       principal.setAttribute('autocomplete', 'off');
@@ -55,122 +63,153 @@ export function mountTokenIssuancePanel(
         expiry.value = '';
       };
       principalLabel.append(principal);
-      const expiryLabel = element('label', 'Expiry (Unix milliseconds, integer)');
+      const expiryLabel = element(
+        'label',
+        'Expiry (UTC ISO timestamp or integer Unix milliseconds)',
+        'og-field',
+      );
       const expiry = element('input');
       expiry.setAttribute('type', 'text');
-      expiry.setAttribute('inputmode', 'numeric');
       expiry.setAttribute('autocomplete', 'off');
-      expiry.setAttribute('maxlength', '16');
       expiryLabel.append(expiry);
-      section.append(
-        principalLabel,
-        expiryLabel,
-        button('Review issuance', () => {
-          if (!current()) return;
-          const principalId = principal.value ?? '';
-          const rawExpiry = expiry.value ?? '';
-          const expiresAt = Number(rawExpiry);
-          if (!/^(?:0|[1-9][0-9]*)$/u.test(rawExpiry) || !validIssuance(principalId, expiresAt)) {
-            render('Enter a valid principal ID and integer expiry in Unix milliseconds.');
-            return;
-          }
-          principal.value = '';
-          expiry.value = '';
-          const reviewTurn = ++generation;
-          const active = () => !stopped && !locked && !pending && generation === reviewTurn;
-          const confirm = button('Confirm issuance', () => {
-            if (!active()) return;
-            const controller = new AbortController();
-            pending = controller;
-            ++generation;
-            const waiting = element('p', 'Issuance in progress.');
-            waiting.setAttribute('role', 'status');
-            root.replaceChildren(waiting);
-            void issueManagementToken(request, principalId, expiresAt, controller.signal).then(
-              (result) => {
-                if (stopped || pending !== controller) return;
-                pending = undefined;
-                if (result.state === 'ready') {
-                  const resultTurn = ++generation;
-                  const credential = element('pre', result.credentialId);
-                  const secret = element('pre', result.token);
-                  clearSecrets = () => {
-                    credential.textContent = '';
-                    secret.textContent = '';
-                  };
-                  const clear = button('Clear issued token', () => {
-                    if (!stopped && generation === resultTurn)
-                      render('Display cleared. This does not revoke the issued token.');
-                  });
-                  const handoff = reviewRevocation
-                    ? button('Review issued token revocation', () => {
-                        if (stopped || generation !== resultTurn) return;
-                        // Clear both live and retained secret nodes BEFORE handing off.
-                        render('Display cleared. This does not revoke the issued token.');
-                        const handoffTurn = generation;
-                        let accepted = false;
-                        try {
-                          accepted = reviewRevocation(result.credentialId) === true;
-                        } catch {
-                          // Host diagnostics must not expose private state.
-                        }
-                        if (!accepted && !stopped && generation === handoffTurn)
-                          render(
-                            'Display cleared. Revocation review unavailable. No revocation was submitted. Verify any pending mutation before trying again.',
-                          );
-                      })
-                    : undefined;
-                  root.replaceChildren(
-                    element(
-                      'p',
-                      handoff
-                        ? 'Reviewing revocation clears this displayed token and opens a separate confirmation. It does not revoke the token.'
-                        : '',
-                    ),
-                    element(
-                      'p',
-                      'Token issued. Save securely now; this panel cannot reveal it again after clearing.',
-                    ),
-                    element('h3', 'Credential ID'),
-                    credential,
-                    element('h3', 'Bearer token (secret)'),
-                    secret,
-                    clear,
-                    ...(handoff ? [handoff] : []),
-                  );
-                  clear.focus();
-                } else if (result.state === 'unauthenticated' || result.state === 'denied') {
-                  locked = true;
-                  render(
-                    result.state === 'unauthenticated'
-                      ? 'Sign in again before managing tokens.'
-                      : 'Token management access denied.',
-                  );
-                } else {
-                  render(
-                    result.state === 'invalid_input'
-                      ? 'Issuance rejected. Check principal ID, expiry and server lifetime rules.'
-                      : 'Issuance outcome is unknown. A token may have been issued. Verify before submitting another request.',
-                  );
-                }
+      fields.append(principalLabel, expiryLabel);
+      const actions = element('div', undefined, 'og-action-row');
+      actions.append(
+        button(
+          'Review issuance',
+          () => {
+            if (!current()) return;
+            const principalId = principal.value ?? '';
+            const expiresAt = parseUtcMilliseconds(expiry.value ?? '');
+            if (expiresAt === undefined || !validIssuance(principalId, expiresAt)) {
+              render(
+                'Enter a valid principal ID and expiry as an explicit UTC timestamp or integer Unix milliseconds.',
+              );
+              return;
+            }
+            principal.value = '';
+            expiry.value = '';
+            const reviewTurn = ++generation;
+            const active = () => !stopped && !locked && !pending && generation === reviewTurn;
+            const confirm = button(
+              'Confirm issuance',
+              () => {
+                if (!active()) return;
+                const controller = new AbortController();
+                pending = controller;
+                ++generation;
+                const waitCard = element('section', undefined, 'og-card');
+                const waiting = element('p', 'Issuance in progress.', 'og-banner og-banner-info');
+                waiting.setAttribute('role', 'status');
+                waitCard.append(waiting);
+                root.replaceChildren(waitCard);
+                void issueManagementToken(request, principalId, expiresAt, controller.signal).then(
+                  (result) => {
+                    if (stopped || pending !== controller) return;
+                    pending = undefined;
+                    if (result.state === 'ready') {
+                      const resultTurn = ++generation;
+                      const credential = element('pre', result.credentialId, 'og-pre');
+                      const secret = element('pre', result.token, 'og-secret-reveal');
+                      clearSecrets = () => {
+                        credential.textContent = '';
+                        secret.textContent = '';
+                      };
+                      const clear = button(
+                        'Clear issued token',
+                        () => {
+                          if (!stopped && generation === resultTurn)
+                            render('Display cleared. This does not revoke the issued token.');
+                        },
+                        'og-btn-primary',
+                      );
+                      const handoff = reviewRevocation
+                        ? button('Review issued token revocation', () => {
+                            if (stopped || generation !== resultTurn) return;
+                            // Clear both live and retained secret nodes BEFORE handing off.
+                            render('Display cleared. This does not revoke the issued token.');
+                            const handoffTurn = generation;
+                            let accepted = false;
+                            try {
+                              accepted = reviewRevocation(result.credentialId) === true;
+                            } catch {
+                              // Host diagnostics must not expose private state.
+                            }
+                            if (!accepted && !stopped && generation === handoffTurn)
+                              render(
+                                'Display cleared. Revocation review unavailable. No revocation was submitted. Verify any pending mutation before trying again.',
+                              );
+                          })
+                        : undefined;
+                      const revealCard = element('section', undefined, 'og-card');
+                      const actionRow = element('div', undefined, 'og-action-row');
+                      actionRow.append(clear, ...(handoff ? [handoff] : []));
+                      revealCard.append(
+                        element(
+                          'p',
+                          handoff
+                            ? 'Reviewing revocation clears this displayed token and opens a separate confirmation. It does not revoke the token.'
+                            : '',
+                          'og-muted',
+                        ),
+                        element(
+                          'p',
+                          'Token issued. Save securely now; this panel cannot reveal it again after clearing.',
+                          'og-banner og-banner-warn',
+                        ),
+                        element('h3', 'Credential ID', 'og-meta-term'),
+                        credential,
+                        element('h3', 'Bearer token (secret)', 'og-meta-term'),
+                        secret,
+                        actionRow,
+                      );
+                      root.replaceChildren(revealCard);
+                      clear.focus();
+                    } else if (result.state === 'unauthenticated' || result.state === 'denied') {
+                      locked = true;
+                      render(
+                        result.state === 'unauthenticated'
+                          ? 'Sign in again before managing tokens.'
+                          : 'Token management access denied.',
+                      );
+                    } else {
+                      render(
+                        result.state === 'invalid_input'
+                          ? 'Issuance rejected. Check principal ID, expiry and server lifetime rules.'
+                          : 'Issuance outcome is unknown. A token may have been issued. Verify before submitting another request.',
+                      );
+                    }
+                  },
+                );
               },
+              'og-btn-primary',
             );
-          });
-          const warning = element(
-            'p',
-            `Confirm issuance for principal ID: ${principalId}; expiry (Unix milliseconds): ${expiresAt}. The bearer secret will be displayed once.`,
-          );
-          warning.setAttribute('role', 'alert');
-          root.replaceChildren(
-            warning,
-            confirm,
-            button('Cancel', () => {
-              if (active()) render();
-            }),
-          );
-          confirm.focus();
-        }),
+            const reviewCard = element('section', undefined, 'og-card');
+            const expiryDate = new Date(expiresAt);
+            const utcExpiry = Number.isFinite(expiryDate.getTime())
+              ? `UTC: ${expiryDate.toISOString()}; `
+              : '';
+            const warning = element(
+              'p',
+              `Confirm issuance for principal ID: ${principalId}; ${utcExpiry}expiry (Unix milliseconds): ${expiresAt}. The bearer secret will be displayed once.`,
+              'og-banner og-banner-warn',
+            );
+            warning.setAttribute('role', 'alert');
+            const confirmRow = element('div', undefined, 'og-action-row');
+            confirmRow.append(
+              button('Cancel', () => {
+                if (active()) render();
+              }),
+              confirm,
+            );
+            reviewCard.append(warning, confirmRow);
+            root.replaceChildren(reviewCard);
+            confirm.focus();
+          },
+          'og-btn-primary',
+        ),
       );
+      section.append(fields, actions);
     }
     root.replaceChildren(section);
   }
