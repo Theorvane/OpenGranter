@@ -2208,6 +2208,11 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
 
+## Source search JSON protocol increment (1060)
+
+- Exact57-row source evidence and both namespaces preserve all flags/NULL/empty/metadata distinctions, separate8-model/9-credential search accounting and unsupported source gaps without granting routes or selecting credentials.
+- Source Tavily/Exa/Firecrawl framing retains whole request/profile/wire limits and client alias/native engine identity. Unsupported answers/defaults/URLs/headers deny; Unicode-safe entity normalization and separate raw/projection byte and character caps preserve bounded results with explicit score provenance and unknown usage.
+- Returned links are unfetched untrusted data, never followed/probed/resolved/executed. Pure parsers do not implement held invoker/IAM/approval/health/intent/accounting/cancellation/no-replay guarantees. Remaining search/media/decision/provider work and fullTHE55 parity stay open. See [contract](../contracts/source-search-json-protocol.md).
 
 ## Copy saved revision to draft (#641 / THE-21)
 
