@@ -1,5 +1,18 @@
 # OpenRouter external-client compatibility
 
+## Non-routable Cloudflare source codec (#1096 / THE-106)
+
+The pure text codec changes no public chat/model discovery API, active provider kind or OpenRouter route. Eighteen native wire proposals preserve source normalization under strict intent/response limits, while target account remains UNKNOWN/routable:false and source platform credentials absent. This is not an admitted account endpoint, native streaming/tools/current API certification or full compatibility. Actual model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay remain integration prerequisites. See [contract](../contracts/cloudflare-nonroutable-chat.md).
+## Zhipu console namespace source facet (#1098 / THE-107)
+
+The pure codec changes no public chat/model discovery API, active registry kind, OpenRouter route or existing1054 admitted endpoint consumer. Both console origins are source proposals with credential namespace UNKNOWN/routable:false; native string-history/stop/stream:false and strict response tests do not establish native vision/stream/tools/current key compatibility. Complete model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay and real console binding remain integration prerequisites. No full compatibility/live claim; see [contract](../contracts/zhipu-console-text.md).
+
+The provider-local Rime WAV codec (#1100) is an offline protocol proposal, not an OpenRouter public speech API or integrated route. It requires explicit native speaker/English/WAV fields and preserves both static literals, ZERO catalog models, unknown key binding and inactive destinations. Supplied PCM16/container checks prove no provider quality/current validity; actual auth/IAM/approval/health/quota/audit/accounting/invocation remains uncomposed. See [contract](../contracts/rime-wav-speech.md); no new compatibility claim.
+
+## Offline owned OpenCode baseline (#1035 / THE-51)
+
+The explicit offline gate measures actual OpenCode 1.18.5 text streaming against the authenticated owned gateway on both bases with fixed-host direct OpenAI and singleton OpenRouter fixtures, real reservations and mandatory usage/audit. Its 24 cases preserve Default Deny and model/transport/final-provider Deny, and withhold successful client completion after mandatory audit failure without replay. OpenCode's configured model listing performs no HTTP discovery; separate authenticated harness GET models checks the exact visible alias without admission. No runtime capability or API behavior is expanded; owned tools/images/signed Gemini, interactive cancellation/retry variants, automatic discovery, other versions and deployed/live/full #116 acceptance remain open. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
+
 ## Installed owned routing evidence (#1037 / THE-53)
 
 The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
@@ -1405,6 +1418,19 @@ The opt-in owned gateway now composes the existing function declarations, tool-c
 
 Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the authenticated owned gateway over both local HTTP bases for explicitly approved text/function nonstream and streaming profiles. Deterministic direct OpenAI and singleton OpenRouter fixtures cover text delivery, client-side function execution and call/result continuations with separate authenticated admissions and per-request usage. Additional actual-client cases verify authentication, Default Deny, model/transport/final-provider Deny, quota and capability/expiry denial before contact, mandatory audit barriers, post-response expiry/malformed output without replay, cancellation retaining unknown usage and fresh continuation authorization. Client retries are disabled and client fetches are origin bounded; upstream responses are injected without network access. This is offline pinned-consumer evidence, not OpenCode certification, other providers/versions/options, installed PostgreSQL, distributed or live operational acceptance, nor complete #116. No runtime or default activation changes. See [plan](plans/1032-owned-ai-sdk.md).
 
+## Offline Google inline audio subset (#1082 / THE-99)
+
+The six exact historical REST audio source identities require explicit voice/rate/profile and strict single-candidate/audio-only framing. Synthetic tests must verify bounded canonical inline PCM-to-WAV and supplied WAV byte preservation, no guessed rate, malformed/ambiguous intent and resource denials, duplicate raw JSON, absent-versus-zero usage and zero fetch. These pure codecs do not establish native Live/current model validity, sound quality, billing, invocation, authority, public API/discovery or full OpenRouter/provider/runtime parity. See [plan](plans/1082-google-inline-audio.md) and [contract](../contracts/source-google-inline-audio.md).
+
+## Decision source choice/noul codec (#1075)
+
+Pure HALX/AISense wire/data parsing creates no OpenRouter chat or /decisions HTTP endpoint and claims no complete client compatibility. Source protocol metadata and judgment labels never bypass model/provider IAM, limits, audit or usage; mandatory actual admission/accounting integration remains absent/safety-held. See [contract](../contracts/source-decision-choice-noul.md); all remaining source decision/provider/media facets stay open.
+
+## Source search JSON codecs (1060)
+
+Provider-local source evidence and three pure search codecs do not expose an external search API, proxy result links, register endpoints or expand OpenRouter-compatible gateway support. Source engine/credential flags, fixed endpoint metadata and parser fingerprints never grant routing or satisfy held approval/accounting integration. Unknown usage, unmeasured billing, unsupported native/richer facets and the remaining family/media/decision backlog remain explicit. See [contract](../contracts/source-search-json-protocol.md) and [plan](plans/1060-source-search-codecs.md).
+
+Result URLs require explicit nonempty HTTP(S) authority before URL parsing; authority-less and raw-backslash normalization or userinfo markers reject. Valid encoded path/query data remains unchanged and unfetched. This parser correction adds no route authorization, DNS/HTTP work or transport SSRF guarantee; the evidence helper and helper-only downstream code are unchanged.
 
 ## Offline Brave/SerpSearch GET subset (#1066 / THE-91)
 
