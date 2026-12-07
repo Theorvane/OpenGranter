@@ -80,3 +80,9 @@
 - Merge verified main `62551d9f37fe6be483a9d19db850e1b37bb5bedf` into published `28071e01ffb4e6673d1164564efc15c1446c374a`, retaining both parents for non-force publication. The incoming Speechify protocol commit merges without conflicts; the #1040 source/tests/fixtures and dependencies remain unchanged.
 - Published head28071e01 passed its standard Node 22.23.2 full check: 11,318 tests, 11,286 pass, zero fail/cancelled and32 existing skips, with planning and pinned compatibility gates passing. That receipt is preserved separately and is not transferred as exact-head validation to this successor.
 - This local successor receives focused offline checks only pending a full-suite slot. THE-61, THE-60 and runtime authority/activation holds remain unchanged; no publication, provider request, protected data or held-work change is authorized.
+
+## Reconciliation after PR #1069 (2026-12-07)
+
+- Merge verified main `0e3eb24389758daa12ebca83ec9a74761f9f8cde` into published `7f5f3f45fd0ede6910a415f9fd835fd05bbc7dff`, retaining non-force ancestry. Incoming Linkup source codec merges without conflicts; #1040 source/tests/fixtures and dependencies remain unchanged.
+- Published7f5f3f45 passed its stock Node22 full check with11,329 tests:11,297pass, zero fail/cancelled and32existing skips. Preserve that prior receipt separately; this successor receives its own assigned standard offline full check before any guarded publication.
+- THE-61, THE-60 and runtime authority/activation holds remain unchanged; no provider request, protected data, approval or merge is authorized by this reconciliation.
