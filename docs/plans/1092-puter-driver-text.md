@@ -52,3 +52,10 @@
 - Run focused offline Puter, canonical decision-helper, GET/JSON search codec tests, TypeScript, scoped Biome, planning and pinned-schema checks. No full suite is authorized until a coordinator slot is assigned; previous c8b1d2fe full-green evidence is historical and not transferred to the new candidate. No publication, remote writes, new production behavior or authority changes.
 
 - Focused refresh validation passed on Node v22.23.2: 58/58 tests, zero failures/cancellations/skips; strict service/UI typecheck; scoped Biome (six files, no fixes); planning/link/contract/fixture scan; all six pinned schema checks. Five original implementation/helper/test/fixture SHA256 values remain unchanged. Receipts use `/tmp/ogpm-1093-refresh-` prefixes. Full check remains explicitly not run for this candidate pending a slot.
+
+## Local refresh onto main 62551d9f
+
+- Preserve full-green local `4260b701b1d1836be7e41558b47c48bfe0960eca` and published `c8b1d2febce6c013f40651f97652d9e4f2d32657` ancestry while merging verified main `62551d9f37fe6be483a9d19db850e1b37bb5bedf`. The only new main commit captures Speechify audio envelopes (#1063); merge is conflict-free. Prior full-green evidence applies to 4260b701 only.
+- Keep Puter production, helper, fixture and test bytes unchanged. Run focused offline Puter/decision/Speechify tests and supporting strict type, scoped Biome, planning and pinned-schema checks. Full suite is withheld because the slot belongs to #1042; no publication or remote writes are authorized.
+
+- Node v22.23.2 focused refresh checks passed: 39/39 tests with no failure/cancellation/skip, strict service/UI typecheck, scoped Biome (six files/no fixes), planning/link/contract/fixture scanning and all six pinned schemas. Five original Puter/helper/test/fixture SHA256 values still match. Receipts: `/tmp/ogpm-1093-r625-` prefix. Full check remains not run for the refreshed candidate; no new production change or TDD claim.
