@@ -1422,9 +1422,15 @@ The opt-in owned gateway now composes the existing function declarations, tool-c
 
 Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the authenticated owned gateway over both local HTTP bases for explicitly approved text/function nonstream and streaming profiles. Deterministic direct OpenAI and singleton OpenRouter fixtures cover text delivery, client-side function execution and call/result continuations with separate authenticated admissions and per-request usage. Additional actual-client cases verify authentication, Default Deny, model/transport/final-provider Deny, quota and capability/expiry denial before contact, mandatory audit barriers, post-response expiry/malformed output without replay, cancellation retaining unknown usage and fresh continuation authorization. Client retries are disabled and client fetches are origin bounded; upstream responses are injected without network access. This is offline pinned-consumer evidence, not OpenCode certification, other providers/versions/options, installed PostgreSQL, distributed or live operational acceptance, nor complete #116. No runtime or default activation changes. See [plan](plans/1032-owned-ai-sdk.md).
 
+
+## Offline Cohere text subset (#1064 / THE-90)
+
+The provider-local historical Cohere compatibility/v1 codec adds no public chat API, stream or tool support. Source literal/model framing and strict text/usage projections are synthetic offline conformance only; required model/transport/final-provider IAM, limits, audit, real accounting/cancellation and runtime admission remain separate held integration. Unsupported multimodal/tool/schema stripping is denied, missing usage stays unknown, and no current upstream or complete OpenRouter compatibility claim is made. See [contract](../contracts/source-cohere-text-protocol.md).
+
 ## Keenable search source codec (#1070)
 
 This separate pure search codec is not an OpenRouter chat route or complete client compatibility. Explicit anonymous/keyed source metadata and unfetched results grant no capability, key assignment or IAM/limits/audit/usage exception; the real invoker and mandatory admission/accounting integration remain absent and safety-held. See [contract](../contracts/source-keenable-search-protocol.md); full THE55 remains incomplete.
+
 ## Offline Linkup result/answer subset (#1068 / THE-92)
 
 The pure Linkup codec adds no public search/chat endpoint or gateway capability. Explicit requested mode selects native results versus sourced-answer data without switching based on metadata; source-disabled credential52/NULL selection and unknown answer final-provider scope remain non-executable. All links are unfetched data and usage/cost unknown; no IAM/admission/audit/accounting/cancellation/transport integration or complete compatibility is implied. See [contract](../contracts/source-linkup-search-protocol.md).
