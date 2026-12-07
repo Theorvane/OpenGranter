@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import { createSsoUsageClient } from '../src/management/usage-client.ts';
 import { createSsoUsageExportClient } from '../src/management/usage-export-client.ts';
 import { createUsageReview } from '../src/management/usage-review.ts';
@@ -30,7 +30,7 @@ test('owned HTTP request-scoped usage clients preserve SQL isolation, opaque pag
       return db.query(sql, [...params]);
     },
   };
-  const runtime = await startPostgresSsoManagementGateway({
+  const runtime = await startPostgresSsoCanonicalReviewGateway({
     ...jwt.config,
     host: '127.0.0.1',
     port: 0,
