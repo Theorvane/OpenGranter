@@ -54,14 +54,14 @@ function page(audit = false, more = false) {
         kind: 'models-listed',
         requestId: 'req',
         principalId: 'human',
-        credentialId: 'cred',
-        policyVersions: [],
-        details: { count: 1, prompt: 'PRIVATE' },
+        credentialId: 'fixture-credential',
+        policyVersions: [{ id: 'fixture-policy', version: 'v7' }],
+        details: { count: 0, prompt: 'PRIVATE' },
       }
     : buildUsageRecord({
         principalId: 'human',
-        credentialId: 'cred',
-        policyVersions: [],
+        credentialId: 'fixture-credential',
+        policyVersions: [{ id: 'fixture-policy', version: 'v7' }],
         requestId: 'req',
         attemptId: 'a',
         occurredAt: 100,
@@ -119,6 +119,10 @@ test('history mount connects actual clients to filters, tabs and exact usage met
   await tick();
   assert.match(text(root), /9007199254740993.0000000001 USD/);
   assert.match(text(root), /Reported cost: Unknown/);
+  assert.doesNotMatch(
+    text(root),
+    /Credential ID|Policy versions|fixture-credential|fixture-policy/,
+  );
   assert.match(text(root), /Possible duplicate/);
   assert.match(text(root), /Usage: missing/);
   assert.equal(
@@ -139,10 +143,21 @@ test('history mount connects actual clients to filters, tabs and exact usage met
   click(root, 'Audit');
   await tick();
   assert.match(text(root), /models-listed/);
+  assert.equal(
+    nodes(root).some((node) => node.textContent === 'Filter audit by this model'),
+    false,
+  );
   assert.equal(nodes(root).filter((n) => n.tag === 'details').length, 1);
   assert.match(text(root), /Event ID/);
-  assert.match(text(root), /Credential ID/);
-  assert.match(text(root), /count/);
+  assert.doesNotMatch(
+    text(root),
+    /Credential ID|Policy versions|fixture-credential|fixture-policy/,
+  );
+  assert.match(text(root), /Count 0/);
+  assert.equal(
+    nodes(root).some((node) => node.tag === 'pre'),
+    false,
+  );
   assert.doesNotMatch(text(root), /PRIVATE/);
   input(root, 'Request ID', 'req');
   click(root, 'Apply filters');
@@ -428,7 +443,7 @@ test('reentrant download disposal cannot restore private DOM or error', async ()
   assert.equal(root.children.length, 0);
 });
 
-test('audit details expose projected metadata only, with policy versions and no second fetch', async () => {
+test('audit details show only listed scalar fields without additional requests', async () => {
   const root = new Element();
   let calls = 0;
   const app = mountHistoryWorkspace(
@@ -459,16 +474,17 @@ test('audit details expose projected metadata only, with policy versions and no 
   assert.ok(detail);
   assert.equal(detail.attributes.open, undefined);
   assert.match(text(detail), /Event ID.*1/);
-  assert.match(text(detail), /policy-a.*v3/);
-  assert.match(text(detail), /"count": 1/);
-  assert.doesNotMatch(text(detail), /PRIVATE|prompt|authorization/);
+  assert.match(text(detail), /Count 0/);
+  assert.match(text(detail), /Possibly billed Unknown/);
+  assert.doesNotMatch(text(detail), /PRIVATE|prompt|authorization|policy-a|fixture-credential/);
   assert.equal(calls, 2);
   click(root, 'Usage');
   assert.equal(nodes(root).filter((n) => n.tag === 'details').length, 0);
   click(root, 'Audit');
-  assert.doesNotMatch(text(root), /policy-a/);
+  assert.doesNotMatch(text(root), /Event ID/);
   await tick();
-  assert.match(text(root), /policy-a/);
+  assert.match(text(root), /Event ID/);
+  assert.doesNotMatch(text(root), /policy-a/);
   app.dispose();
   assert.equal(root.children.length, 0);
 });
@@ -486,7 +502,7 @@ for (const status of [401, 403, 503])
     click(root, 'Audit');
     await tick();
     assert.equal(nodes(root).filter((n) => n.tag === 'details').length, 1);
-    assert.match(text(root), /No policy versions recorded/);
+    assert.match(text(root), /Count 0/);
     const old = nodes(root).find((n) => n.textContent === 'Apply filters')?.listeners.click;
     fail = true;
     click(root, 'Apply filters');
@@ -504,6 +520,50 @@ test('standalone audit renderer never stringifies raw or unsupported metadata', 
   const root = new Element();
   const valid = ((await page(true).json()) as { data: AuditHistoryEvent[] }).data[0];
   assert.ok(valid);
+  const interrupted = renderAuditRecord(root, {
+    ...valid,
+    kind: 'stream-interrupted',
+    details: {
+      routeVersion: 'r1',
+      modelAlias: 'chat',
+      outcome: 'failed',
+      upstreamCompleted: false,
+    },
+  }) as Element;
+  assert.match(text(interrupted), /Upstream completed false/);
+  assert.doesNotMatch(text(interrupted), /does not confirm/);
+  const attempt = {
+    routeVersion: 'r1',
+    modelAlias: 'chat',
+    upstreamModelId: 'recorded-model',
+    candidateIds: ['hidden-candidate'],
+    authorizedProviderSlugs: ['hidden-provider'],
+    outcome: 'failed',
+  };
+  const possiblyBilled = renderAuditRecord(root, {
+    ...valid,
+    kind: 'delegated-attempt',
+    details: { ...attempt, possiblyBilled: true },
+  }) as Element;
+  assert.match(text(possiblyBilled), /Recorded upstream target recorded-model/);
+  assert.match(text(possiblyBilled), /does not confirm which model served the request/);
+  assert.match(text(possiblyBilled), /does not confirm a charge/);
+  assert.doesNotMatch(text(possiblyBilled), /hidden-candidate|hidden-provider/);
+  const noBillingFlag = renderAuditRecord(root, {
+    ...valid,
+    kind: 'delegated-attempt',
+    details: { ...attempt, possiblyBilled: false },
+  }) as Element;
+  assert.match(text(noBillingFlag), /Possibly billed false/);
+  assert.doesNotMatch(text(noBillingFlag), /does not confirm a charge/);
+  const selection = renderAuditRecord(root, {
+    ...valid,
+    kind: 'selection-started',
+    details: { routeVersion: 'r1', modelAlias: 'chat', eligibleCandidateIds: ['hidden-candidate'] },
+  }) as Element;
+  assert.match(text(selection), /Event ID/);
+
+  assert.doesNotMatch(text(selection), /hidden-candidate/);
   for (const row of [
     { ...valid, eventId: '<script>PRIVATE</script>' },
     { ...valid, kind: 'unknown', details: { token: 'PRIVATE' } },
@@ -722,6 +782,107 @@ test('returning to a pending tab coalesces its read and active-tab clicks do not
     const count = paths.length;
     click(root, 'Audit');
     assert.equal(paths.length, count);
+  } finally {
+    app.dispose();
+  }
+});
+
+test('Audit row filters reload exact applied scope and retire detached actions', async () => {
+  const root = new Element();
+  const queries: URLSearchParams[] = [];
+  const app = mountHistoryWorkspace(
+    root,
+    async (path) => {
+      if (!path.includes('/audit?')) return page();
+      queries.push(new URL(path, 'http://localhost').searchParams);
+      const response = (await page(true).json()) as { data: AuditHistoryEvent[] };
+      response.data = response.data.map((row) => ({
+        ...row,
+        kind: 'request-denied',
+        details: { reason: 'unknown-model', modelAlias: 'a-model' },
+      }));
+      return Response.json(response);
+    },
+    downloads(),
+  );
+  try {
+    await tick();
+    click(root, 'Audit');
+    await tick();
+    input(root, 'Request ID', 'req');
+    input(root, 'From (UTC or Unix ms, inclusive)', '10');
+    click(root, 'Apply filters');
+    await tick();
+    const detached = nodes(root).find(
+      (node) => node.textContent === 'Filter audit by this principal',
+    )?.listeners.click;
+    assert.ok(detached);
+    input(root, 'Request ID', 'unapplied');
+    click(root, 'Filter audit by this model');
+    await tick();
+    assert.equal(queries.at(-1)?.get('model'), 'a-model');
+    assert.equal(queries.at(-1)?.get('request_id'), 'req');
+    assert.equal(queries.at(-1)?.get('from_ms'), '10');
+    assert.equal(queries.at(-1)?.has('cursor'), false);
+    const count = queries.length;
+    detached();
+    assert.equal(queries.length, count);
+    click(root, 'Filter audit by this principal');
+    await tick();
+    assert.equal(queries.at(-1)?.get('principal_id'), 'human');
+    assert.equal(queries.at(-1)?.get('model'), 'a-model');
+  } finally {
+    app.dispose();
+  }
+});
+
+test('Audit metadata CSV uses a fresh applied page and excludes other metadata', async () => {
+  const root = new Element();
+  const download = downloads();
+  const paths: string[] = [];
+  let deny = false;
+  const app = mountHistoryWorkspace(
+    root,
+    async (path) => {
+      paths.push(path);
+      if (!path.includes('/audit?')) return page();
+      if (deny) return new Response(null, { status: 403 });
+      const response = (await page(true).json()) as { data: AuditHistoryEvent[] };
+      response.data = response.data.map((row) => ({
+        ...row,
+        kind: 'request-denied',
+        details: { reason: 'unknown-model', modelAlias: 'a-model' },
+      }));
+      return Response.json(response);
+    },
+    download,
+  );
+  try {
+    await tick();
+    click(root, 'Audit');
+    await tick();
+    input(root, 'Request ID', 'req');
+    click(root, 'Apply filters');
+    await tick();
+    const applied = paths.at(-1);
+    const requestCount = paths.length;
+    input(root, 'Request ID', 'draft');
+    click(root, 'Download Audit metadata CSV');
+    await tick();
+    assert.equal(paths.length, requestCount + 1);
+    assert.equal(paths.at(-1), applied);
+    assert.deepEqual(download.saved, [
+      [
+        'audit',
+        '"event_id","time_utc","kind","request_id","principal_id","model"\r\n' +
+          '"1","1970-01-01T00:00:00.100Z","request-denied","req","human","a-model"\r\n',
+      ],
+    ]);
+    deny = true;
+    click(root, 'Download Audit metadata CSV');
+    await tick();
+    assert.equal(download.saved.length, 1);
+    assert.equal(download.disposed, 1);
   } finally {
     app.dispose();
   }
