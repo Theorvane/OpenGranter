@@ -1443,6 +1443,10 @@ Provider-local source evidence and three pure search codecs do not expose an ext
 
 Result URLs require explicit nonempty HTTP(S) authority before URL parsing; authority-less and raw-backslash normalization or userinfo markers reject. Valid encoded path/query data remains unchanged and unfetched. This parser correction adds no route authorization, DNS/HTTP work or transport SSRF guarantee; the evidence helper and helper-only downstream code are unchanged.
 
+## FreeLLMAPI migration limitation (#1040 / THE-55)
+
+The offline preservation boundary retains all 68 credential identities and unsupported modalities/custom origins without activation. Its bounded opt-in Google nonstream text adapter reuses existing direct normalization behind the owned IAM/eligibility/reservation/audit/usage controls; it does not widen OpenRouter request/response, streaming, tool or external-client support. Source aliases remain unresolved and destination aliases are explicit administrator bindings. Direct nonstream cancellation/deadline now covers response-body parsing, with unknown usage and no replay after response start. [Source-derived synthetic conformance tests](../test/freellmapi-google-text.test.ts) and [inventory reconciliation](../test/freellmapi-migration.test.ts) are offline only; full FreeLLMAPI parity and complete OpenRouter compatibility remain open. See [contract](../contracts/freellmapi-migration.md).
+
 ## Offline Brave/SerpSearch GET subset (#1066 / THE-91)
 
 Pure historical GET framing/parser coverage adds no external search/chat endpoint or compatible stream/tool changes. Source target/query/header metadata and result links never grant routing approval, credential selection or URL following; mandatory IAM/limits/audit/accounting/cancellation remain held integration. Synthetic conformance includes exact percentencoding and response bounds, generated-rank provenance, unknown usage and no fetch. Full provider/search/OpenRouter compatibility and live validity remain unestablished. See [contract](../contracts/source-search-get-protocol.md).

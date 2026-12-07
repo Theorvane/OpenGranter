@@ -1727,3 +1727,7 @@ A dedicated canonical CSV client follows the cursor against captured filters wit
 
 
 The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. Guidance about target identity and possible billing is derived from those same projected fields. The canonical history API and CSV serializers keep their existing projections.
+
+## FreeLLMAPI offline migration boundary (#1040 / THE-55)
+
+The sanitized matrix reconciler preserves metadata without resolving secrets or creating routes. A separate opt-in Google text invocation port binds credential-row-7/models-2 to the fixed official Google origin, exact gemini-2.5-flash and independently configured destination alias/credential reference. Source-enabled or unspecified scope grants no IAM, capability, health, quota or monetary authority. Existing owned execution retains those gates and mandatory attempt usage/audit/no replay. The shared direct nonstream invoker observes cancellation and its transport deadline through response-body parsing. Authority/bootstrap composition remains separate; no production wiring is supplied. See [contract](../contracts/freellmapi-migration.md); full provider/modalities/custom-origin parity remains unresolved.
