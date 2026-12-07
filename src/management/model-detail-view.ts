@@ -3,9 +3,10 @@ import type { CatalogElement } from './catalog-view.ts';
 
 /** Already-decoded publication only. No calculations, HTML, URLs or authority. */
 export function renderPublishedModelDetails(root: CatalogElement, model: CatalogModel) {
-  const element = (tag: string, text?: string) => {
+  const element = (tag: string, text?: string, className?: string) => {
     const node = root.ownerDocument.createElement(tag);
     if (text !== undefined) node.textContent = text;
+    if (className !== undefined) node.setAttribute('class', className);
     return node;
   };
   const scalar = (value: string | number | null | undefined) =>
@@ -37,19 +38,29 @@ export function renderPublishedModelDetails(root: CatalogElement, model: Catalog
     ['Prompt base price (USD/token)', scalar(model.pricing?.prompt)],
     ['Completion base price (USD/token)', scalar(model.pricing?.completion)],
   ];
-  const details = element('dl');
+  const card = element('div', undefined, 'og-card');
+  const details = element('dl', undefined, 'og-meta-grid');
   for (const [label, text] of rows) {
+    const pair = element('div', undefined, 'og-meta-pair');
+    const term = element('dt', label, 'og-meta-term');
     const value = element('dd', text);
-    // Use the fixed shell stylesheet; inline styles are blocked by its CSP.
-    if (label === 'Description') value.setAttribute('class', 'management-model-description');
-    details.append(element('dt', label), value);
+    // Preserve exact class for Description so strict CSP & existing tests pass.
+    value.setAttribute(
+      'class',
+      label === 'Description' ? 'management-model-description' : 'og-meta-value',
+    );
+    pair.append(term, value);
+    details.append(pair);
   }
-  return [
+  const notices = element('div', undefined, 'og-banner og-banner-neutral');
+  notices.append(
     element(
       'p',
       'Published metadata only; not effective routing limits or guaranteed capabilities.',
+      'og-muted',
     ),
-    element('p', 'Published base prices only; not estimated or billed request costs.'),
-    details,
-  ];
+    element('p', 'Published base prices only; not estimated or billed request costs.', 'og-muted'),
+  );
+  card.append(notices, details);
+  return [card];
 }
