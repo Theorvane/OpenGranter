@@ -1418,6 +1418,10 @@ The opt-in owned gateway now composes the existing function declarations, tool-c
 
 Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the authenticated owned gateway over both local HTTP bases for explicitly approved text/function nonstream and streaming profiles. Deterministic direct OpenAI and singleton OpenRouter fixtures cover text delivery, client-side function execution and call/result continuations with separate authenticated admissions and per-request usage. Additional actual-client cases verify authentication, Default Deny, model/transport/final-provider Deny, quota and capability/expiry denial before contact, mandatory audit barriers, post-response expiry/malformed output without replay, cancellation retaining unknown usage and fresh continuation authorization. Client retries are disabled and client fetches are origin bounded; upstream responses are injected without network access. This is offline pinned-consumer evidence, not OpenCode certification, other providers/versions/options, installed PostgreSQL, distributed or live operational acceptance, nor complete #116. No runtime or default activation changes. See [plan](plans/1032-owned-ai-sdk.md).
 
+## Parallel REST/MCP search fixture codec (#1071)
+
+Pure bounded search/MCP fixture parsing is not an OpenRouter chat route, actual network stream or complete external-client compatibility. Source mode/session/URL metadata and data fingerprints never waive IAM, limits, health, approval, audit or usage safeguards; actual invoker/accounting/credential authority remain absent and safety-held. See [contract](../contracts/source-parallel-search-protocol.md); full THE55 remains active.
+
 
 ## Offline Cohere text subset (#1064 / THE-90)
 
