@@ -73,3 +73,10 @@
 - Run focused offline Puter, decision-helper, FreeLLMAPI migration/Google-text tests and supporting strict type, scoped Biome, planning and pinned-schema checks. No full slot yet (#1072 owns it), no publication or remote writes. Previous full-green evidence and approval belong to their historical head and cannot transfer to this candidate.
 
 - Node v22.23.2 focused checks passed: 64/64 tests with zero failure/cancellation/skip, strict service/UI typecheck, scoped Biome eight files/no fixes, planning/link/contract/fixture scanning and all six pinned schemas. Five original Puter/helper/test/fixture SHA256 values remain unchanged. Receipts use `/tmp/ogpm-1093-r089-` prefix. Full check and refreshed-head independent review remain pending assigned gates.
+
+## Refresh onto main 4dad194d
+
+- Conflict-free merge of verified main `4dad194dc289d07197604b6e680430bc12cc308d` into published `4898be1f10014543241076275f7cafcf33f6d4b1`, preserving non-force ancestry. Main drift is only #1072 explicit Keenable search modes; preserve offline Puter scope and all canonical bytes.
+- Run focused Puter/decision-helper/Keenable synthetic tests, then one stock offline Node22 full check in the assigned exclusive slot on the committed exact candidate. Publish only after green plus fresh actor/main/OPEN/old-head/sole-writer/ancestry guards. Stop on failure or drift. Previous approval does not transfer; no merge, approval, live/provider or held work.
+
+- Focused Node v22.23.2 refresh tests passed 39/39 with zero failure/cancellation/skip and all five original SHA256 pins unchanged (`/tmp/ogpm-1093-r4dad-focused.log`). Full-check result and publication guard receipts will be retained separately under the same prefix for the exact committed candidate; no full-green claim before completion.
