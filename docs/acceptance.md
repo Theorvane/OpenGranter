@@ -2208,6 +2208,10 @@ Real authenticated local HTTP on both bases must preserve declarations, call/res
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
 
+## HALX/AISense choice/noul source codec (#1075)
+
+Four exact proposed source rows53–56 preserve all9decision identities/NULLkeys/flags, source wire transforms and complete original JSON intent within explicit bounds. Raw duplicate decoded names, malformed/oversize/deep JSON and native model/answer/type/range/extra mismatches deny; confidence/usage absence stays distinct from zero, with no fabricated calibration or money. See [contract](../contracts/source-decision-choice-noul.md): judgment DATA never authenticates IAM/admission, and score/extraction/richer protocols plus actual invocation/accounting/held bridge remain unsupported, not completed parity.
+
 ## Source search JSON protocol increment (1060)
 
 - Exact57-row source evidence and both namespaces preserve all flags/NULL/empty/metadata distinctions, separate8-model/9-credential search accounting and unsupported source gaps without granting routes or selecting credentials.
