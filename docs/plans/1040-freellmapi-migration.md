@@ -74,3 +74,9 @@
 - Published head `1608d1ed600fe587902c0c5f257c0970facc9f21` is retained as a parent while merging verified main `a0c9c75fce7bb7d87d691cf13a1fefc8ffe04741`. Two append-only conflicts in acceptance and compatibility documentation preserve both inactive slices. The new main commit adds only the already-merged #1066 search GET codecs; no provider wiring or shared direct-chat change is introduced by this reconciliation.
 - Before this new main merge, the exclusive standard Node 22.23.2 full check on unchanged published head passed: 11,304 tests, 11,272 pass, zero fail/cancelled and 32 existing skips; planning and all pinned compatibility gates passed. This supersedes the full-validation blocker while preserving the earlier failed concurrent-run receipt separately.
 - This successor receives focused offline checks only until a full-suite slot is assigned. No full green or exact-head approval is transferred to this new candidate, and no publication, live/provider data, activation or authority expansion is authorized by this reconciliation.
+
+## Reconciliation after PR #1063 (2026-12-07)
+
+- Merge verified main `62551d9f37fe6be483a9d19db850e1b37bb5bedf` into published `28071e01ffb4e6673d1164564efc15c1446c374a`, retaining both parents for non-force publication. The incoming Speechify protocol commit merges without conflicts; the #1040 source/tests/fixtures and dependencies remain unchanged.
+- Published head28071e01 passed its standard Node 22.23.2 full check: 11,318 tests, 11,286 pass, zero fail/cancelled and32 existing skips, with planning and pinned compatibility gates passing. That receipt is preserved separately and is not transferred as exact-head validation to this successor.
+- This local successor receives focused offline checks only pending a full-suite slot. THE-61, THE-60 and runtime authority/activation holds remain unchanged; no publication, provider request, protected data or held-work change is authorized.
