@@ -5,6 +5,7 @@ import {
   RESERVATIONS_015,
   validateOwnedStorageSchema,
 } from './owned-storage-schema.ts';
+import { PROTECTED_IMPORT_017, validateProtectedImportSchema } from './protected-import-schema.ts';
 
 export interface MigrationSource {
   readonly version: string;
@@ -115,6 +116,9 @@ export async function applyPostgresMigrations(
   const bridge = prepared[15]?.checksum === OWNED_BRIDGE_016;
   if ((owned015 && prepared[15] && !bridge) || (bridge && !owned015))
     throw new InvalidMigrationSet();
+  const inventory = prepared[16]?.checksum === PROTECTED_IMPORT_017;
+  if ((bridge && prepared[16] && !inventory) || (inventory && !bridge))
+    throw new InvalidMigrationSet();
   let history: { version: string; checksum: string }[];
   try {
     history = await connection.transaction(async (tx) => {
@@ -143,6 +147,13 @@ export async function applyPostgresMigrations(
   if (bridge && history.length >= 16) {
     try {
       await connection.transaction((tx) => validateOwnedStorageSchema(tx, 'both'));
+    } catch {
+      throw new MigrationUnavailable();
+    }
+  }
+  if (inventory && history.length >= 17) {
+    try {
+      await connection.transaction(validateProtectedImportSchema);
     } catch {
       throw new MigrationUnavailable();
     }
@@ -179,6 +190,7 @@ export async function applyPostgresMigrations(
         }
         await tx.exec(source.sql);
         if (bridge && source.version === '016') await validateOwnedStorageSchema(tx, 'both');
+        if (inventory && source.version === '017') await validateProtectedImportSchema(tx);
         const result = await tx.query(
           'INSERT INTO schema_migrations (version, checksum, applied_at_ms) VALUES ($1, $2, $3) RETURNING version',
           [source.version, source.checksum, appliedAt],
