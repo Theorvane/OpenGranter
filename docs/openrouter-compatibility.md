@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Offline ElectronHub WAV speech (#1094 / THE-105)
+
+The three-row pure speech codec and reusable bounded PCM16 inspector change no public chat/model discovery API or OpenRouter route. Explicit voice/WAV bodies, strict supplied byte containers and zero-contact resource/intent tests are protocol evidence only; rate/channel output guards do not guarantee a native response, and MP3/richer formats remain unsupported. Actual model/transport/final-provider IAM, Default Deny, limits, audit/accounting/no replay remain integration prerequisites. No live/native quality/current validity or complete compatibility claim; see [contract](../contracts/electronhub-wav-speech.md).
+
 ## Offline Mistral/Typhoon transcription (#1090 / THE-103)
 
 The pure six-row WAV multipart codec changes no public chat/model discovery API or OpenRouter route. Actual entity parseback, native option denials and strict supplied response tests are offline protocol evidence, not installed audio endpoint or external-client certification. Model/transport/final-provider IAM, Default Deny, limits, mandatory per-attempt audit/accounting and no replay remain required integration controls. No network, richer format, live validity or full parity claim; see [contract](../contracts/mistral-typhoon-wav-transcription.md).

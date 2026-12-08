@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Offline ElectronHub WAV and public PCM16 utility (#1094 / THE-105)
+
+Verify three exact native speech bodies with explicit WAV/voice and no invented output rate/channel fields. Through public utility/codec boundaries test complete RIFF/chunk order/duplicate/padding/fmt/alignment/rate/channel/overflow bounds, canonical byte preservation, UTF8 versus UTF16/input-wire/response-encoded-projection caps, unsupported formats/default aliases, immutable/forged contexts and zero contact. Preserve all16 audio/all68 credential rows and Cloudflare4/5/6 gaps. Mathematical byte-format evidence establishes no quality, current provider validity, monetary usage, IAM/approval/health/audit/accounting/cancellation or full runtime parity; see [contract](../contracts/electronhub-wav-speech.md). Supplied-view extent comes from intrinsic typed-array slots, and size limits are enforced before copying, without invoking caller getters; shadowed, subclass, proxy, shared and detached inputs are tested. The projection budget is preflighted before base64 materialization.
+
 ## Offline Mistral/Typhoon WAV facets (#1090 / THE-103)
 
 Verify six exact native entities with actual offline FormData parseback and original binary bytes: Mistral file/model/optional caller language-temperature versus Typhoon file/model only. Deny incompatible intent, malformed WAV, injected filename/boundary/MIME, whole-entity/file/metadata overflows, forged contexts and malformed/duplicate/partial native responses; observe unknown usage without cost estimates. Preserve all15 transcription source rows and68 inactive credential namespaces, explicitly leaving Cloudflare35/36/37 unsupported. This is no runtime IAM, health, approval, audit/accounting, cancellation, provider validity or full transcription acceptance; see [contract](../contracts/mistral-typhoon-wav-transcription.md).
