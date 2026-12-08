@@ -24,6 +24,10 @@ VERBATIM same-path source-media-evidence.ts SHA2564dcca989f91b4da3d8a1bb04d131ae
 
 Private context identity and hashes constrain codec data substitution only, never authenticate HMAC, IAM, capability or admission. There is no network/DNS/credentials/refresolver/invoker/retry/actual cancellation/reservation/mandatory audit/accounting, approved route, health/quota or runtime provider acceptance. Backend bridge/importer017 safety hold is not edited or bypassed. Full model/transport/final-provider Default Deny and real execution/accounting remain prerequisites. No activation/live/merge/deploy or fullTHE55 completion. Rollback removes the unintegrated facet/utility.
 
+## Supplied byte and projection bounds
+
+The decoder determines a supplied view's real extent from the intrinsic %TypedArray% `byteLength`/`byteOffset`/`buffer` slots and the backing `ArrayBuffer` length. It never uses caller-visible properties. It enforces the response, output and encoded caps before it copies a bounded snapshot. Shadowed metadata, subclass accessors and iterators are never invoked. Proxy, DataView, non-byte, shared, prototype-only and detached inputs are rejected. The complete projection size, made of metadata JSON plus the exact canonical base64 length, is checked before base64 is materialized, and an exact final projection check is kept.
+
 ## Reconciliation with main
 
 Both shared provider files now arrive from main with unchanged bytes, so this PR no longer adds them. `bounded-pcm16-wave.ts` (blob `1580eb3f`, SHA256 `d98ad382e0e1ebd34fb3189dcffaac6938cc1e9961efe1be7221a24573e1795d`) was authored here in commit `a7e67c0332baf2072cff6292a463a8f0356ca4f4` and landed on main verbatim through the Rime facet (#1101). `source-media-evidence.ts` (blob `a5656885`, SHA256 `4dcca989...e823`) landed through #1061. Those reviews cover their own facets only; this facet's helper tests, contract and adapter still need their own review, and no approval transfers in either direction.

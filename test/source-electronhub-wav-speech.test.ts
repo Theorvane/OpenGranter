@@ -290,6 +290,135 @@ test('encoded audio, response bytes and complete projection caps reject without 
   assert.throws(() => decodeElectronHubWavSpeechResponse(tiny, bytes), InvalidElectronHubWavSpeech);
 });
 
+test('intrinsic typed-array extent is validated before copying, ignoring forged metadata', () => {
+  const make = (b: Partial<typeof bounds>, o: Partial<typeof output> = {}) =>
+    captureElectronHubWavSpeechRequest(
+      evidence,
+      { ...profile(), output: { ...output, ...o }, bounds: { ...bounds, ...b } },
+      body(),
+    );
+  let lengthReads = 0,
+    copies = 0;
+  const large = new Uint8Array(1024 * 1024);
+  Object.defineProperty(large, 'byteLength', { value: 1 });
+  Object.defineProperty(large, 'length', {
+    get() {
+      lengthReads++;
+      return 1;
+    },
+  });
+  const originalFrom = Buffer.from;
+  Buffer.from = function (...args: unknown[]) {
+    copies++;
+    return (originalFrom as (...a: unknown[]) => Buffer).apply(Buffer, args);
+  } as typeof Buffer.from;
+  try {
+    assert.throws(
+      () => decodeElectronHubWavSpeechResponse(make({}), large),
+      InvalidElectronHubWavSpeech,
+    );
+  } finally {
+    Buffer.from = originalFrom;
+  }
+  assert.equal(lengthReads, 0);
+  assert.equal(copies, 0);
+  const forged = wave();
+  Object.defineProperty(forged, 'byteLength', { value: 50 });
+  assert.throws(
+    () =>
+      decodeElectronHubWavSpeechResponse(make({ maxResponseBytes: 51 }, { maxBytes: 51 }), forged),
+    InvalidElectronHubWavSpeech,
+  );
+  assert.throws(
+    () => decodeElectronHubWavSpeechResponse(make({}, { maxBytes: 51 }), forged),
+    InvalidElectronHubWavSpeech,
+  );
+  assert.throws(
+    () => decodeElectronHubWavSpeechResponse(make({ maxEncodedAudioBytes: 71 }), forged),
+    InvalidElectronHubWavSpeech,
+  );
+  assert.deepEqual(
+    Buffer.from(
+      decodeElectronHubWavSpeechResponse(make({ maxResponseBytes: 52 }, { maxBytes: 52 }), forged)
+        .audioBase64,
+      'base64',
+    ),
+    wave(),
+  );
+  const backing = Buffer.alloc(60);
+  wave().copy(backing, 4);
+  const view = new Uint8Array(backing.buffer, backing.byteOffset + 4, 52);
+  assert.deepEqual(
+    Buffer.from(decodeElectronHubWavSpeechResponse(make({}), view).audioBase64, 'base64'),
+    wave(),
+  );
+});
+
+test('supplied typed-array snapshots never evaluate shadowed properties, subclass accessors or iterators', () => {
+  let calls = 0;
+  class Supplied extends Uint8Array {}
+  const supplied = new Supplied(wave());
+  for (const key of ['byteLength', 'length', 'byteOffset', 'buffer', Symbol.iterator])
+    Object.defineProperty(supplied, key, {
+      get() {
+        calls++;
+        throw new Error('Synthetic accessor must not execute');
+      },
+    });
+  const c = captureElectronHubWavSpeechRequest(evidence, profile(), body());
+  const result = decodeElectronHubWavSpeechResponse(c, supplied);
+  assert.equal(calls, 0);
+  assert.deepEqual(Buffer.from(result.audioBase64, 'base64'), wave());
+  supplied.fill(0);
+  assert.deepEqual(Buffer.from(result.audioBase64, 'base64'), wave());
+  for (const invalid of [
+    new Proxy(wave(), {}),
+    new DataView(wave().buffer),
+    new Uint16Array(26),
+    new Uint8Array(new SharedArrayBuffer(52)),
+    Object.create(Uint8Array.prototype),
+  ])
+    assert.throws(
+      () => decodeElectronHubWavSpeechResponse(c, invalid as Uint8Array),
+      InvalidElectronHubWavSpeech,
+    );
+  const detached = wave();
+  structuredClone(detached.buffer, { transfer: [detached.buffer] });
+  assert.throws(() => decodeElectronHubWavSpeechResponse(c, detached), InvalidElectronHubWavSpeech);
+});
+
+test('projection byte budget is preflighted before base64 materialization at exact boundaries', () => {
+  const make = (maxProjectionBytes: number) =>
+    captureElectronHubWavSpeechRequest(
+      evidence,
+      { ...profile(), bounds: { ...bounds, maxProjectionBytes } },
+      body(),
+    );
+  const projected = Buffer.byteLength(
+    JSON.stringify(decodeElectronHubWavSpeechResponse(make(8192), wave())),
+  );
+  assert.equal(
+    Buffer.byteLength(JSON.stringify(decodeElectronHubWavSpeechResponse(make(projected), wave()))),
+    projected,
+  );
+  const original = Buffer.prototype.toString;
+  let encoded = 0;
+  Buffer.prototype.toString = function (...args: Parameters<typeof original>) {
+    if (args[0] === 'base64') encoded++;
+    return original.apply(this, args);
+  };
+  try {
+    for (const budget of [1, projected - 1])
+      assert.throws(
+        () => decodeElectronHubWavSpeechResponse(make(budget), wave()),
+        InvalidElectronHubWavSpeech,
+      );
+    assert.equal(encoded, 0);
+  } finally {
+    Buffer.prototype.toString = original;
+  }
+});
+
 test('profile and input snapshots, private response context and supplied bytes remain isolated', () => {
   const p = profile(),
     input = body(),

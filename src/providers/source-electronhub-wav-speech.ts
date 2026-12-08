@@ -199,6 +199,37 @@ export function captureElectronHubWavSpeechRequest(
     return fail();
   }
 }
+const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype);
+const byteLengthGetter = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'byteLength')?.get;
+const byteOffsetGetter = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'byteOffset')?.get;
+const bufferGetter = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'buffer')?.get;
+const backingLengthGetter = Object.getOwnPropertyDescriptor(
+  ArrayBuffer.prototype,
+  'byteLength',
+)?.get;
+/** Intrinsic-slot extent and bounded copy; caller shadow properties, accessors and iterators never run. */
+function boundedByteSnapshot(input: Uint8Array, maxBytes: number, maxEncoded: number): Buffer {
+  if (!(input instanceof Uint8Array)) return fail();
+  const length: unknown = byteLengthGetter?.call(input);
+  const offset: unknown = byteOffsetGetter?.call(input);
+  const backing: unknown = bufferGetter?.call(input);
+  const backingLength: unknown = backingLengthGetter?.call(backing);
+  if (
+    typeof length !== 'number' ||
+    !Number.isSafeInteger(length) ||
+    length <= 0 ||
+    length > maxBytes ||
+    4 * Math.ceil(length / 3) > maxEncoded ||
+    typeof offset !== 'number' ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    typeof backingLength !== 'number' ||
+    !Number.isSafeInteger(offset + length) ||
+    offset + length > backingLength
+  )
+    return fail();
+  return Buffer.from(new Uint8Array(backing as ArrayBuffer, offset, length));
+}
 export interface ElectronHubWavSpeechResponse {
   readonly kind: 'electronhub-wav-observation';
   readonly sourceId: ElectronHubAudioSourceId;
@@ -224,25 +255,20 @@ export function decodeElectronHubWavSpeechResponse(
     if (!state) return fail();
     const p = state.profile,
       b = p.bounds;
-    if (
-      !(input instanceof Uint8Array) ||
-      input.byteLength > b.maxResponseBytes ||
-      input.byteLength > p.output.maxBytes
-    )
-      return fail();
-    const encodedSize = 4 * Math.ceil(input.byteLength / 3);
-    if (!Number.isSafeInteger(encodedSize) || encodedSize > b.maxEncodedAudioBytes) return fail();
-    const bytes = Buffer.from(input),
-      wave = inspectBoundedPcm16Wave(bytes, p.output),
-      audioBase64 = bytes.toString('base64');
-    if (Buffer.byteLength(audioBase64) !== encodedSize) return fail();
-    const result: ElectronHubWavSpeechResponse = {
+    const bytes = boundedByteSnapshot(
+        input,
+        Math.min(b.maxResponseBytes, p.output.maxBytes),
+        b.maxEncodedAudioBytes,
+      ),
+      encodedSize = 4 * Math.ceil(bytes.length / 3),
+      wave = inspectBoundedPcm16Wave(bytes, p.output);
+    const metadata: ElectronHubWavSpeechResponse = {
       kind: 'electronhub-wav-observation',
       sourceId: state.sourceId,
       sourceModelId: state.sourceModelId,
       modelIdentity: 'request-bound-not-returned',
       finalInferenceProvider: 'unknown-unapproved',
-      audioBase64,
+      audioBase64: '',
       contentType: 'audio/wav',
       wave,
       usage: 'unknown',
@@ -251,6 +277,13 @@ export function decodeElectronHubWavSpeechResponse(
       completion: 'not-established',
       providerByteProvenance: 'not-established',
     };
+    // Canonical base64 is ASCII without JSON escapes, so the complete projection
+    // size is known exactly before the encoded string is allocated.
+    if (Buffer.byteLength(JSON.stringify(metadata)) + encodedSize > b.maxProjectionBytes)
+      return fail();
+    const audioBase64 = bytes.toString('base64');
+    if (Buffer.byteLength(audioBase64) !== encodedSize) return fail();
+    const result: ElectronHubWavSpeechResponse = { ...metadata, audioBase64 };
     if (Buffer.byteLength(JSON.stringify(result)) > b.maxProjectionBytes) return fail();
     return freeze(result);
   } catch {
