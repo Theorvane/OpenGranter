@@ -20,7 +20,19 @@ function discardResponse(response: Response | undefined): void {
 export function createNodeRequestServer(
   handle: (request: Request) => Promise<Response>,
   errorResponse?: () => Response,
+  privateBoundary?: {
+    /** Opt-in fixed HTTPS origin, supplied by trusted dedicated ingress composition. */
+    readonly origin: string;
+    /** Recheck buffered private authority immediately before socket commitment. */
+    readonly beforeCommit: (response: Response) => boolean;
+  },
 ): Server {
+  const privateOrigin = privateBoundary ? new URL(privateBoundary.origin) : undefined;
+  if (
+    privateOrigin &&
+    (privateOrigin.protocol !== 'https:' || privateOrigin.origin !== privateBoundary?.origin)
+  )
+    throw new Error('Invalid private HTTP origin');
   return createServer(async (incoming, outgoing) => {
     const cancellation = new AbortController();
     const abort = () => cancellation.abort();
@@ -46,7 +58,19 @@ export function createNodeRequestServer(
         if (name && value !== undefined) headers.append(name, value);
       }
       const method = incoming.method ?? 'GET';
-      const request = new Request(`http://localhost${path}`, {
+      if (
+        privateOrigin &&
+        (headers.get('host') !== privateOrigin.host ||
+          headers.has('forwarded') ||
+          [...headers.keys()].some((name) => name.startsWith('x-forwarded-')) ||
+          path.startsWith('//') ||
+          path.includes('\\') ||
+          new URL(privateOrigin.origin + path).pathname +
+            new URL(privateOrigin.origin + path).search !==
+            path)
+      )
+        throw new Error('Invalid private HTTP request');
+      const request = new Request(`${privateOrigin?.origin ?? 'http://localhost'}${path}`, {
         method,
         headers,
         signal: cancellation.signal,
@@ -63,6 +87,15 @@ export function createNodeRequestServer(
       } as RequestInit & { duplex?: 'half' });
       const response = await handle(request);
       normalResponse = response;
+      // Only this opt-in private composition buffers: existing streaming callers are unchanged.
+      const privateBody = privateBoundary ? await response.arrayBuffer() : undefined;
+      if (
+        privateBoundary &&
+        (!privateBody ||
+          privateBody.byteLength > 1048576 ||
+          !privateBoundary.beforeCommit(response))
+      )
+        throw new Error('Private response unavailable');
       // A rejected management upload must not destroy its response socket.
       // Do not drain unbounded input or reuse a connection with unread bytes.
       if (managementRequest && !incoming.readableEnded) outgoing.shouldKeepAlive = false;
@@ -79,11 +112,15 @@ export function createNodeRequestServer(
       });
       outgoing.statusCode = response.status;
       response.headers.forEach((value, name) => {
-        outgoing.setHeader(name, value);
+        if (!privateBoundary || name !== 'set-cookie') outgoing.setHeader(name, value);
       });
+      if (privateBoundary && response.headers.has('set-cookie'))
+        outgoing.setHeader('set-cookie', response.headers.getSetCookie());
       if (discoveryRequest || managementRequest) outgoing.setHeader('cache-control', 'no-store');
       if (managementRequest) outgoing.setHeader('x-content-type-options', 'nosniff');
-      if (response.body) {
+      if (privateBody) {
+        outgoing.end(Buffer.from(privateBody));
+      } else if (response.body) {
         await pipeline(Readable.fromWeb(response.body), outgoing);
       } else {
         outgoing.end();

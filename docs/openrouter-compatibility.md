@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Opt-in synthetic private staging BFF (#1126)
+
+The separate cookie-authenticated principal/model read bridge changes no public chat/model-discovery API, provider adapter or production trust. Existing model/final-provider IAM and mandatory catalog audit remain authoritative. The Node adapter's fixed-origin, buffered/cookie mode is explicit opt-in; its existing public streaming path is unchanged. No new external-client compatibility claim is made; six pinned schema checks and existing regressions remain required. See [contract](../contracts/private-staging-bff.md).
+
 ## Offline ElectronHub WAV speech (#1094 / THE-105)
 
 The three-row pure speech codec and reusable bounded PCM16 inspector change no public chat/model discovery API or OpenRouter route. Explicit voice/WAV bodies, strict supplied byte containers and zero-contact resource/intent tests are protocol evidence only; rate/channel output guards do not guarantee a native response, and MP3/richer formats remain unsupported. Actual model/transport/final-provider IAM, Default Deny, limits, audit/accounting/no replay remain integration prerequisites. No live/native quality/current validity or complete compatibility claim; see [contract](../contracts/electronhub-wav-speech.md).

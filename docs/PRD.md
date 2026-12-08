@@ -1676,3 +1676,6 @@ Audit offers a separate six-column metadata download for the current page. It us
 ## Retry an unavailable model lookup (#784)
 
 The Models catalog can retry a temporarily unavailable list or the same model detail. The retry uses a fresh request under the current grant, and controls from earlier renders are disabled.
+# Isolated synthetic staging login (#1126)
+
+An explicitly selected private staging composition may connect a synthetic supported OIDC issuer to read-only current-principal and model views under the [private staging contract](../contracts/private-staging-bff.md). It adds no production identity trust, permission, provider operation or default runtime activation. Real private HTTPS browser acceptance and issuer configuration remain required before reporting browser login as delivered; offline fixtures alone are insufficient.
