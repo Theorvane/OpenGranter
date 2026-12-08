@@ -1,0 +1,5 @@
+# Exact source evidence, synthetic WAV data
+
+rows.json.txt is VERBATIM57-row sanitized scalar evidence SHA2567b0179355f85f92476b23e4bab2025c32fead2162144ed14bf4f6496c80a65ec. credential-rows.json.txt is VERBATIM family inventory0dd204061bd9b975cf556b9137a123b0ce3ef55e146decbfc471cfa060b5d0ab with68 opaque credential rows/63 platforms/six customs, all inactive. Sourcecd65d648 flags/NULL keys/empty scopes/omitted metadata are not approval or credential assignment. All16 audio IDs are preserved, with three Cloudflare rows explicit gaps.
+
+Author hash-matched exact public media.ts d1c39823 and electronhub.ts40fc1683 original/export manifests; MIT retained. Producer protected-credential scan statements remain producer evidence; no protected bytes are read to repeat a scan. Tests generate small explicit PCM16 WAV containers in memory, not provider recordings or actual speech-quality/completion evidence. Expected output rate/channels do not appear in the native request and are not provider guarantees. Ancillary chunk payloads are uninterpreted; no playback/transcode/network occurs.

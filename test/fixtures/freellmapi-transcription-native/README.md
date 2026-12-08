@@ -1,0 +1,5 @@
+# Exact sanitized source data, synthetic test bytes
+
+rows.json.txt is VERBATIM57-row scalar evidence SHA2567b0179355f85f92476b23e4bab2025c32fead2162144ed14bf4f6496c80a65ec, sourcecd65d648. All57 rows (including all15 transcription IDs) preserve original scalars/NULL refs/INTEGER flags/empty scopes/metadata omissions. credential-rows.json.txt is VERBATIM family inventory SHA2560dd204061bd9b975cf556b9137a123b0ce3ef55e146decbfc471cfa060b5d0ab with68 opaque credential rows/63 platforms/six custom identities, all inactive. Same-platform relationships are not key assignments. No private settings/URLs/credential values are included.
+
+The author matched exact sanitized public media.ts original/export SHA256d1c39823b37f3b21d8c7917e7981397d5f961300bac2cbcb5d00ebff02881f5f to supplied provenance. MIT retained. Producer protected-credential scan statements remain producer-only; the author never read protected bytes to repeat a scan. WAV bytes and native JSON in tests are generated synthetic protocol cases, not provider recordings, speech quality evidence or current model validity. Richer formats and remaining Cloudflare facets are not coerced into this codec.

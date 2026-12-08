@@ -20,7 +20,7 @@ function edit(root: Element, label: string, value: string) {
 }
 const requestId = 'req:A+1/@x';
 const empty = () => Response.json({ object: 'list', data: [], has_more: false, next_cursor: null });
-function usage() {
+function usage(nextCursor: string | null = null, occurredAt = 100) {
   return Response.json({
     object: 'list',
     data: [
@@ -29,8 +29,8 @@ function usage() {
         credentialId: 'cred',
         policyVersions: [],
         requestId,
-        attemptId: 'attempt',
-        occurredAt: 100,
+        attemptId: occurredAt === 100 ? 'attempt' : 'older-attempt',
+        occurredAt,
         modelAlias: 'chat',
         routeKind: 'managed',
         upstreamModelId: 'upstream',
@@ -41,11 +41,11 @@ function usage() {
         possibleDuplicate: false,
       }),
     ],
-    has_more: false,
-    next_cursor: null,
+    has_more: nextCursor !== null,
+    next_cursor: nextCursor,
   });
 }
-function fixture(status = 200) {
+function fixture(status = 200, usageCursor: string | null = null) {
   const root = new Element();
   const paths: string[] = [];
   let resolve: ((response: Response) => void) | undefined;
@@ -64,7 +64,8 @@ function fixture(status = 200) {
         });
       }
       const query = new URL(path, 'https://local.invalid');
-      if (query.pathname.endsWith('/usage')) return usage();
+      if (query.pathname.endsWith('/usage'))
+        return query.searchParams.has('cursor') ? usage(null, 99) : usage(usageCursor);
       if (!query.searchParams.has('request_id')) return empty();
       signal = init.signal ?? undefined;
       if (status === 0)
@@ -287,4 +288,39 @@ test('retired Usage investigation controls remain inert after refresh, tab chang
   refreshed.listeners.click?.();
   await tick();
   assert.equal(f.paths.length, count);
+});
+
+test('Back to usage rereads the prior cursor and scope, retains drafts, and cancels Audit CSV', async (t) => {
+  const cursor = Buffer.from(JSON.stringify([100, 'attempt'])).toString('base64url');
+  const f = fixture(200, cursor);
+  t.after(() => {
+    f.app.dispose();
+    f.releaseCsv();
+  });
+  await tick();
+  edit(f.root, 'Model', 'chat');
+  click(f.root, 'Apply filters');
+  await tick();
+  click(f.root, 'Next page');
+  await tick();
+  const original = f.paths.at(-1);
+  assert.ok(original);
+  assert.equal(new URL(original, 'https://local.invalid').searchParams.get('cursor'), cursor);
+  edit(f.root, 'Model', 'unsaved-model');
+  click(f.root, 'View audit for this request');
+  await tick();
+  click(f.root, 'Download current page CSV');
+  await tick();
+  click(f.root, 'Back to usage');
+  assert.equal(f.csvSignal()?.aborted, true);
+  assert.match(text(f.root), /Loading history/);
+  f.releaseCsv();
+  await tick();
+  assert.equal(f.paths.at(-1), original);
+  assert.equal(
+    nodes(f.root).find((node) => node.attributes['aria-label'] === 'Model')?.value,
+    'unsaved-model',
+  );
+  assert.equal(f.saves(), 0);
+  assert.doesNotMatch(text(f.root), /Access denied|PRIVATE/);
 });
