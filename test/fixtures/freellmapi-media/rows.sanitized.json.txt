@@ -1,0 +1,1554 @@
+{
+  "format": "deployment347-media-source-evidence-v1",
+  "sourceRevision": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "rows": [
+    {
+      "sourceId": "1",
+      "rowRef": "media-row-1",
+      "modality": "image",
+      "platform": "cloudflare",
+      "model_id": "@cf/black-forest-labs/flux-1-schnell",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 203,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "2",
+      "rowRef": "media-row-2",
+      "modality": "image",
+      "platform": "cloudflare",
+      "model_id": "@cf/black-forest-labs/flux-2-klein-9b",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 205,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "3",
+      "rowRef": "media-row-3",
+      "modality": "image",
+      "platform": "cloudflare",
+      "model_id": "@cf/black-forest-labs/flux-2-klein-4b",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 206,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "4",
+      "rowRef": "media-row-4",
+      "modality": "audio",
+      "platform": "cloudflare",
+      "model_id": "@cf/deepgram/aura-1",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 212,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "5",
+      "rowRef": "media-row-5",
+      "modality": "audio",
+      "platform": "cloudflare",
+      "model_id": "@cf/deepgram/aura-2-en",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 212,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "6",
+      "rowRef": "media-row-6",
+      "modality": "audio",
+      "platform": "cloudflare",
+      "model_id": "@cf/deepgram/aura-2-es",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 212,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "7",
+      "rowRef": "media-row-7",
+      "modality": "audio",
+      "platform": "google",
+      "model_id": "gemini-2.5-flash-preview-tts",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 214,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "8",
+      "rowRef": "media-row-8",
+      "modality": "audio",
+      "platform": "google",
+      "model_id": "gemini-3.1-flash-tts-preview",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 213,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "9",
+      "rowRef": "media-row-9",
+      "modality": "image",
+      "platform": "cloudflare",
+      "model_id": "@cf/black-forest-labs/flux-2-dev",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 209,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "10",
+      "rowRef": "media-row-10",
+      "modality": "image",
+      "platform": "cloudflare",
+      "model_id": "@cf/leonardo/lucid-origin",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 210,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "11",
+      "rowRef": "media-row-11",
+      "modality": "image",
+      "platform": "cloudflare",
+      "model_id": "@cf/leonardo/phoenix-1.0",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 211,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "12",
+      "rowRef": "media-row-12",
+      "modality": "audio",
+      "platform": "speechify",
+      "model_id": "simba-3.2",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "13",
+      "rowRef": "media-row-13",
+      "modality": "audio",
+      "platform": "speechify",
+      "model_id": "simba-3.0",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "14",
+      "rowRef": "media-row-14",
+      "modality": "audio",
+      "platform": "google",
+      "model_id": "gemini-3.8-live",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 49,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "15",
+      "rowRef": "media-row-15",
+      "modality": "audio",
+      "platform": "google",
+      "model_id": "gemini-3.8-live-extended-thinking",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 49,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "16",
+      "rowRef": "media-row-16",
+      "modality": "audio",
+      "platform": "electronhub",
+      "model_id": "gemini-3.8-flash-tts",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "17",
+      "rowRef": "media-row-17",
+      "modality": "audio",
+      "platform": "electronhub",
+      "model_id": "gemini-3.8-flash-lite-tts",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "18",
+      "rowRef": "media-row-18",
+      "modality": "audio",
+      "platform": "electronhub",
+      "model_id": "humain-tts",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "19",
+      "rowRef": "media-row-19",
+      "modality": "audio",
+      "platform": "freeai",
+      "model_id": "kokoro",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "20",
+      "rowRef": "media-row-20",
+      "modality": "audio",
+      "platform": "google",
+      "model_id": "gemini-3.8-flash-tts",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "21",
+      "rowRef": "media-row-21",
+      "modality": "audio",
+      "platform": "google",
+      "model_id": "gemini-3.8-flash-lite-tts",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "22",
+      "rowRef": "media-row-22",
+      "modality": "image",
+      "platform": "pollinations",
+      "model_id": "sana",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 216,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "23",
+      "rowRef": "media-row-23",
+      "modality": "search",
+      "platform": "tavily",
+      "model_id": "tavily-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 0,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": true,
+          "answer": true,
+          "fullContent": false
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist",
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "24",
+      "rowRef": "media-row-24",
+      "modality": "search",
+      "platform": "exa",
+      "model_id": "exa-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 1,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": true,
+          "answer": false,
+          "fullContent": true
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "25",
+      "rowRef": "media-row-25",
+      "modality": "search",
+      "platform": "firecrawl",
+      "model_id": "firecrawl-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 2,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": true,
+          "answer": false,
+          "fullContent": true
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist",
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "26",
+      "rowRef": "media-row-26",
+      "modality": "search",
+      "platform": "linkup",
+      "model_id": "linkup-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 3,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": false,
+          "answer": true,
+          "fullContent": false
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "27",
+      "rowRef": "media-row-27",
+      "modality": "search",
+      "platform": "parallel",
+      "model_id": "parallel-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 4,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": false,
+          "answer": false,
+          "fullContent": false
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "28",
+      "rowRef": "media-row-28",
+      "modality": "search",
+      "platform": "serpsearch",
+      "model_id": "serpsearch-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 5,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": true,
+          "answer": false,
+          "fullContent": false
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist",
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "29",
+      "rowRef": "media-row-29",
+      "modality": "search",
+      "platform": "brave",
+      "model_id": "brave-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 6,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": true,
+          "answer": false,
+          "fullContent": false
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist",
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "30",
+      "rowRef": "media-row-30",
+      "modality": "decision",
+      "platform": "cloudflare",
+      "model_id": "@cf/cloudflare/clef-flash",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 0,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "contextWindow": 24576
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "31",
+      "rowRef": "media-row-31",
+      "modality": "decision",
+      "platform": "cloudflare",
+      "model_id": "@cf/cloudflare/clef",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 2,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "contextWindow": 65536
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "32",
+      "rowRef": "media-row-32",
+      "modality": "decision",
+      "platform": "cloudflare",
+      "model_id": "@cf/cloudflare/clef-omni",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 3,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "contextWindow": 65536
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "33",
+      "rowRef": "media-row-33",
+      "modality": "transcription",
+      "platform": "groq",
+      "model_id": "whisper-large-v3-turbo",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 0,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "34",
+      "rowRef": "media-row-34",
+      "modality": "transcription",
+      "platform": "groq",
+      "model_id": "whisper-large-v3",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 1,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "35",
+      "rowRef": "media-row-35",
+      "modality": "transcription",
+      "platform": "cloudflare",
+      "model_id": "@cf/openai/whisper-large-v3-turbo",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 2,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "subtitleFormats": [
+          "vtt"
+        ],
+        "requestStyle": "json"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "36",
+      "rowRef": "media-row-36",
+      "modality": "transcription",
+      "platform": "cloudflare",
+      "model_id": "@cf/openai/whisper",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 3,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "subtitleFormats": [
+          "vtt"
+        ],
+        "requestStyle": "binary"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "37",
+      "rowRef": "media-row-37",
+      "modality": "transcription",
+      "platform": "cloudflare",
+      "model_id": "@cf/deepgram/nova-3",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 4,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "binary"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "38",
+      "rowRef": "media-row-38",
+      "modality": "transcription",
+      "platform": "cohere",
+      "model_id": "cohere-transcribe-arabic-07-2026",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 6,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400,
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "39",
+      "rowRef": "media-row-39",
+      "modality": "transcription",
+      "platform": "mistral",
+      "model_id": "voxtral-mini-2602",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 7,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400,
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "40",
+      "rowRef": "media-row-40",
+      "modality": "transcription",
+      "platform": "ovh",
+      "model_id": "whisper-large-v3",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 8,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400,
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "41",
+      "rowRef": "media-row-41",
+      "modality": "transcription",
+      "platform": "ovh",
+      "model_id": "whisper-large-v3-turbo",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 9,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400,
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "42",
+      "rowRef": "media-row-42",
+      "modality": "transcription",
+      "platform": "typhoon",
+      "model_id": "typhoon-asr-realtime",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 10,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "43",
+      "rowRef": "media-row-43",
+      "modality": "transcription",
+      "platform": "typhoon",
+      "model_id": "typhoon-isan-asr-realtime",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 11,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "44",
+      "rowRef": "media-row-44",
+      "modality": "transcription",
+      "platform": "cohere",
+      "model_id": "cohere-transcribe-03-2026",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 6,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "maxBytes": 26214400,
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "45",
+      "rowRef": "media-row-45",
+      "modality": "transcription",
+      "platform": "mistral",
+      "model_id": "voxtral-mini-transcribe-3",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 7,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "46",
+      "rowRef": "media-row-46",
+      "modality": "transcription",
+      "platform": "mistral",
+      "model_id": "voxtral-small-transcribe-3",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 7,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "47",
+      "rowRef": "media-row-47",
+      "modality": "image",
+      "platform": "electronhub",
+      "model_id": "flux-2-flex",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "48",
+      "rowRef": "media-row-48",
+      "modality": "image",
+      "platform": "electronhub",
+      "model_id": "realvisxl-5.0",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "49",
+      "rowRef": "media-row-49",
+      "modality": "audio",
+      "platform": "speechify",
+      "model_id": "simba-3.5",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 50,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "null",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "50",
+      "rowRef": "media-row-50",
+      "modality": "decision",
+      "platform": "blockrun",
+      "model_id": "gpt-6-luna",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 10,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "51",
+      "rowRef": "media-row-51",
+      "modality": "transcription",
+      "platform": "typhoon",
+      "model_id": "typhoon-asr-edge",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 10,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "requestStyle": "multipart"
+      },
+      "withheldMetadataDescriptors": [],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "52",
+      "rowRef": "media-row-52",
+      "modality": "search",
+      "platform": "keenable",
+      "model_id": "keenable-search",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 7,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {
+        "features": {
+          "news": false,
+          "answer": false,
+          "fullContent": false
+        }
+      },
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/search.ts",
+        "server/src/lib/search-platforms.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "53",
+      "rowRef": "media-row-53",
+      "modality": "decision",
+      "platform": "halx",
+      "model_id": "THX-01",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 11,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "54",
+      "rowRef": "media-row-54",
+      "modality": "decision",
+      "platform": "aisense",
+      "model_id": "clef",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 12,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "55",
+      "rowRef": "media-row-55",
+      "modality": "decision",
+      "platform": "aisense",
+      "model_id": "nimble",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 13,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "56",
+      "rowRef": "media-row-56",
+      "modality": "decision",
+      "platform": "aisense",
+      "model_id": "tev1",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 14,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    },
+    {
+      "sourceId": "57",
+      "rowRef": "media-row-57",
+      "modality": "decision",
+      "platform": "cloudflare",
+      "model_id": "@cf/cloudflare/clairic",
+      "enabled": 1,
+      "enabledEncoding": "SQLite INTEGER; uncoerced source value",
+      "priority": 15,
+      "keyRef": null,
+      "endpointScope": {
+        "state": "empty",
+        "value": ""
+      },
+      "metadataSourceState": "json",
+      "publicMetadata": {},
+      "withheldMetadataDescriptors": [
+        "metadata field withheld: outside capability/format/parameter/maxinput/searchfeature allowlist"
+      ],
+      "sourceModules": [
+        "server/src/services/media.ts"
+      ],
+      "destinationRouteReady": false
+    }
+  ],
+  "searchAccounting": {
+    "modelCount": 8,
+    "credentialCount": 9,
+    "platforms": [
+      {
+        "platform": "tavily",
+        "models": [
+          {
+            "rowRef": "media-row-23",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-48",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "exa",
+        "models": [
+          {
+            "rowRef": "media-row-24",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-49",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "firecrawl",
+        "models": [
+          {
+            "rowRef": "media-row-25",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-50",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "linkup",
+        "models": [
+          {
+            "rowRef": "media-row-26",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-52",
+            "enabled": 0
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "parallel",
+        "models": [
+          {
+            "rowRef": "media-row-27",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-4",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "serpsearch",
+        "models": [
+          {
+            "rowRef": "media-row-28",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-56",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "keenable",
+        "models": [
+          {
+            "rowRef": "media-row-52",
+            "enabled": 1
+          }
+        ],
+        "credentials": [
+          {
+            "rowRef": "credential-row-13",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "brave",
+        "models": [
+          {
+            "rowRef": "media-row-29",
+            "enabled": 1
+          }
+        ],
+        "credentials": [],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "outcrawl",
+        "models": [],
+        "credentials": [
+          {
+            "rowRef": "credential-row-57",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      },
+      {
+        "platform": "tinyfish",
+        "models": [],
+        "credentials": [
+          {
+            "rowRef": "credential-row-54",
+            "enabled": 1
+          }
+        ],
+        "linkSemantics": "same-platform accounting only; null key_id does not establish an explicit row binding"
+      }
+    ]
+  }
+}

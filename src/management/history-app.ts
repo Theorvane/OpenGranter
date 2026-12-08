@@ -35,6 +35,7 @@ export function mountHistoryWorkspace(
   let disposed = false;
   let downloadDisposed = false;
   let active: Kind = 'usage';
+  let auditOpenedFromUsage = false;
   let generation = 0;
   const deliveryFailed: Record<Kind, boolean> = { usage: false, audit: false };
   // Preserve the exact target. Existing clients reject invalid history IDs
@@ -74,7 +75,22 @@ export function mountHistoryWorkspace(
     if (previous !== kind) workspace[previous].cancelExport();
     if (!available()) return false;
     active = kind;
+    if (kind === 'usage') auditOpenedFromUsage = false;
     return true;
+  }
+  function filterAuditRow(field: 'principalId' | 'model', value: string) {
+    filters.audit = { ...filters.audit, [field]: value };
+    drafts.audit.clear();
+    void workspace.audit.load(filters.audit);
+  }
+  function openHistory(kind: Kind) {
+    if (active === kind || !select(kind)) return;
+    const review = workspace[kind];
+    const state = review.snapshot().state;
+    // Recheck current authority before showing any previously visible page.
+    if (state === 'idle') void review.load(filters[kind]);
+    else if (['ready', 'empty', 'unavailable', 'cancelled'].includes(state)) void review.retry();
+    else render();
   }
   function element(tag: string, text?: string, className?: string) {
     const node = root.ownerDocument.createElement(tag);
@@ -98,6 +114,7 @@ export function mountHistoryWorkspace(
       [
         'Usage',
         'Audit',
+        'Back to usage',
         'Apply filters',
         'Discard filter edits',
         'Clear filters',
@@ -107,6 +124,7 @@ export function mountHistoryWorkspace(
         'Refresh current page',
         'Retry',
         'Download current page CSV',
+        'Download Audit metadata CSV',
         'Cancel CSV export',
       ].includes(text)
     )
@@ -118,9 +136,11 @@ export function mountHistoryWorkspace(
     });
     return node;
   }
-  async function exportCsv(kind: Kind) {
+  async function exportCsv(kind: Kind, format: 'server' | 'metadata' = 'server') {
     deliveryFailed[kind] = false;
-    const result = await workspace[kind].exportCsv();
+    const result = await (kind === 'audit'
+      ? workspace.audit.exportCsv(format)
+      : workspace.usage.exportCsv());
     if (!available() || result.state !== 'ready') return;
     let started = false;
     try {
@@ -159,13 +179,15 @@ export function mountHistoryWorkspace(
     }
     const snapshot = workspace.snapshot();
     if (snapshot.state !== 'active') {
+      auditOpenedFromUsage = false;
       drafts.usage.clear();
       drafts.audit.clear();
       filters.usage = {};
       filters.audit = {};
       releaseDownload();
       if (snapshot.state === 'disposed') root.replaceChildren();
-      else mountManagementBoundaryView(root, snapshot.state);
+      else
+        mountManagementBoundaryView(root, snapshot.state, active === 'audit' ? 'Audit' : undefined);
       return;
     }
     const kind = active;
@@ -181,7 +203,7 @@ export function mountHistoryWorkspace(
     const header = element('div', undefined, 'og-page-header');
     const headerCopy = element('div', undefined, 'og-page-header-copy');
     headerCopy.append(
-      element('h1', 'Usage and audit history', 'og-page-title'),
+      element('h1', kind === 'audit' ? 'Audit' : 'Usage and audit history', 'og-page-title'),
       element(
         'p',
         'Paginated authorized records from GET /management/v1/usage and /management/v1/audit with explicit applied-scope filters.',
@@ -193,17 +215,7 @@ export function mountHistoryWorkspace(
     for (const tab of ['usage', 'audit'] as const) {
       const node = button(
         tab === 'usage' ? 'Usage' : 'Audit',
-        () => {
-          if (active === tab) return;
-          if (!select(tab)) return;
-          const state = workspace[tab].snapshot().state;
-          // Read before rendering: never expose the old authorized page while
-          // fresh IAM is being checked, even for one synchronous render.
-          if (state === 'idle') void workspace[tab].load(filters[tab]);
-          else if (['ready', 'empty', 'unavailable', 'cancelled'].includes(state))
-            void workspace[tab].retry();
-          else render();
-        },
+        () => openHistory(tab),
         true,
         false,
         'og-segment',
@@ -213,6 +225,9 @@ export function mountHistoryWorkspace(
     }
     const headerActions = element('div', undefined, 'og-page-actions');
     headerActions.append(nav);
+    if (kind === 'audit' && auditOpenedFromUsage) {
+      headerActions.append(button('Back to usage', () => openHistory('usage')));
+    }
     header.append(headerCopy, headerActions);
     section.append(header);
 
@@ -265,6 +280,7 @@ export function mountHistoryWorkspace(
     }
     updateDraftStatus();
     function applyFilters() {
+      if (kind === 'audit') auditOpenedFromUsage = false;
       const input: {
         principalId?: string;
         model?: string;
@@ -305,6 +321,7 @@ export function mountHistoryWorkspace(
         render();
       }),
       button('Clear filters', () => {
+        if (kind === 'audit') auditOpenedFromUsage = false;
         // Explicit reset only; the existing review retires cursors and pending JSON/CSV.
         drafts[kind].clear();
         filters[kind] = {};
@@ -457,6 +474,7 @@ export function mountHistoryWorkspace(
             // Usage visibility never grants Audit authority. Intersect only
             // the destination applied scope, then perform a fresh read.
             if (!select('audit')) return;
+            auditOpenedFromUsage = true;
             filters.audit = { ...filters.audit, requestId: row.requestId };
             drafts.audit.clear();
             void workspace.audit.load(filters.audit);
@@ -493,6 +511,14 @@ export function mountHistoryWorkspace(
             void workspace.usage.load(filters.usage);
           }),
         );
+        pivot.append(
+          button('Filter audit by this principal', () =>
+            filterAuditRow('principalId', row.principalId),
+          ),
+        );
+        const model = row.details.modelAlias;
+        if (typeof model === 'string' && model.length > 0)
+          pivot.append(button('Filter audit by this model', () => filterAuditRow('model', model)));
         item.append(pivot);
         rows.append(item);
       }
@@ -550,15 +576,25 @@ export function mountHistoryWorkspace(
           'og-btn-primary',
         ),
       );
+    const exportReady =
+      (view.state === 'ready' || view.state === 'empty') && view.exportState !== 'loading';
     pager.append(
       button(
         'Download current page CSV',
         () => {
           void exportCsv(kind);
         },
-        (view.state === 'ready' || view.state === 'empty') && view.exportState !== 'loading',
+        exportReady,
       ),
     );
+    if (kind === 'audit')
+      pager.append(
+        button(
+          'Download Audit metadata CSV',
+          () => void exportCsv('audit', 'metadata'),
+          exportReady,
+        ),
+      );
     if (view.exportState === 'loading')
       pager.append(
         button('Cancel CSV export', () => {
@@ -601,6 +637,7 @@ export function mountHistoryWorkspace(
   render();
   void workspace.usage.load(filters.usage);
   return Object.freeze({
+    isAuditSelected: () => active === 'audit',
     dispose() {
       if (disposed) return;
       disposed = true;

@@ -1,6 +1,7 @@
 import type { CatalogRequest } from './catalog-client.ts';
 import type { CatalogElement } from './catalog-view.ts';
 import { issueManagementToken, validIssuance } from './token-issue-client.ts';
+import { parseUtcMilliseconds } from './utc-milliseconds-input.ts';
 
 /** Caller MUST dispose on logout, expiry, or identity change. Clearing is not revocation. */
 export function mountTokenIssuancePanel(
@@ -62,12 +63,14 @@ export function mountTokenIssuancePanel(
         expiry.value = '';
       };
       principalLabel.append(principal);
-      const expiryLabel = element('label', 'Expiry (Unix milliseconds, integer)', 'og-field');
+      const expiryLabel = element(
+        'label',
+        'Expiry (UTC ISO timestamp or integer Unix milliseconds)',
+        'og-field',
+      );
       const expiry = element('input');
       expiry.setAttribute('type', 'text');
-      expiry.setAttribute('inputmode', 'numeric');
       expiry.setAttribute('autocomplete', 'off');
-      expiry.setAttribute('maxlength', '16');
       expiryLabel.append(expiry);
       fields.append(principalLabel, expiryLabel);
       const actions = element('div', undefined, 'og-action-row');
@@ -77,10 +80,11 @@ export function mountTokenIssuancePanel(
           () => {
             if (!current()) return;
             const principalId = principal.value ?? '';
-            const rawExpiry = expiry.value ?? '';
-            const expiresAt = Number(rawExpiry);
-            if (!/^(?:0|[1-9][0-9]*)$/u.test(rawExpiry) || !validIssuance(principalId, expiresAt)) {
-              render('Enter a valid principal ID and integer expiry in Unix milliseconds.');
+            const expiresAt = parseUtcMilliseconds(expiry.value ?? '');
+            if (expiresAt === undefined || !validIssuance(principalId, expiresAt)) {
+              render(
+                'Enter a valid principal ID and expiry as an explicit UTC timestamp or integer Unix milliseconds.',
+              );
               return;
             }
             principal.value = '';
@@ -181,9 +185,13 @@ export function mountTokenIssuancePanel(
               'og-btn-primary',
             );
             const reviewCard = element('section', undefined, 'og-card');
+            const expiryDate = new Date(expiresAt);
+            const utcExpiry = Number.isFinite(expiryDate.getTime())
+              ? `UTC: ${expiryDate.toISOString()}; `
+              : '';
             const warning = element(
               'p',
-              `Confirm issuance for principal ID: ${principalId}; expiry (Unix milliseconds): ${expiresAt}. The bearer secret will be displayed once.`,
+              `Confirm issuance for principal ID: ${principalId}; ${utcExpiry}expiry (Unix milliseconds): ${expiresAt}. The bearer secret will be displayed once.`,
               'og-banner og-banner-warn',
             );
             warning.setAttribute('role', 'alert');

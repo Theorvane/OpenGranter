@@ -940,10 +940,19 @@ export interface DirectChatTransportResult {
 /** Invoke only a registered direct provider using the captured request scope. */
 export function createDirectChatInvoker(
   ports: DirectChatPorts,
-): (candidate: RouteCandidate, request: ChatRequest) => Promise<ChatCompletion> {
+): (
+  candidate: RouteCandidate,
+  request: ChatRequest,
+  cancellation?: AbortSignal,
+) => Promise<ChatCompletion> {
   const invoke = createDirectChatTransport(ports);
-  return async (candidate, request) => {
-    const { response, providerKind, clientModelAlias } = await invoke(candidate, request);
+  return async (candidate, request, cancellation) => {
+    const { response, providerKind, clientModelAlias, signal, timeout } = await invoke(
+      candidate,
+      request,
+      false,
+      cancellation,
+    );
     if (response.status === 429)
       fail(
         'rate-limit',
@@ -965,9 +974,11 @@ export function createDirectChatInvoker(
     if (!response.ok) fail('other', true, true, undefined, response.status);
     let body: unknown;
     try {
-      body = await response.json();
+      body = await waitForStreamOperation(response.json(), signal);
+      if (signal.aborted) fail(timeout.aborted ? 'timeout' : 'other', true, true);
     } catch {
-      fail('other', true, true);
+      void response.body?.cancel().catch(() => {});
+      fail(timeout.aborted ? 'timeout' : 'other', true, true);
     }
     try {
       const normalized = normalize(providerKind, body, clientModelAlias);

@@ -1,6 +1,6 @@
 # Explicit SSO operator bootstrap
 
-Select `scripts/sso-browser-bootstrap.ts` as the absolute `OPENGRANTER_BOOTSTRAP_MODULE` for `scripts/start-sso-browser.ts` only when explicitly approved. Existing `npm start` remains the proxy process and does not enable SSO/browser routes.
+Select `scripts/sso-browser-bootstrap.ts` as the absolute `OPENGRANTER_BOOTSTRAP_MODULE` for `scripts/start-sso-browser.ts` only when explicitly approved. Existing `npm start` remains the proxy process and does not enable SSO/browser routes. For Usage and Audit, use the public artifact on the dedicated canonical read-only review service. The management/browser bootstrap serves the Account, catalog, and token APIs.
 
 Required configuration:
 

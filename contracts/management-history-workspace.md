@@ -46,3 +46,15 @@ Same-tab renders preserve keyboard focus only on the same still-enabled action. 
 ## Reentrant cancellation teardown
 
 Existing cancelRead retires the pending revision before transport abort and rechecks revision/blocked state before publishing cancelled. Abort observers that dispose or start newer work own the resulting state; cancellation cannot overwrite them. Exact attempted scope remains available only for ordinary explicit retry in an active controller. No second cancellation API or automatic replay.
+
+## Audit row scope filters (#784)
+
+A visible Audit row can apply its exact principal or its projected model alias to a fresh Audit read. The action replaces only the selected applied dimension and preserves request, time, page size and the other applied dimension. It discards unapplied edits and resets pagination. Rows without an allowlisted model alias offer only the principal action. Existing server authorization and mandatory read audit apply to the new request. Detached actions are retired by the normal render lifecycle.
+
+## Audit current-page metadata CSV (#784)
+
+Audit offers a metadata download with the columns event_id, time_utc, kind, request_id, principal_id and model. It re-reads the exact applied page and cursor through the bounded authorized Audit JSON client, then uses the formula-safe CSV encoder. Missing UTC values and model aliases are empty. The canonical server CSV remains available as a separate action with its existing schema. Both download actions share cancellation, stale result suppression, and authority teardown. The new action excludes credential IDs, policy versions, and all details apart from the projected model alias.
+
+## Audit context at a locked boundary (#867)
+
+When Audit is selected, display Audit as the page heading during loading, temporary errors, and a terminal sign-out, denial or expiry. The shared authority teardown still removes all private rows, filters and controls before rendering the fixed boundary. A fresh grant starts at the normal Usage and Audit History view.

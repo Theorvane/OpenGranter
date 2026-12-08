@@ -24,10 +24,9 @@ export function renderUsageRecordDetails(root: CatalogElement, row: unknown): Ca
       ['Occurred at (UTC)', formatHistoryTimestamp(safe.occurredAt)],
       ['Occurred at (Unix ms)', String(safe.occurredAt)],
       ['Principal ID', safe.principalId],
-      ['Credential ID', safe.credentialId],
       ['Model alias', safe.modelAlias],
       ['Route kind', safe.routeKind],
-      ['Upstream model', safe.upstreamModelId],
+      ['Recorded upstream target', safe.upstreamModelId],
       ['Selected candidate', safe.selectedCandidateId ?? 'Unknown'],
       ['Actual inference provider', safe.actualInferenceProviderId ?? 'Unknown'],
       ['Outcome', safe.outcome],
@@ -50,19 +49,11 @@ export function renderUsageRecordDetails(root: CatalogElement, row: unknown): Ca
       pair.append(element('dt', label, 'og-meta-term'), element('dd', value, 'og-meta-value'));
       fields.append(pair);
     }
-    detail.append(fields, element('h3', 'Policy versions', 'og-meta-term'));
-    if (!safe.policyVersions.length)
-      detail.append(element('p', 'No policy versions recorded.', 'og-muted'));
-    else {
-      const policies = element('ul', undefined, 'og-record-list');
-      for (const policy of safe.policyVersions)
-        policies.append(element('li', `${policy.id} · ${policy.version}`, 'og-code'));
-      detail.append(policies);
-    }
     detail.append(
+      fields,
       element(
         'p',
-        'Recorded metadata only; not invoice reconciliation. Unknown values are not zero.',
+        'One recorded attempt. The recorded upstream target does not confirm which model served the request. Unknown values are not zero. Billing metadata does not reconcile invoices.',
         'og-muted',
       ),
     );

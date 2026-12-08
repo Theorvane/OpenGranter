@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import type { CatalogElement } from '../src/management/catalog-view.ts';
 import { mountSessionManagementOperations } from '../src/management/operations-session.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
@@ -38,13 +38,13 @@ async function fixture(installAudit = true, shell = false) {
       return db.query(sql, [...params]);
     },
   };
-  const runtime = await startPostgresSsoManagementGateway({
+  const runtime = await startPostgresSsoCanonicalReviewGateway({
     ...jwt.config,
     host: '127.0.0.1',
     port: 0,
     openConnection: () => client,
     newRequestId: () => 'account-read',
-    ...(shell ? { browserJavascript: '// public Account shell' } : {}),
+    ...(shell ? { javascript: '// public Account shell' } : {}),
   });
   if (installAudit)
     await db.exec(
@@ -183,9 +183,11 @@ test('audit record details use owned HTTP, fresh IAM and mandatory durable acces
     await waitFor(() => text(root).includes('historical-request'));
     const details = nodes(root).find((node) => node.tag === 'details');
     assert.ok(details);
-    assert.match(text(details), /historical-credential/);
-    assert.match(text(details), /old-policy.*v7/);
-    assert.match(text(details), /"count": 2/);
+    assert.doesNotMatch(
+      text(details),
+      /historical-credential|old-policy|Credential ID|Policy versions/,
+    );
+    assert.match(text(details), /Count 2/);
     assert.equal(paths.filter((path) => path.includes('/audit?')).length, 1);
     await f.db.exec('ALTER TABLE sso_audit_history_access_events RENAME TO paused_history_audit');
     click(root, 'Apply filters');

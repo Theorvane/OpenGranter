@@ -19,6 +19,9 @@ Shared domain language for the product that controls access to company-provided 
 **Configuration revision**:
 An immutable complete set of approved provider registrations and owned-route settings saved for review or publication.
 
+**Configuration draft**:
+An unsaved complete configuration prepared for a new immutable revision, including one copied from a saved revision for further review.
+
 **Configuration publication**:
 The explicit administrative selection of a saved configuration revision for future use; publication alone does not activate inference routing.
 
