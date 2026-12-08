@@ -1,0 +1,5 @@
+# Rime fixture provenance
+
+`credential-rows.json.txt` is the verbatim sanitized68-row/63-platform family inventory from MIT cd65d648, SHA256 `0dd204061bd9b975cf556b9137a123b0ce3ef55e146decbfc471cfa060b5d0ab`. Credential-row-38/sourceId38/rime is source enabled but destination inactive; source enabled is not permission or key health. Author separately inspected corrected785-model matrix SHA256 `9d4bd3504ca9a3a383bf8eb17ec59148800fe8b86a684797aa36b01fb11e4a1a`: ZERO Rime catalog rows, coda/mistv3 are static contract/admin proposals only.
+
+Public `services/media-rime.ts` original/export SHA256 `112bf7501bb023d1cb39d3ee5056d59f5f7fa868347f397963caf73261777c14` is attributed in contract/license. Producer-only credential scan evidence differs from author hash/schema checks; no protected credential bytes read. Synthetic PCM16 fixtures prove no provider acceptance/quality/completion/entitlement/current validity. Unmerged1095 same-path utility pin is asserted without inherited review/approval or changed dependency bytes.
