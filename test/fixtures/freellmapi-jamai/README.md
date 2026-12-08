@@ -1,0 +1,7 @@
+# Source-derived JamAI evidence
+
+evidence.json.txt SHA2566725a356f45f8922e94b1793c499e0cc560c0dc796e394a6629261d88547ba8e is a secret-free projection of the corrected source matrix SHA2569d4bd3504ca9a3a383bf8eb17ec59148800fe8b86a684797aa36b01fb11e4a1a and family inventory SHA2560dd204061bd9b975cf556b9137a123b0ce3ef55e146decbfc471cfa060b5d0ab. Source build is cd65d6485788dfc7828f06c1147cdea207b28322. The sanitized exact public jamai.ts original/export hash d1f2be33f46074c370f39b51e1a7b84d97fd1ffc6823821d4ac2a11b03beb1bf was independently matched by the author to its manifest. MIT attribution is retained in licenses/FreeLLMAPI-MIT.txt.
+
+Four chat source rows and all68 opaque credential namespaces/flags/custom identities are preserved; no credential values or private endpoint data are included. Source NULL keys are not assigned to same-platform credential-row-36. Embedding_models-47 is a cross-reference to THE-83, not another implementation. Source sourceEnabled flags do not grant routing.
+
+Request/response bodies in tests are explicitly synthetic, not recorded upstream fixtures. Disposable mock project/PAT components are generated only inside test memory and never written here or logged. Format success is not credential validity. Historical source literal/model scope is not current API availability, actual final-provider identity, pricing or permission. Producer secret-scan assertions remain producer evidence; this work never read protected credential bytes to repeat a scan.

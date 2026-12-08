@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Offline JamAI source facet (#1088 / THE-102)
+
+The unintegrated pure text codec and mock-only source formatter change no public chat/model discovery API or OpenRouter routing. Exact native model/history/stop, malformed response, unknown usage and bounded serialization tests are protocol evidence only. Tools, streaming and richer source modalities remain unsupported in this facet. Model/transport/final-provider IAM, Default Deny, limits, audit and usage remain mandatory integration prerequisites; no complete compatibility or live validity claim is made. See [contract](../contracts/freellmapi-jamai-text-format.md).
+
 ## Inactive Gemini 3.5 proposal (#1046 / THE-63)
 
 The separate item362 offline request preview is not an OpenRouter-compatible model registration or runtime adapter. Synthetic conformance cases reject unsupported caller intent rather than silently dropping deprecated sampling fields. Response/stream/tool/external-client certification, effective-version evidence, account/billing readiness and full model/transport/final-provider IAM integration remain required before any activation. See [contract](../contracts/gemini35-offline-candidate.md); historical source inventory is untouched.

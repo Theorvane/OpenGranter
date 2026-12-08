@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Offline JamAI source text and mock format (#1088 / THE-102)
+
+Verify four exact source models/NULL key scopes and all68 inactive credential rows without resolving credentials. Test source history/stop serialization, complete wire and UTF8/JSON/duplicate/model/choice/finish/usage bounds, context forgery and zero fetch. Invoke the isolated source-format function ONLY with generated disposable mocks; test component isolation, controls/separators/byte caps and failure diagnostics without printing values. Public captures contain header names only. No runtime IAM, approval, health, accounting, cancellation or provider validity is certified; see [contract](../contracts/freellmapi-jamai-text-format.md).
+
 ## Inactive Gemini 3.5 proposal (#1046 / THE-63)
 
 Synthetic offline cases verify fixed explicit model/origin, plain system/history conversion, supported thinking levels and rejection of sampling, final model turns, aliases and unsupported controls. No preview grants runtime authority or proves token count, whole-cost bounds, effective version or live response compatibility. Historical inventory remains unchanged/inactive; THE60/THE61 and full parity gaps remain open. See [contract](../contracts/gemini35-offline-candidate.md).
