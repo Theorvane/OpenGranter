@@ -1,0 +1,35 @@
+{
+  "kind": "synthetic-offline-silence-not-provider-recording",
+  "generator": "FFmpeg9.0.2",
+  "input": "lavfi anullsrc,16000Hz,0.25seconds; mono except native Vorbis stereo",
+  "runtimeDependency": false,
+  "inferenceCalls": 0,
+  "environmentNote": "libvorbis encoder unavailable; existing libopus and native experimental Vorbis used, no install",
+  "files": [
+    {
+      "name": "silence.wav",
+      "bytes": 8078,
+      "sha256": "da087656a30f90894b6abbea5f0caa982ac81638b39300c7a79d9f84d2573503"
+    },
+    {
+      "name": "silence.mp3",
+      "bytes": 2924,
+      "sha256": "a1c0dc3eaf3aab4da9557f3b78956ba46a0a9b940bd8d01db9266111add83b47"
+    },
+    {
+      "name": "silence.ogg",
+      "bytes": 214,
+      "sha256": "141a11a8d7a50d847258bb5a577608482a621204159a6edc3b00aaa30856edd9"
+    },
+    {
+      "name": "silence.aac",
+      "bytes": 70,
+      "sha256": "911653f644ab4ee366a84db7a47877b1acc421e02b495e5d160208411b5ed1e4"
+    },
+    {
+      "name": "silence-vorbis.ogg",
+      "bytes": 3587,
+      "sha256": "54107a31238ef95925aa124025ccce6932601c517f5c9c63c50b9ffa8d842d28"
+    }
+  ]
+}

@@ -18,7 +18,7 @@
 ## Design
 
 - One new provider-local module/test/contract plus exact source-derived evidence fixture containing31 model rows and68 credential namespace rows, with corrected matrix/family inventory hashes. Source evidence captures and data fingerprints are not trusted approval/HMAC and cannot mint a route.
-- Reuse SAME PATH raw JSON module source-decision-choice-noul.ts SHA2e7c24bd/blob3a179fe8 VERBATIM from unmerged1077 dochead689, unchanged originaled source. No helper fork or approval inheritance. MIT license retained.
+- Reuse SAME PATH raw JSON module source-decision-choice-noul.ts SHA2e7c24bd/blob3a179fe8 VERBATIM from unmerged1077 dochead689, unchanged originaled source. No helper fork or approval inheritance. MIT license retained. Reconciliation with main: #1077 (424730b4) and #1061 (1570c98d) later merged both same-path modules with identical blobs, so the PR diff no longer carries them; reconciliation changed no helper bytes.
 - Exact namespaces stay separate: models-N, source credential IDs/credential-row-N and caller alias are not interchangeable. Unknown source row363 stays in evidence but cannot produce a request capture. NULL key assignment remains separate from same-platform relationship and administrator binding proposals.
 - Bounded pure serialization and supplied response projection; no packages, content execution or providers. Synthetic fixtures only, not upstream recordings. Auth transforms/actual approved endpoints/current native validity and full runtime accounting remain explicit integration dependencies.
 - Update contract, acceptance and OpenRouter notes with unchanged public API/discovery/runtime scope. No new costly architectural decision or domain glossary change is settled.

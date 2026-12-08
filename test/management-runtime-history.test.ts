@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import {
+  startPostgresSsoCanonicalReviewGateway,
+  startPostgresSsoManagementGateway,
+} from '../src/gateway/postgres-gateway-runtime.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
@@ -74,11 +77,11 @@ async function read(response: Response, status: number) {
 
 for (const resource of ['usage', 'audit']) {
   for (const browserJavascript of [undefined, 'export {};']) {
-    test(`management listener integrates ${resource}; shell=${browserJavascript !== undefined}`, async () => {
+    test(`dedicated review listener integrates ${resource}; shell=${browserJavascript !== undefined}`, async () => {
       const f = fixture();
-      const runtime = await startPostgresSsoManagementGateway({
+      const runtime = await startPostgresSsoCanonicalReviewGateway({
         ...f.ports,
-        ...(browserJavascript === undefined ? {} : { browserJavascript }),
+        ...(browserJavascript === undefined ? {} : { javascript: browserJavascript }),
       });
       const base = `http://127.0.0.1:${runtime.address.port}`;
       const path = `/management/v1/${resource}`;
@@ -124,10 +127,10 @@ for (const resource of ['usage', 'audit']) {
         await read(
           await fetch(`${base}/management/v1/proxy-tokens`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
             body: '{}',
           }),
-          401,
+          404,
         );
         await f.db.exec(
           `UPDATE iam_policies SET version='v2', statements='[{"effect":"Deny","actions":["usage:ReadSelf","audit:Read"],"resources":["principal:human"]}]' WHERE policy_id='reader'`,
@@ -154,7 +157,7 @@ test('shutdown waits for active mandatory audit before releasing owned SQL', {
   timeout: 15000,
 }, async () => {
   const f = fixture();
-  const runtime = await startPostgresSsoManagementGateway(f.ports);
+  const runtime = await startPostgresSsoCanonicalReviewGateway(f.ports);
   await seed(f.db);
   let enter!: () => void;
   let release!: () => void;
@@ -191,3 +194,36 @@ test('shutdown waits for active mandatory audit before releasing owned SQL', {
     await runtime.close();
   }
 });
+
+for (const browserJavascript of [undefined, 'export {};']) {
+  test(`management listener leaves history to the dedicated service; shell=${browserJavascript !== undefined}`, async () => {
+    const f = fixture();
+    const runtime = await startPostgresSsoManagementGateway({
+      ...f.ports,
+      ...(browserJavascript === undefined ? {} : { browserJavascript }),
+    });
+    const base = `http://127.0.0.1:${runtime.address.port}`;
+    const headers = { authorization: `Bearer ${token}` };
+    try {
+      await seed(f.db);
+      for (const resource of ['usage', 'audit']) {
+        const path = `/management/v1/${resource}`;
+        await read(await fetch(base + path, { headers }), 404);
+        await read(await fetch(base + path + '?format=csv', { headers }), 404);
+        await read(await fetch(base + path, { method: 'POST', headers }), 404);
+      }
+      await read(await fetch(base + '/management/v1/models', { headers }), 200);
+      await read(await fetch(base + '/management', { headers }), browserJavascript ? 200 : 404);
+      await read(
+        await fetch(base + '/management/v1/proxy-tokens', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        }),
+        401,
+      );
+    } finally {
+      await runtime.close();
+    }
+  });
+}
