@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import { startPostgresSsoManagementGateway } from '../src/gateway/postgres-gateway-runtime.ts';
+import { startPostgresSsoCanonicalReviewGateway } from '../src/gateway/postgres-gateway-runtime.ts';
 import type { CatalogElement } from '../src/management/catalog-view.ts';
 import { mountSessionManagementOperations } from '../src/management/operations-session.ts';
 import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
@@ -28,7 +28,7 @@ async function fixture() {
     },
     query: (sql, params) => db.query(sql, [...params]),
   };
-  const runtime = await startPostgresSsoManagementGateway({
+  const runtime = await startPostgresSsoCanonicalReviewGateway({
     ...jwt.config,
     host: '127.0.0.1',
     port: 0,
@@ -197,8 +197,10 @@ for (const status of [401, 403] as const)
       assert.ok(details);
       assert.equal(nodes(root).filter((n) => n.tag === 'details').length, 1);
       assert.doesNotMatch(text(root), /other-private/);
-      assert.match(text(details), /historical-credential/);
-      assert.match(text(details), /old-policy.*v7/);
+      assert.doesNotMatch(
+        text(details),
+        /historical-credential|old-policy|Credential ID|Policy versions/,
+      );
       assert.match(text(details), /historical-attempt/);
       assert.match(text(details), /historical-v9/);
       assert.match(text(details), /0.000000000000000001/);

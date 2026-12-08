@@ -44,3 +44,10 @@
 
 - Node22 npm run check completed11037PASS/0FAIL/6SKIP (11043total), existing53warnings/215infos, planning and all six pinned compatibility schemas PASS. Six source/test/dependency/evidence/asset hashes remained unchanged across the run. Final16 focused cases/strict TypeScript/Biome PASS remain author evidence; current-head hosted CI and independent review are pending.
 - Image input evidence remains not-validated, including the deliberately canonical non-PNG byte fixture. Source protocol/metadata preservation does not establish native availability, actual image execution/quality/cost or runtime authority. No upstream calls or held-scope changes occurred.
+
+## Local main reconciliation (2026-12-08)
+
+- Prepare the existing published head b5aa877fd2e45fc1b299fb688bf950aeec2c295d against verified main 3738f69fe09540de2be598edf35fde6046b9cb3f by a local merge retaining both ancestries. Resolve only additive acceptance and compatibility documentation conflicts, keeping both sections.
+- Preserve the existing codec, canonical helpers, synthetic evidence and PNG asset byte-for-byte; all runtime, authority, activation and held integration boundaries remain unchanged. No production behavior change or new domain decision is intended.
+- Run focused offline Moondream/helper tests and applicable static/document checks only. Full-suite execution, publication, live/provider access and remote writes remain unassigned. Prior-head CI and approval do not transfer to this candidate.
+- Local reconciliation validation: Node v22.23.2; offline install with scripts disabled; Moondream 16/16 and canonical raw-JSON helper 16/16 tests passed with zero failures/skips. Strict typecheck, scoped Biome, planning/link/contract/fixture-secret scan and six pinned compatibility schemas passed. The codec, test, two helpers, evidence and PNG hashes remain identical to the published head; no new production change or RED cycle was needed. Full npm run check was intentionally not run under this offline preparation assignment.
