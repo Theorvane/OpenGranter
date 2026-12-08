@@ -1,5 +1,14 @@
 # Architecture Draft
 
+## Offline protected import executable (#1124)
+
+The local entry point consumes one bounded stdin request and an explicit reviewed operator
+module. A read-only complete migration-history check precedes the unchanged protected import
+bootstrap and its transactional 017 reopen gate. Literal-true reference checks, existing
+authentication/human binding and current dual IAM permissions retain their authority; no
+migrations, trust, grants, secrets, routes or listeners are created by the executable. See the
+[operator contract](../contracts/protected-import-operator.md).
+
 ## Offline Gemini 3.5 proposal (#1046 / THE-63)
 
 The isolated preview has no runtime dispatch, credentials or registration wiring. Model-specific request projection is distinct from response compatibility, authorization and billing evidence; see [contract](../contracts/gemini35-offline-candidate.md). Historical PR1042/inventory and THE61 transport-cleanup limits are unchanged.

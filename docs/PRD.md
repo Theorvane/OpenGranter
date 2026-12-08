@@ -1,3 +1,11 @@
+## Offline inactive import operation (#1124)
+
+A local one-request operator executable wraps the existing protected inactive import
+bootstrap with explicit reviewed verifier/connection inputs and read-only exact migration
+history preflight. It preserves human binding, both permissions and inactive-only audit/apply/
+rollback semantics. Adapter approval and operational deployment remain separate. See the
+[operator contract](../contracts/protected-import-operator.md).
+
 ## Inactive Gemini 3.5 candidate (#1046 / THE-63)
 
 The distinct item362 proposal supplies only a versioned inactive manifest and pure offline plain-text preview. It rejects deprecated sampling controls and final model turns without activating a provider or replacing historical source rows. Exact effective-model, account entitlement and comprehensive liability evidence remain blocked. See [plan](plans/1046-gemini35-offline-candidate.md) and [contract](../contracts/gemini35-offline-candidate.md).

@@ -2241,6 +2241,12 @@ The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases
 
 ## Protected inactive source provisioning (#1052 / THE-66)
 
+- The offline operator (#1124) requires explicit reviewed connection, approved token and
+  literal-boolean reference verifiers; missing ports and changed full migration history fail
+  closed. Synthetic executable errors remain private. Verify dry-run, exact apply/replay,
+  rollback and missing permission denial through the unchanged bootstrap. See the
+  [operator contract](../contracts/protected-import-operator.md).
+
 - Capture actual HANDOFFv1 framing without schema coercion: exact manifest/row/value byte pins, snapshot/generation, original canonical row digest before credentialRef rename, exact protected object-value hashes/strict source-key grammar, counts and foreign references. Reject missing/orphan/mismatched refs, duplicates, altered bytes and enabled requests; retain null versus empty and source disabled/custom/model-family/profile/fallback/settings identities. Use invented2801-row/68-key/63-platform/six-custom/314-value fixtures only in Git.
 - Reuse exact active-human binding and existing WriteConfiguration plus ImportConfiguration IAM before file/credential reads, with explicit Deny/default denial and fresh revalidation. Missing or revoked identity, inaccessible file/secret reference, cancellation and mandatory audit failure cannot import. Operational records contain policy versions/counts/digest only, never source values or credentials.
 - On embedded and real local PostgreSQL, verify fresh/016 upgrade and reopen without historical checksum/data changes, serialized apply/replay, changed-row conflict and explicit generation reconciliation, scoped rollback retaining immutable evidence, mandatory audit transaction rollback, no PUBLIC grants, SQL-level inactive constraints, and unchanged IAM/publication/secrets. No source/provider egress, actual source-value reads, live identity/trust/format migration or production readiness follows from fixtures. See [plan](plans/1052-protected-inactive-import.md).
