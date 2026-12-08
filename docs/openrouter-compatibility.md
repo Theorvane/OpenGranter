@@ -1482,3 +1482,7 @@ The provider-local NVIDIA single-function codec adds source-derived synthetic re
 ## Kokoro source media codec (#1073)
 
 This pure internal SpeechParams-shaped codec adds no OpenRouter/OpenAI HTTP speech route or complete client compatibility. Explicit source voice mapping and unfetched artifact data cannot waive destination IAM, limits, audit or usage safeguards; unknown usage and absent/safety-held invoker/bridge remain explicit. See [contract](../contracts/source-kokoro-media-protocol.md); broader WAV/voice/media/provider parity remains incomplete.
+
+## Multipart transcription source codec (#1078)
+
+This pure six-row upload/JSON-text normalization codec creates no OpenRouter/OpenAI audio HTTP route or complete client conformance. Fixed source metadata, copied binary/hash and no-auth OVH source behavior never waive IAM/approval/health/limits/audit/usage safeguards; actual transport/admission/accounting and richer formats remain absent or safety-held. See [contract](../contracts/source-multipart-transcription.md); no provider/key validity or full THE55 parity claim.

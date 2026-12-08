@@ -2346,3 +2346,7 @@ Exact SerpSearch/Brave rows and general/news shapes must preserve canonical perc
 ## Kokoro queued and supplied-WAV codecs (#1073)
 
 Source media19/NULLkey and same-platform credential42 remain independent/inactive. Exact voice/request framing, incomplete queued state and strict unfetched artifact metadata precede separately supplied bounded PCM16 WAV observations; malformed Unicode authority/path, cross-request data handles and RIFF/fmt/size/chunk failures deny without calls, secret forwarding or raw errors. See [contract](../contracts/source-kokoro-media-protocol.md): narrowed structural facet is not playback/quality/upstream-byte proof, measured usage or actual admission/accounting integration, and broader THE55 remains active.
+
+## Six-model multipart transcription source codec (#1078)
+
+Six exact Groq/Cohere/OVH NULL-key source rows retain inactive/unknown authority and independent platform credentials. Concrete multipart bytes parse back offline with source field order/original binary and native newline behavior; complete entity overhead/file/input/profile/boundary/filename/MIME/PCM caps deny malformed or unsupported intent without calls. See [contract](../contracts/source-multipart-transcription.md): request-bound versus returned model identity, finite metadata/unknown usage and absent/null/empty versus unsupported richer segments stay explicit; no actual invoker/accounting/held integration or full transcription/THE55 parity is established.
