@@ -56,3 +56,18 @@
   the smallest structural comparator change and retain denial cases for changed predicates.
 - Validation: run the focused protected-import migration tests and type/lint checks. A real
   PostgreSQL 17 container is intentionally not pulled or contacted in this offline follow-up.
+
+## THE-66 database-collation ordering follow-up
+
+- Problem: the descriptor query orders `pg_get_constraintdef` strings with the database
+  collation. The CI `postgres:17` image uses glibc `en_US.utf8`, which ignores punctuation while
+  sorting and places the audit `row_count` CHECK after `outcome`; C-collation clusters and the
+  embedded engine do not. The ordered-list comparison then failed the `audit` check and every
+  real-PostgreSQL migration path reported `MigrationUnavailable`.
+- Scope: compare the exact canonical constraint definitions as a code-unit-sorted multiset.
+  Definitions, counts, duplicates and every other descriptor field remain exact; order carries no
+  authority. No checksum, DDL, activation, authority or inactive-only behavior changes.
+- TDD: an offline regression returns verified descriptors in reversed order and failed for the
+  expected reason before the change; a duplicated-constraint case remains denied. Local
+  disposable PostgreSQL 17.12 clusters with C and ICU `en-US-u-ka-shifted` collations reproduced
+  the failure and pass after the change.

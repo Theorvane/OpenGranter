@@ -345,6 +345,9 @@ function canonicalDescriptor(value: unknown): CanonicalProtectedImportSchemaDesc
     if (canonical === undefined) return undefined;
     constraints.push(canonical);
   }
+  // SQL ORDER BY follows the database collation (glibc en_US ignores punctuation), so
+  // compare the exact canonical definitions as a code-unit-sorted multiset.
+  constraints.sort();
   return { ...descriptor, constraints } as unknown as CanonicalProtectedImportSchemaDescriptor;
 }
 

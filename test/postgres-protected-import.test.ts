@@ -599,6 +599,67 @@ test('017 accepts ordinary ASCII formatting of a verified CHECK descriptor', asy
   }
 });
 
+test('017 accepts verified constraints in any database-collation order', async () => {
+  // glibc en_US.utf8 (the CI postgres:17 image) ignores punctuation while sorting,
+  // which reorders deparsed CHECK definitions relative to C-collation order.
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    await db.transaction(async (tx) =>
+      validateProtectedImportSchema({
+        exec: tx.exec,
+        query: async (sql, params) => {
+          const result = await tx.query(sql, params);
+          if (!sql.includes("'constraints'")) return result;
+          return {
+            rows: result.rows.map((row) => {
+              if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+              const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+              if (!Array.isArray(descriptor.constraints)) return row;
+              descriptor.constraints = [...descriptor.constraints].reverse();
+              return { ...row, descriptor };
+            }),
+          };
+        },
+      }),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('017 rejects a duplicated constraint even when order is collation dependent', async () => {
+  const db = await openMigrationTestDatabase();
+  try {
+    await applyPostgresMigrations(db, await loadPostgresMigrationSources(), () => 1);
+    await assert.rejects(
+      db.transaction(async (tx) =>
+        validateProtectedImportSchema({
+          exec: tx.exec,
+          query: async (sql, params) => {
+            const result = await tx.query(sql, params);
+            if (!sql.includes("'constraints'") || params[0] !== 'protected_import_audit')
+              return result;
+            return {
+              rows: result.rows.map((row) => {
+                if (!row || typeof row !== 'object' || !('descriptor' in row)) return row;
+                const descriptor = structuredClone(row.descriptor) as { constraints?: unknown };
+                if (!Array.isArray(descriptor.constraints)) return row;
+                const reversed = [...descriptor.constraints].reverse();
+                descriptor.constraints = [...reversed.slice(0, -1), reversed[0]];
+                return { ...row, descriptor };
+              }),
+            };
+          },
+        }),
+      ),
+      { message: 'Protected inventory schema unavailable' },
+    );
+  } finally {
+    await db.close();
+  }
+});
+
 test('017 rejects unsupported Unicode descriptor separators', async () => {
   const db = await openMigrationTestDatabase();
   try {
