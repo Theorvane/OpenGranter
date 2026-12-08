@@ -2350,3 +2350,7 @@ Source media19/NULLkey and same-platform credential42 remain independent/inactiv
 ## Six-model multipart transcription source codec (#1078)
 
 Six exact Groq/Cohere/OVH NULL-key source rows retain inactive/unknown authority and independent platform credentials. Concrete multipart bytes parse back offline with source field order/original binary and native newline behavior; complete entity overhead/file/input/profile/boundary/filename/MIME/PCM caps deny malformed or unsupported intent without calls. See [contract](../contracts/source-multipart-transcription.md): request-bound versus returned model identity, finite metadata/unknown usage and absent/null/empty versus unsupported richer segments stay explicit; no actual invoker/accounting/held integration or full transcription/THE55 parity is established.
+
+## Offline ElectronHub inline PNG subset (#1080 / THE-98)
+
+The pure two-model codec preserves exact proposals and all9 image rows, serializes no invented PNG selection field, validates bounded noninterlaced RGB/RGBA PNG rasters, and rejects malformed or unsupported bytes with constant errors and zero fetch. Independent synthetic FFmpeg raster hashes establish only container/raster behavior. Usage, quality, provider validity and authority remain unknown; no public API, discovery, transport, admission/accounting or OpenRouter compatibility expansion is established. See [plan](plans/1080-electronhub-inline-png.md) and [contract](../contracts/source-electronhub-inline-png.md).

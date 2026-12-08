@@ -1486,3 +1486,7 @@ This pure internal SpeechParams-shaped codec adds no OpenRouter/OpenAI HTTP spee
 ## Multipart transcription source codec (#1078)
 
 This pure six-row upload/JSON-text normalization codec creates no OpenRouter/OpenAI audio HTTP route or complete client conformance. Fixed source metadata, copied binary/hash and no-auth OVH source behavior never waive IAM/approval/health/limits/audit/usage safeguards; actual transport/admission/accounting and richer formats remain absent or safety-held. See [contract](../contracts/source-multipart-transcription.md); no provider/key validity or full THE55 parity claim.
+
+## Offline ElectronHub inline PNG subset (#1080 / THE-98)
+
+The pure two-model codec preserves exact proposals and all9 image rows, serializes no invented PNG selection field, validates bounded noninterlaced RGB/RGBA PNG rasters, and rejects malformed or unsupported bytes with constant errors and zero fetch. Independent synthetic FFmpeg raster hashes establish only container/raster behavior. Usage, quality, provider validity and authority remain unknown; no public API, discovery, transport, admission/accounting or OpenRouter compatibility expansion is established. See [plan](plans/1080-electronhub-inline-png.md) and [contract](../contracts/source-electronhub-inline-png.md).
