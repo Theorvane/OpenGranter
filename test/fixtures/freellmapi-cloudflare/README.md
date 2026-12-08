@@ -1,0 +1,7 @@
+# Secret-free Cloudflare model-only source subset
+
+evidence.json.txt SHA2561746e20a852e21983eba197a9b9d72d16657e1973404a784974f9f10438b2717 preserves all 41 Cloudflare model rows from corrected matrix9d4bd350 and all 68 credential rows from family inventory0dd20406. The source matrix has ZERO Cloudflare credential rows; NULL model key refs are not assignments, and no account or additional credential row is manufactured. Other 744 model rows remain outside this scoped fixture under the full THE-55 inventory. All original source flags/scalars/scopes are preserved; embedding endpointScope:null/column-absent is an export absence marker, not evidence of a database NULL column.
+
+Source cd65d648 public module original/export hashes are recorded in full inside the fixture: cloudflare.ts1ebac7c1, content.ts3c6a83ed, think-tags.tsaf7e8027 were author matched to the sanitized manifest. Source code was inspected as data, never executed against private settings. MIT retained. No protected key, private account/destination, prompt or label is included. Producer credential scans remain producer evidence; no protected bytes were read to repeat them.
+
+Test request/response bodies are explicitly synthetic protocol cases. Native target metadata is a NONROUTABLE public template with UNKNOWN account and header names only, never an actual destination or catalog/key/health claim. The first text subset neither duplicates other modality implementations nor establishes live provider/retirement/entitlement/accounting or full parity.
