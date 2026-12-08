@@ -1,0 +1,690 @@
+{
+  "kind": "derived-sanitized-source-cohere-contract-v1",
+  "sourceBuild": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "sourceMatrixSha256": "9d4bd3504ca9a3a383bf8eb17ec59148800fe8b86a684797aa36b01fb11e4a1a",
+  "modules": [
+    {
+      "path": "providers/cohere.ts",
+      "sha256": "5a5e140680810f0cdb0a2d8f7a54624de5cfe8422adc69141c1b75b1cf1958c9"
+    },
+    {
+      "path": "lib/content.ts",
+      "sha256": "3c6a83ed99423262256f10088e1be4b3effed5230187c7b954db94e314b7b45d"
+    },
+    {
+      "path": "lib/sampling-params.ts",
+      "sha256": "3504f7f51be1ad25101472fc6162f807be95f674a4b88fe7cf628a596debd0f9"
+    }
+  ],
+  "credential": {
+    "rowRef": "credential-row-15",
+    "platform": "cohere",
+    "sourceEnabled": true,
+    "destinationEnabled": false,
+    "sourceScope": {
+      "form": "unrestricted-or-unspecified-source"
+    },
+    "sourceEndpointPresent": false,
+    "endpointSemantics": "Built-in chat uses registry singleton; api_keys.base_url is not consulted by resolveProvider for built-ins",
+    "sourceModule": "providers/cohere.js",
+    "sourceClass": "CohereProvider",
+    "staticEndpointEvidence": [
+      {
+        "origin": "https://api.cohere.ai",
+        "path": "/compatibility/v1",
+        "evidence": "static-source-literal; not verified effective request URL"
+      }
+    ],
+    "headerNames": [
+      "Authorization",
+      "Content-Type"
+    ],
+    "linkedModelRefs": [
+      "models-20",
+      "models-59",
+      "models-128",
+      "models-129",
+      "models-157",
+      "models-158",
+      "models-162",
+      "models-163",
+      "models-164",
+      "models-165",
+      "models-194",
+      "models-242",
+      "models-243",
+      "models-244",
+      "models-245",
+      "models-283",
+      "models-351",
+      "embedding_models-12",
+      "embedding_models-24",
+      "embedding_models-25",
+      "embedding_models-26",
+      "embedding_models-27",
+      "embedding_models-45",
+      "embedding_models-46",
+      "media_models-38",
+      "media_models-44"
+    ],
+    "modalities": [
+      "chat",
+      "embedding",
+      "transcription"
+    ],
+    "sourceCodeEvidence": {
+      "mentionsStream": true,
+      "mentionsTools": true,
+      "evidenceLimit": "textual implementation indicators, not a support/acceptance claim"
+    },
+    "customConstraints": [],
+    "destinationAvailability": "unavailable-current-fixed-origin-adapter"
+  },
+  "models": [
+    {
+      "rowRef": "models-20",
+      "platform": "cohere",
+      "sourceModelId": "command-r-plus-08-2024",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 23,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 23,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-59",
+      "platform": "cohere",
+      "sourceModelId": "command-a-03-2025",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 48,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 48,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-128",
+      "platform": "cohere",
+      "sourceModelId": "command-a-reasoning-08-2025",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 115,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 115,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-129",
+      "platform": "cohere",
+      "sourceModelId": "command-r-08-2024",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 119,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 119,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-157",
+      "platform": "cohere",
+      "sourceModelId": "command-a-plus-05-2026",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": true,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 251,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 251,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-158",
+      "platform": "cohere",
+      "sourceModelId": "command-a-vision-07-2025",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": true,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 253,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 253,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-162",
+      "platform": "cohere",
+      "sourceModelId": "c4ai-aya-expanse-32b",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 249,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 249,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-163",
+      "platform": "cohere",
+      "sourceModelId": "c4ai-aya-vision-32b",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": true,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 250,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 250,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-164",
+      "platform": "cohere",
+      "sourceModelId": "north-mini-code-1-0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 256,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 256,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-165",
+      "platform": "cohere",
+      "sourceModelId": "command-r7b-12-2024",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 254,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 254,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-194",
+      "platform": "cohere",
+      "sourceModelId": "command-a-translate-08-2025",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 252,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 252,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-242",
+      "platform": "cohere",
+      "sourceModelId": "tiny-aya-global",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 260,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 260,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-243",
+      "platform": "cohere",
+      "sourceModelId": "tiny-aya-earth",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 258,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 258,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-244",
+      "platform": "cohere",
+      "sourceModelId": "tiny-aya-fire",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 259,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 259,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-245",
+      "platform": "cohere",
+      "sourceModelId": "tiny-aya-water",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 261,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 261,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-283",
+      "platform": "cohere",
+      "sourceModelId": "command-r7b-arabic-02-2025",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": true,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 255,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 255,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-351",
+      "platform": "cohere",
+      "sourceModelId": "north-small-translate-09-2026",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 257,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 257,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "embedding_models-12",
+      "platform": "cohere",
+      "sourceModelId": "embed-v4.0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": false,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 1,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "embedding_models-24",
+      "platform": "cohere",
+      "sourceModelId": "embed-english-v3.0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 2,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "embedding_models-25",
+      "platform": "cohere",
+      "sourceModelId": "embed-english-light-v3.0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 3,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "embedding_models-26",
+      "platform": "cohere",
+      "sourceModelId": "embed-multilingual-v3.0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 4,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "embedding_models-27",
+      "platform": "cohere",
+      "sourceModelId": "embed-multilingual-light-v3.0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 5,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "embedding_models-45",
+      "platform": "cohere",
+      "sourceModelId": "embed-v5.0-fast",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 6,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "embedding_models-46",
+      "platform": "cohere",
+      "sourceModelId": "embed-v5.0-pro",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": null,
+      "endpointScopeSource": "column-absent",
+      "modality": "embedding",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 7,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "media_models-38",
+      "platform": "cohere",
+      "sourceModelId": "cohere-transcribe-arabic-07-2026",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "transcription",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 6,
+      "fallback": [],
+      "profileOrder": []
+    },
+    {
+      "rowRef": "media_models-44",
+      "platform": "cohere",
+      "sourceModelId": "cohere-transcribe-03-2026",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "transcription",
+      "declaredTools": null,
+      "declaredVision": null,
+      "priority": 6,
+      "fallback": [],
+      "profileOrder": []
+    }
+  ],
+  "operationallyApproved": false,
+  "liveAccepted": false
+}

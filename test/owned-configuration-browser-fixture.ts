@@ -27,6 +27,11 @@ export async function startOwnedConfigurationPreview() {
               {id:'router-final',transportProviderId:'router',providerId:'final-provider',upstreamModelId:'vendor/fixture-model',providerSlug:'vendor',priority:10}
             ], research:{enabled:false,environment:'research',sharePrompt:false}}]
         };
+        if (mode === 'copy-collision') {
+          configuration.routes[0].id = 'second';
+          configuration.routes[0].alias = 'first';
+          configuration.routes.push({...structuredClone(configuration.routes[0]),id:'route-1',alias:'third'});
+        }
         mountOwnedConfigurationPanel(document.getElementById('app'), async (path, init) => {
           if (mode === 'denied') return new Response(null,{status:403});
           if (mode === 'revoked') return new Response(null,{status:401});
@@ -45,7 +50,9 @@ export async function startOwnedConfigurationPreview() {
           }
           if (input.view === 'approved-registry') {
             if (mode === 'registration-denied') return new Response(null, {status:403});
-            return Response.json({registry:{version:'fixture-v1',providers:configuration.providers,mappings:configuration.routes.flatMap(route => route.candidates.map(candidate => ({alias:route.alias,transportProviderId:candidate.transportProviderId,providerId:candidate.providerId,upstreamModelId:candidate.upstreamModelId,providerSlug:candidate.providerSlug,verified:true})))}});
+            const mappings = configuration.routes.flatMap(route => route.candidates.map(candidate => ({alias:route.alias,transportProviderId:candidate.transportProviderId,providerId:candidate.providerId,upstreamModelId:candidate.upstreamModelId,providerSlug:candidate.providerSlug,verified:true})));
+            if (mode === 'copy-collision') mappings.push(...mappings.filter(mapping => mapping.alias === 'first').map(mapping => ({...mapping,alias:'second'})));
+            return Response.json({registry:{version:'fixture-v1',providers:configuration.providers,mappings:mode === 'copy-blocked' ? [] : mappings}});
           }
           if (path.endsWith('/create')) {
             if (mode === 'save-unavailable') return new Response(null, {status:503});
