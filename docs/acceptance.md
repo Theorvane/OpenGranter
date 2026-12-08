@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Offline Mistral/Typhoon WAV facets (#1090 / THE-103)
+
+Verify six exact native entities with actual offline FormData parseback and original binary bytes: Mistral file/model/optional caller language-temperature versus Typhoon file/model only. Deny incompatible intent, malformed WAV, injected filename/boundary/MIME, whole-entity/file/metadata overflows, forged contexts and malformed/duplicate/partial native responses; observe unknown usage without cost estimates. Preserve all15 transcription source rows and68 inactive credential namespaces, explicitly leaving Cloudflare35/36/37 unsupported. This is no runtime IAM, health, approval, audit/accounting, cancellation, provider validity or full transcription acceptance; see [contract](../contracts/mistral-typhoon-wav-transcription.md).
+
 ## Offline JamAI source text and mock format (#1088 / THE-102)
 
 Verify four exact source models/NULL key scopes and all68 inactive credential rows without resolving credentials. Test source history/stop serialization, complete wire and UTF8/JSON/duplicate/model/choice/finish/usage bounds, context forgery and zero fetch. Invoke the isolated source-format function ONLY with generated disposable mocks; test component isolation, controls/separators/byte caps and failure diagnostics without printing values. Public captures contain header names only. No runtime IAM, approval, health, accounting, cancellation or provider validity is certified; see [contract](../contracts/freellmapi-jamai-text-format.md).

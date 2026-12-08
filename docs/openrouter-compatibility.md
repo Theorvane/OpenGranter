@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Offline Mistral/Typhoon transcription (#1090 / THE-103)
+
+The pure six-row WAV multipart codec changes no public chat/model discovery API or OpenRouter route. Actual entity parseback, native option denials and strict supplied response tests are offline protocol evidence, not installed audio endpoint or external-client certification. Model/transport/final-provider IAM, Default Deny, limits, mandatory per-attempt audit/accounting and no replay remain required integration controls. No network, richer format, live validity or full parity claim; see [contract](../contracts/mistral-typhoon-wav-transcription.md).
+
 ## Offline JamAI source facet (#1088 / THE-102)
 
 The unintegrated pure text codec and mock-only source formatter change no public chat/model discovery API or OpenRouter routing. Exact native model/history/stop, malformed response, unknown usage and bounded serialization tests are protocol evidence only. Tools, streaming and richer source modalities remain unsupported in this facet. Model/transport/final-provider IAM, Default Deny, limits, audit and usage remain mandatory integration prerequisites; no complete compatibility or live validity claim is made. See [contract](../contracts/freellmapi-jamai-text-format.md).
