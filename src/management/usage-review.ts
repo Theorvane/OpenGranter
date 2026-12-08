@@ -121,10 +121,11 @@ export function createUsageReview(
       base = {};
       try {
         // Read known getters once. A fresh search must never reuse a stale cursor.
-        const { principalId, model, fromMs, toMs, limit } = input;
+        const { principalId, requestId, model, fromMs, toMs, limit } = input;
         if (blocked || revision !== current) return;
         base = Object.freeze({
           ...(principalId === undefined ? {} : { principalId }),
+          ...(requestId === undefined ? {} : { requestId }),
           ...(model === undefined ? {} : { model }),
           ...(fromMs === undefined ? {} : { fromMs }),
           ...(toMs === undefined ? {} : { toMs }),
@@ -148,6 +149,26 @@ export function createUsageReview(
     },
     async previous() {
       if (!blocked && view.canPrevious) await read(path.slice(0, -1));
+    },
+    cancelRead() {
+      if (blocked || view.state !== 'loading') return;
+      // Keep attempted scope, but do not overwrite reentrant teardown.
+      const current = revision + 1;
+      stop();
+      if (blocked || revision !== current) return;
+      publish({
+        state: 'cancelled',
+        data: [],
+        canPrevious: false,
+        canNext: false,
+        exportState: 'idle',
+      });
+    },
+    cancelExport() {
+      if (blocked || view.exportState !== 'loading') return;
+      ++exportRevision;
+      csv.invalidate();
+      publish({ ...view, exportState: 'cancelled' });
     },
     async retry() {
       if (!blocked && attempt.length > 0 && view.state !== 'loading') await read(attempt);

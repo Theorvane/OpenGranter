@@ -48,12 +48,14 @@ export class DirectProviderFailure extends Error {
     this.category = category;
     this.responseStarted = responseStarted;
     this.possiblyBilled = possiblyBilled;
+    const capturedStatus = snapshotUpstreamStatus(category, upstreamStatus);
     if (
+      capturedStatus !== 408 &&
+      capturedStatus !== 504 &&
       (category === 'rate-limit' || category === 'server-error') &&
       validRetryAfterSeconds(retryAfterSeconds)
     )
       this.retryAfterSeconds = retryAfterSeconds;
-    const capturedStatus = snapshotUpstreamStatus(category, upstreamStatus);
     if (responseStarted === true && capturedStatus !== undefined)
       this.upstreamStatus = capturedStatus;
   }
@@ -104,6 +106,8 @@ export interface JevManagedRouteInput<T>
   readonly requestId: string;
   readonly jev?: Omit<JevConfig, 'apiKey'> & { readonly credentialRef: string };
   readonly promptText?: string;
+  /** Opt-in owned routing retains an accounting record for every admitted attempt. */
+  readonly captureUnbilledFailures?: boolean;
   readonly ports: JevManagedRoutePorts<T>;
 }
 
@@ -275,7 +279,7 @@ export async function invokeManagedRoute<T>(
     } catch (error) {
       const failure = error instanceof DirectProviderFailure ? error : undefined;
       const possiblyBilled = failure?.possiblyBilled ?? false;
-      if (!failure || failure.responseStarted || possiblyBilled) {
+      if (input.captureUnbilledFailures || !failure || failure.responseStarted || possiblyBilled) {
         try {
           await captureAttemptUsage(
             {
@@ -324,6 +328,8 @@ export async function invokeManagedRoute<T>(
           reason: 'provider-failed',
           ...(upstreamStatus === undefined ? {} : { upstreamStatus }),
           ...(failure &&
+          upstreamStatus !== 408 &&
+          upstreamStatus !== 504 &&
           (failure.category === 'rate-limit' || failure.category === 'server-error') &&
           validRetryAfterSeconds(failure.retryAfterSeconds)
             ? { retryAfterSeconds: failure.retryAfterSeconds }

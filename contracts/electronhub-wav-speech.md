@@ -1,0 +1,33 @@
+# ElectronHub WAV speech and bounded PCM16 utility (#1094 / THE-105)
+
+This unintegrated source-electronhub-wav-speech-v1 facet adapts exact MIT cd65d648 media.ts d1c39823b37f3b21d8c7917e7981397d5f961300bac2cbcb5d00ebff02881f5f and electronhub.ts40fc16832068bc50dcdfdc46cda6e3fb86759bd3d5b6e9f628ba285b2c9f92c2, author original/export hash-matched. MIT retained; synthetic byte fixtures are not upstream recordings, actual speech or provider-quality evidence.
+
+## Three source rows, explicit intent
+
+Source audio16/17/18 are gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts, humain-tts. NULL key references/empty scopes/INTEGER source flags/ranks remain exact. Credential-row-40 is an independent platform relationship, not assignment, health or approval. Model names do not grant final-provider scope. All16 audio rows/all68 credential rows/63 platforms/six customs remain inactive: previous3Speechify/6Google/1Kokoro plus this3 first facets leave Cloudflare4/5/6 uncovered. Formats/runtime/full parity are not certified by row counts.
+
+An explicit client/source model, nonempty input, exact profile-matched voice and format:wav serialize native model/input/voice/response_format only. Fixed source POST https://api.electronhub.ai/v1/audio/speech and HEADER NAMES ONLY Authorization/Content-Type are protocol metadata, not route approval. The source lowercase alloy alias/default mapping is unsupported, not silently replaced. Voice is a bounded ASCII identifier; controls/whitespace/punctuation/unknown richer request fields deny. Input Unicode text and CR/LF/tab are preserved; unpaired surrogates, other C0/DEL controls and empty trimmed text deny as a documented narrower facet. Input character caps count UTF16 code units separately from UTF8 byte/full input/wire caps. JSON escaping preserves text without injecting fields.
+
+Expected PCM16 rate/channels/frame/byte/chunk bounds are OUTPUT acceptance guards only. No rate/channel fields are invented in the native request or guaranteed by it. Supplied MP3, source WAV-for-MP3 rescue, JSON errors, richer formats/speed/voice aliases and transcode/double wrapping are unsupported. Complete validated original WAV bytes are preserved once as canonical base64, with preallocation encoded-byte and full projection caps. Binary responses have no returned model/native usage: identity is request-bound, usage unknown, native usage absent, final provider unknown-unapproved; actual quality/completion/provider byte provenance remain unestablished. No audio-duration/token/cost estimate or free entitlement.
+
+## Reusable public byte contract
+
+bounded-pcm16-wave.ts exports validateBoundedPcm16WaveLimits and inspectBoundedPcm16Wave. The first returns an immutable snapshot of explicit bounded-pcm16-wave-v1 numeric/parser proposals, never approval or liability authority. The inspector snapshots bounded supplied Uint8Array bytes and returns immutable mathematical format/frame/count evidence, never samples, playback, quality or provider/auth handles.
+
+The explicit contract requires maxBytes/chunks/frames/ancillary, expected rate1–384000 and channels1or2. Complete RIFF size must match, fmt must be first/data last, every chunk ID unique. fmt16 or fmt18/cbSize0 must describe PCM type1/16bit, exact block and byte-rate alignment. Frames must divide complete data bytes and fit bounds. Chunk end/padding/rate multiplication are checked for bounded safe arithmetic. RF64/RIFX/compression/float/extensible/other bit depths/layouts are unsupported.
+
+Only explicitly allowlisted JUNK/LIST chunks may occur between fmt/data, once each, with zero odd-size pad bytes and complete header/payload/pad size counted against ancillary and overall caps. Ancillary payload is bounded but UNINTERPRETED, not metadata/quality proof. Unknown chunks/order/duplicates/nonzero pad/truncation/trailing bytes/mismatched rate/channels/resource overflows reject with a constant error; no byte clipping, repair or rescue. Exported inspector is reusable, but this does not retroactively replace frozen older codecs or inherit their reviews. Structure is adapted from the previously reviewed source-derived WAV implementation with new stricter contracts/tests, not an unchanged copy or all-WAV certification.
+
+## Provenance and authority boundary
+
+VERBATIM same-path source-media-evidence.ts SHA2564dcca989f91b4da3d8a1bb04d131aed2438cbbc83b43c6c50596d7bbcc39e823/blob a5656885 is pinned from unmerged1061 head9c0c9210; its separate approval is not inherited. No unused rawJSON dependency, fake binding, frozen helper edit, package or shared runtime change. Exact57-row/family68 fixtures preserve source absence/flags; producer credential-scan assertions are producer-only, not author protected-byte reads.
+
+Private context identity and hashes constrain codec data substitution only, never authenticate HMAC, IAM, capability or admission. There is no network/DNS/credentials/refresolver/invoker/retry/actual cancellation/reservation/mandatory audit/accounting, approved route, health/quota or runtime provider acceptance. Backend bridge/importer017 safety hold is not edited or bypassed. Full model/transport/final-provider Default Deny and real execution/accounting remain prerequisites. No activation/live/merge/deploy or fullTHE55 completion. Rollback removes the unintegrated facet/utility.
+
+## Supplied byte and projection bounds
+
+The decoder determines a supplied view's real extent from the intrinsic %TypedArray% `byteLength`/`byteOffset`/`buffer` slots and the backing `ArrayBuffer` length. It never uses caller-visible properties. It enforces the response, output and encoded caps before it copies a bounded snapshot. Shadowed metadata, subclass accessors and iterators are never invoked. Proxy, DataView, non-byte, shared, prototype-only and detached inputs are rejected. The complete projection size, made of metadata JSON plus the exact canonical base64 length, is checked before base64 is materialized, and an exact final projection check is kept.
+
+## Reconciliation with main
+
+Both shared provider files now arrive from main with unchanged bytes, so this PR no longer adds them. `bounded-pcm16-wave.ts` (blob `1580eb3f`, SHA256 `d98ad382e0e1ebd34fb3189dcffaac6938cc1e9961efe1be7221a24573e1795d`) was authored here in commit `a7e67c0332baf2072cff6292a463a8f0356ca4f4` and landed on main verbatim through the Rime facet (#1101). `source-media-evidence.ts` (blob `a5656885`, SHA256 `4dcca989...e823`) landed through #1061. Those reviews cover their own facets only; this facet's helper tests, contract and adapter still need their own review, and no approval transfers in either direction.

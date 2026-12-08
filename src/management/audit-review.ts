@@ -1,3 +1,4 @@
+import { encodeCsv } from '../export/csv.ts';
 import {
   type AuditExportResult,
   type AuditFilters,
@@ -8,6 +9,25 @@ import {
 import type { CatalogRequest } from './catalog-client.ts';
 
 type AuditRow = Extract<AuditResult, { state: 'ready' }>['data'][number];
+const METADATA_COLUMNS = ['event_id', 'time_utc', 'kind', 'request_id', 'principal_id', 'model'];
+
+function metadataCsv(page: Extract<AuditResult, { state: 'ready' }>): AuditExportResult {
+  const rows = page.data.map((row) => [
+    row.eventId,
+    new Date(row.occurredAt).toJSON(),
+    row.kind,
+    row.requestId,
+    row.principalId,
+    typeof row.details.modelAlias === 'string' ? row.details.modelAlias : null,
+  ]);
+  return {
+    state: 'ready',
+    csv: encodeCsv(METADATA_COLUMNS, rows),
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+  };
+}
+
 type Failure = Exclude<AuditResult['state'], 'ready'>;
 export interface AuditReviewSnapshot {
   readonly state: 'idle' | 'loading' | 'ready' | 'empty' | Failure;
@@ -34,6 +54,11 @@ export function createAuditReview(
 ) {
   const history = createSsoAuditClient(request);
   const csv = createSsoAuditExportClient(request);
+  const metadata = createSsoAuditClient(request);
+  function invalidateExport() {
+    csv.invalidate();
+    metadata.invalidate();
+  }
   let revision = 0;
   let exportRevision = 0;
   let blocked = false;
@@ -61,7 +86,7 @@ export function createAuditReview(
     revision++;
     exportRevision++;
     history.invalidate();
-    csv.invalidate();
+    invalidateExport();
   }
   function deny(state: 'unauthenticated' | 'denied') {
     stop();
@@ -155,22 +180,43 @@ export function createAuditReview(
     async previous() {
       if (!blocked && view.canPrevious) await read(path.slice(0, -1));
     },
+    cancelRead() {
+      if (blocked || view.state !== 'loading') return;
+      // Keep attempted scope, but do not overwrite reentrant teardown.
+      const current = revision + 1;
+      stop();
+      if (blocked || revision !== current) return;
+      publish({
+        state: 'cancelled',
+        data: [],
+        canPrevious: false,
+        canNext: false,
+        exportState: 'idle',
+      });
+    },
+    cancelExport() {
+      if (blocked || view.exportState !== 'loading') return;
+      ++exportRevision;
+      invalidateExport();
+      publish({ ...view, exportState: 'cancelled' });
+    },
     async retry() {
       if (!blocked && attempt.length > 0 && view.state !== 'loading') await read(attempt);
     },
-    async exportCsv(): Promise<AuditExportResult> {
+    async exportCsv(format: 'server' | 'metadata' = 'server'): Promise<AuditExportResult> {
       if (blocked) return { state: 'cancelled' };
       if (view.state !== 'ready' && view.state !== 'empty') return { state: 'unavailable' };
-      csv.invalidate();
+      invalidateExport();
       const current = revision;
       const exportId = ++exportRevision;
       const query = filters(path);
       publish({ ...view, exportState: 'loading' });
       if (blocked || current !== revision || exportId !== exportRevision)
         return { state: 'cancelled' };
-      const result = await csv.read(query);
+      const page = await (format === 'metadata' ? metadata : csv).read(query);
       if (blocked || current !== revision || exportId !== exportRevision)
         return { state: 'cancelled' };
+      const result = page.state === 'ready' && 'data' in page ? metadataCsv(page) : page;
       if (result.state === 'unauthenticated' || result.state === 'denied') {
         deny(result.state);
       } else {

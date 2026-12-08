@@ -1,3 +1,13 @@
+/** Exact nonsecret principal references; never normalized or interpreted as patterns. */
+export function validAuditPrincipalReference(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= 256 &&
+    !/[\p{Cc}]/u.test(value)
+  );
+}
+
 export class InvalidGatewayAuditEvent extends Error {
   constructor() {
     super('Invalid gateway audit event');
@@ -23,6 +33,11 @@ function identifier(value: unknown): string {
   ) {
     throw new InvalidGatewayAuditEvent();
   }
+  return value;
+}
+
+function principalReference(value: unknown): string {
+  if (!validAuditPrincipalReference(value)) throw new InvalidGatewayAuditEvent();
   return value;
 }
 
@@ -112,8 +127,118 @@ function decision(value: unknown): RecordValue {
   };
 }
 
+/** Owned events are closed data records, including nonenumerable and symbol keys. */
+function ownedFields(value: unknown, keys: readonly string[]): RecordValue {
+  const input = record(value);
+  const prototype: unknown = Object.getPrototypeOf(input);
+  if (prototype !== Object.prototype && prototype !== null) throw new InvalidGatewayAuditEvent();
+  const actualKeys = Reflect.ownKeys(input);
+  if (actualKeys.length !== keys.length) throw new InvalidGatewayAuditEvent();
+  for (const key of actualKeys) {
+    if (typeof key !== 'string' || !keys.includes(key)) throw new InvalidGatewayAuditEvent();
+    const descriptor = Object.getOwnPropertyDescriptor(input, key);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable)
+      throw new InvalidGatewayAuditEvent();
+  }
+  return input;
+}
+
+function ownedArray(value: unknown, minimum: number): unknown[] {
+  if (
+    !Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Array.prototype ||
+    value.length < minimum ||
+    value.length > 1024
+  )
+    throw new InvalidGatewayAuditEvent();
+  if (Reflect.ownKeys(value).length !== value.length + 1) throw new InvalidGatewayAuditEvent();
+  return Array.from({ length: value.length }, (_, index) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable)
+      throw new InvalidGatewayAuditEvent();
+    return descriptor.value as unknown;
+  });
+}
+
+/** Validate stored owned details before flattening can overwrite reserved attribution keys. */
+export function validateOwnedAuditDetails(kind: unknown, value: unknown): void {
+  if (kind === 'owned-selection-started')
+    ownedFields(value, ['routeVersion', 'modelAlias', 'candidateIds']);
+  else if (kind === 'owned-selection')
+    ownedFields(value, ['routeVersion', 'modelAlias', 'candidateId', 'selection', 'strategy']);
+  else if (kind === 'owned-denied') ownedFields(value, ['routeVersion', 'modelAlias', 'reason']);
+}
+
+function ownedDetails(event: RecordValue): RecordValue {
+  const common = [
+    'kind',
+    'requestId',
+    'principalId',
+    'credentialId',
+    'policyVersions',
+    'routeVersion',
+    'modelAlias',
+  ];
+  const fields =
+    event.kind === 'owned-selection-started'
+      ? ['candidateIds']
+      : event.kind === 'owned-selection'
+        ? ['candidateId', 'selection', 'strategy']
+        : ['reason'];
+  ownedFields(event, [...common, ...fields]);
+  for (const entry of ownedArray(event.policyVersions, 0)) ownedFields(entry, ['id', 'version']);
+  const base = {
+    routeVersion: identifier(event.routeVersion),
+    modelAlias: identifier(event.modelAlias),
+  };
+  if (event.kind === 'owned-selection-started') {
+    const candidateIds = ownedArray(event.candidateIds, 1).map(identifier);
+    if (new Set(candidateIds).size !== candidateIds.length) throw new InvalidGatewayAuditEvent();
+    return { ...base, candidateIds };
+  }
+  if (event.kind === 'owned-selection')
+    return {
+      ...base,
+      candidateId: identifier(event.candidateId),
+      selection: oneOf(event.selection, ['strategy', 'deterministic-fallback'] as const),
+      strategy: oneOf(event.strategy, [
+        'administrator-priority',
+        'jev-research',
+        'custom',
+      ] as const),
+    };
+  return {
+    ...base,
+    reason: oneOf(event.reason, ['no-candidates', 'configuration', 'reservation'] as const),
+  };
+}
+
 function details(event: RecordValue): RecordValue {
   switch (event.kind) {
+    case 'reservation': {
+      const attemptId = optionalIdentifier(event.attemptId);
+      const evidenceId = optionalIdentifier(event.evidenceId);
+      return {
+        modelAlias: identifier(event.modelAlias),
+        action: oneOf(event.action, [
+          'admitted',
+          'denied',
+          'intent',
+          'handoff',
+          'completed',
+          'expired',
+          'reconciled',
+          'overrun',
+        ] as const),
+        ...(attemptId === undefined ? {} : { attemptId }),
+        ...(evidenceId === undefined ? {} : { evidenceId }),
+      };
+    }
+
+    case 'owned-selection-started':
+    case 'owned-selection':
+    case 'owned-denied':
+      return ownedDetails(event);
     case 'management-auth-denied':
     case 'management-auth-unavailable':
       return { operation: oneOf(event.operation, ['issue', 'revoke'] as const) };
@@ -141,21 +266,24 @@ function details(event: RecordValue): RecordValue {
     }
     case 'usage-read':
       return {
-        targetPrincipalId: identifier(event.targetPrincipalId),
+        targetPrincipalId: principalReference(event.targetPrincipalId),
         count: count(event.count),
         mode: oneOf(event.mode, ['self', 'all'] as const),
       };
     case 'usage-read-denied':
     case 'usage-read-unavailable':
       return {
-        targetPrincipalId: identifier(event.targetPrincipalId),
+        targetPrincipalId: principalReference(event.targetPrincipalId),
         mode: oneOf(event.mode, ['self', 'all'] as const),
       };
     case 'audit-history-read':
-      return { targetPrincipalId: identifier(event.targetPrincipalId), count: count(event.count) };
+      return {
+        targetPrincipalId: principalReference(event.targetPrincipalId),
+        count: count(event.count),
+      };
     case 'audit-history-read-denied':
     case 'audit-history-read-unavailable':
-      return { targetPrincipalId: identifier(event.targetPrincipalId) };
+      return { targetPrincipalId: principalReference(event.targetPrincipalId) };
     case 'request-denied': {
       const modelAlias = optionalIdentifier(event.modelAlias);
       return {
@@ -275,7 +403,7 @@ export function projectGatewayAuditEvent(value: unknown, now: number) {
     kind === 'auth-unavailable' ||
     kind === 'management-auth-denied' ||
     kind === 'management-auth-unavailable';
-  const principalId = anonymous ? null : identifier(event.principalId);
+  const principalId = anonymous ? null : principalReference(event.principalId);
   const credentialId = anonymous ? null : credentialIdentifier(event.credentialId);
   const versions = anonymous ? null : policyVersions(event.policyVersions);
   return {

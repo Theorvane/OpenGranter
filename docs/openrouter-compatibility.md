@@ -1,5 +1,71 @@
 # OpenRouter external-client compatibility
 
+## Offline ElectronHub WAV speech (#1094 / THE-105)
+
+The three-row pure speech codec and reusable bounded PCM16 inspector change no public chat/model discovery API or OpenRouter route. Explicit voice/WAV bodies, strict supplied byte containers and zero-contact resource/intent tests are protocol evidence only; rate/channel output guards do not guarantee a native response, and MP3/richer formats remain unsupported. Actual model/transport/final-provider IAM, Default Deny, limits, audit/accounting/no replay remain integration prerequisites. No live/native quality/current validity or complete compatibility claim; see [contract](../contracts/electronhub-wav-speech.md).
+
+## Offline Mistral/Typhoon transcription (#1090 / THE-103)
+
+The pure six-row WAV multipart codec changes no public chat/model discovery API or OpenRouter route. Actual entity parseback, native option denials and strict supplied response tests are offline protocol evidence, not installed audio endpoint or external-client certification. Model/transport/final-provider IAM, Default Deny, limits, mandatory per-attempt audit/accounting and no replay remain required integration controls. No network, richer format, live validity or full parity claim; see [contract](../contracts/mistral-typhoon-wav-transcription.md).
+
+## Offline JamAI source facet (#1088 / THE-102)
+
+The unintegrated pure text codec and mock-only source formatter change no public chat/model discovery API or OpenRouter routing. Exact native model/history/stop, malformed response, unknown usage and bounded serialization tests are protocol evidence only. Tools, streaming and richer source modalities remain unsupported in this facet. Model/transport/final-provider IAM, Default Deny, limits, audit and usage remain mandatory integration prerequisites; no complete compatibility or live validity claim is made. See [contract](../contracts/freellmapi-jamai-text-format.md).
+
+## Inactive Gemini 3.5 proposal (#1046 / THE-63)
+
+The separate item362 offline request preview is not an OpenRouter-compatible model registration or runtime adapter. Synthetic conformance cases reject unsupported caller intent rather than silently dropping deprecated sampling fields. Response/stream/tool/external-client certification, effective-version evidence, account/billing readiness and full model/transport/final-provider IAM integration remain required before any activation. See [contract](../contracts/gemini35-offline-candidate.md); historical source inventory is untouched.
+
+## Non-routable Cloudflare source codec (#1096 / THE-106)
+
+The pure text codec changes no public chat/model discovery API, active provider kind or OpenRouter route. Eighteen native wire proposals preserve source normalization under strict intent/response limits, while target account remains UNKNOWN/routable:false and source platform credentials absent. This is not an admitted account endpoint, native streaming/tools/current API certification or full compatibility. Actual model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay remain integration prerequisites. See [contract](../contracts/cloudflare-nonroutable-chat.md).
+## Zhipu console namespace source facet (#1098 / THE-107)
+
+The pure codec changes no public chat/model discovery API, active registry kind, OpenRouter route or existing1054 admitted endpoint consumer. Both console origins are source proposals with credential namespace UNKNOWN/routable:false; native string-history/stop/stream:false and strict response tests do not establish native vision/stream/tools/current key compatibility. Complete model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay and real console binding remain integration prerequisites. No full compatibility/live claim; see [contract](../contracts/zhipu-console-text.md).
+
+The provider-local Rime WAV codec (#1100) is an offline protocol proposal, not an OpenRouter public speech API or integrated route. It requires explicit native speaker/English/WAV fields and preserves both static literals, ZERO catalog models, unknown key binding and inactive destinations. Supplied PCM16/container checks prove no provider quality/current validity; actual auth/IAM/approval/health/quota/audit/accounting/invocation remains uncomposed. See [contract](../contracts/rime-wav-speech.md); no new compatibility claim.
+
+## Offline owned OpenCode baseline (#1035 / THE-51)
+
+The explicit offline gate measures actual OpenCode 1.18.5 text streaming against the authenticated owned gateway on both bases with fixed-host direct OpenAI and singleton OpenRouter fixtures, real reservations and mandatory usage/audit. Its 24 cases preserve Default Deny and model/transport/final-provider Deny, and withhold successful client completion after mandatory audit failure without replay. OpenCode's configured model listing performs no HTTP discovery; separate authenticated harness GET models checks the exact visible alias without admission. No runtime capability or API behavior is expanded; owned tools/images/signed Gemini, interactive cancellation/retry variants, automatic discovery, other versions and deployed/live/full #116 acceptance remain open. See [reproduction](opencode-conformance.md#authenticated-owned-gateway-baseline-1035--the-51) and [plan](plans/1035-owned-opencode.md).
+
+## Offline Puter native driver (#1092 / THE-104)
+
+The unintegrated text codec changes no public chat/model discovery API or OpenRouter route. Its41 static source wire aliases remain proposals with ZERO source catalog linkage. Offline native serialization/substitution/usage/malformed-response tests do not certify streaming/tools/richer modes, external clients, active keys or runtime authority. Default Deny and exact destination IAM/limits/audit/usage/no replay remain mandatory integration controls. No complete compatibility or live validity claim; see [contract](../contracts/puter-driver-text.md).
+
+## Installed owned routing evidence (#1037 / THE-53)
+
+The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
+
+
+## Explicit owned text streaming (#1023 / THE-36)
+
+With separate administrator text-stream-v1 approval, the opt-in owned handler accepts the existing bounded text request and stream:true/validated stream_options on both chat bases. Existing text adapter normalization, identity checks, client SSE formatting, bounded delivery/cancellation and pre/post-stream errors are reused with owned IAM, real reservations and mandatory per-attempt usage/audit. OpenRouter stays fixed to one model and one verified provider.only slug. Final usage/DONE waits for active durable completion; response-started failures/cancellation never replay and unknown usage remains unknown.
+
+This extends only the earlier nonstream profile exclusion below; nonstream-text-v1 approvals do not authorize streams. Tools/function-call continuations and function streams, richer controls, external-client completeness and installed/operational acceptance remain open under THE-20/#116. Fixtures make no live-provider certification. No schema pin/dependency/default route changes. See [plan](plans/1023-owned-text-stream.md), [contract](../contracts/owned-runtime-gateway.md) and test/postgres-owned-gateway.test.ts.
+
+## Explicit owned nonstream text composition (#1021 / THE-33)
+
+The separately selected owned handler supports authenticated nonstream plain-text system/user/assistant history, one completion and existing output-limit alias normalization on both chat bases. Omitted limits are explicitly bounded by administrator-approved candidate defaults. Existing discovery list/detail/count/user validation, privacy, pagination, no-store and audit are reused without consuming request budgets. Real local HTTP and pinned OpenAI SDK calls with retries disabled exercise both bases and discovery; all provider transports in those tests are local fixture fetchers, not live inference.
+
+Current model/transport/final-provider IAM, exact approved provider/model/origin/capability/output/limit evidence, automatic health, real reservation/intent, immutable usage/audit and active final completion apply before success. OpenRouter attempts carry one fixed model/verified `provider.only` slug and one managed accounting identity, never nested delegated usage. Server-owned request binding and candidate metadata are not caller request fields. Unknown/mismatched/expired authority denies before contact; uncertain or response-started execution cannot automatically replay and remains held with unknown billing.
+
+Observed registered429/503 and timeout status handling plus safe Retry-After keep the existing base-specific conventions; unobserved network failure remains generic502. Missing server infrastructure is private503, actual admission denial429 and IAM denial403. Unsupported owned tools/images/developer/function history, streams and richer controls return400 before provider contact. This is a bounded opt-in profile, not a reduction in legacy handler capability or a claim of full #116/THE-20 compatibility. Remaining tool/stream/client and installed/operational acceptance is explicit in the [contract](../contracts/owned-runtime-gateway.md) and [plan](plans/1021-authenticated-owned-text.md).
+
+## Owned configuration remains separate from client discovery (#641 / THE-17)
+
+The opt-in configuration/publication API requires registered approved HTTPS origins, credential references and exact verified OpenRouter model/final-provider slug mappings. A transport registration is not permission for its final inference provider. Saved or published revisions do not change either client API base, model discovery, adapter dispatch, stream replay, IAM, quota or per-attempt audit/accounting. Existing external-client conformance cases remain authoritative; this persistence slice neither activates the owned core nor establishes complete compatibility or live operational readiness. See [configuration contract](contracts/owned-route-configuration.md).
+
+## Opt-in owned-routing core (#7 / THE-10)
+
+The exported owned core can select registered OpenRouter and direct transports using the existing adapters. A captured-fetch conformance case verifies a singleton `provider.only`, one fixed model and no `models` fallback array after direct failure, with distinct per-attempt usage and final-provider plus transport-provider IAM. Its libraries alone do not change public request/response fields, discovery or default gateway wiring. Separate merged reservation/audit/configuration/health prerequisites and the explicitly selected #1021 composition supply the bounded nonstream path described above; richer streams/tools and full #116/THE-20 client/operational acceptance remain incomplete. The pinned schema is unchanged. See [contract](contracts/owned-provider-routing.md), [plan](plans/7-owned-provider-routing.md), and `test/owned-routing.test.ts`.
+
+## Observed upstream timeout statuses (#560)
+
+Nonstream and pre-stream text/function JSON failures on /api/v1 now preserve actual registered HTTP408/504 with matching numeric error.code, after required failed-attempt usage/outcome audit. /v1 retains502/symbolic upstream_failed. Existing other/upstream408 and server-error504 classification, fixed messages/unmapped metadata/request IDs, complete IAM/limits and private missing/possibly-billed accounting remain. Known observed matching metadata alone grants status authority; transport deadlines without a response, unclassified exceptions and malformed/mismatched metadata remain generic502.
+
+No new Retry-After is captured for408/504; constructors and route projection also suppress contradictory hints for validated timeout statuses on both bases. Existing429/503 hints remain. Already-started HTTP200/SSE, interruption audit, fallback eligibility/final-outcome isolation and cancellation remain unchanged. Actual pinned OpenAI/OpenRouter/AI SDK probes cover both bases/all four routes/three modes with retries disabled; this does not certify automatic policy, precise provider timeout internals or free retry. Broader errors/date/402, full #116 and unresolved Jev #7 remain open. Pins, dependencies and storage are unchanged. See [plan](plans/560-timeout-statuses.md) and [contract](../contracts/openrouter-error-schema.md#observed-upstream-timeout-statuses-560).
+
 ## Pre-stream upstream transient errors (#558)
 
 Text/function stream requests now retain observed registered HTTP429/503 before client SSE starts: /api/v1 returns that JSON status/numeric error.code; /v1 keeps502/symbolic errors. Both receive the existing bounded canonical Retry-After, including zero, only after required failure usage/outcome audit. Missing/invalid hints do not suppress a valid status. Rejected-body cancellation, fixed messages/unmapped metadata/request IDs, complete IAM/limits and private missing/possibly-billed accounting remain intact.
@@ -170,7 +236,7 @@ Tools with a hardcoded openrouter.ai host need a configurable endpoint or an int
 | Tool calling | Validated function-tool requests and complete text-only result histories; delegated OpenRouter nonstream/stream assistant calls and direct OpenAI nonstream/stream calls and bounded managed Anthropic nonstream/stream declarations/choices/calls/correlated results; bounded managed Gemini nonstream/stream declarations/choices/calls/results with thinking disabled, plus official nonstream/stream same-part tool-call signature replay through raw HTTP/OpenAI SDK and explicitly configured OpenCode; SDK socket tests cover two-function continuations and fresh IAM | Server/custom tools, rich content, other native mappings and broader named external-tool workflows and application configurations |
 | Rich inputs and outputs | Bounded canonical inline user images on direct OpenAI/delegated OpenRouter; omitted-detail native images on Anthropic (PNG/JPEG/WebP/GIF) and Gemini (PNG/JPEG/WebP), with native history maximum20; pinned OpenCode local PNG/text/tool-result/Deny/cancellation probes on four routes and both bases; text-only parts normalize to strings; validated refusal, scalar reasoning (including bounded reasoning-only stop/length) and summary/text/encrypted detail responses; service tier/fingerprint/native finish metadata on supported routes | Remote/file images, supplied native detail/resolution controls, broader MIME/image caching/output/audio/video/file content, native thinking/block semantics, broader structured reasoning request controls and native detail history, local JSON-schema output enforcement and server-tool details |
 | Client routing controls | Rejected today | Client preferences narrow approved model/provider scope; no arbitrary destinations or authority widening |
-| Errors | /api/v1 numeric status codes, fixed messages, safe local reason/typed metadata, request ID and compatible midstream error chunks; bounded Retry-After and observed 429/503 for nonstream/pre-stream JSON failures; legacy /v1 symbolic codes/generic upstream502 | Broader upstream error_type/status propagation, Noncanonical HTTP-date forms, midstream retry hints and full provider streaming errors |
+| Errors | /api/v1 numeric status codes, fixed messages, safe local reason/typed metadata, request ID and compatible midstream error chunks; observed408/429/503/504 for nonstream/pre-stream JSON failures with bounded Retry-After only for429/503; legacy /v1 symbolic codes/generic upstream502 | Broader upstream error_type/status propagation, noncanonical HTTP-date forms, midstream retry hints and full provider streaming errors |
 | Other model-use endpoints | Not implemented | Inventory completions, responses, embeddings and generation lookup against external-tool requirements and authorization |
 | Usage reporting | Aggregate counters with missing/partial/invalid classifications; bounded nonstream categories on direct OpenAI/delegated OpenRouter and final delegated, managed OpenAI and bounded Anthropic/Gemini aggregate stream usage and Gemini informational cached/reasoning categories and Anthropic cache-aware aggregates/read-write categories on nonstream and text/function streams | Other native categories, category ledger reporting, provider-billed cost/BYOK/server-tool projection and complete usage certification |
 | Operational OpenGranter APIs | Usage/audit extensions on /v1 | Keep their authorization and contracts explicit during compatibility expansion |
@@ -1350,3 +1416,101 @@ Explicit strict:false Gemini schema transport additionally permits ASCII digits 
 ## Codex operator OAuth first slice (#635)
 
 The operator command adds isolated official-CLI device login, status and logout only. It does not register a subscription-backed inference provider, change OpenRouter/OpenAI-compatible APIs, or bypass IAM, limits, audit or usage. Success does not establish model entitlement or live acceptance. A separate app-server/Responses adapter and authenticated streaming/tool-call E2E remain pending. See the [operator guide](guides/codex-oauth.md), [contract](../contracts/codex-oauth.md), and [plan](plans/635-codex-device-oauth.md).
+
+
+## Required common audit acknowledgement (#780)
+
+Both `/v1/chat/completions` and `/api/v1/chat/completions` now reject malformed required SQL authentication-denial acknowledgements with503 before model, route, limits, usage or upstream work. Valid pg/PGlite identities preserve401. Existing native string codes and OpenRouter numeric codes plus `metadata.opengranter_code` remain unchanged and private. This shared fail-closed control is covered in `test/gateway-audit-acknowledgement.test.ts`; it does not add model/provider support, retries, live-provider certification or a complete compatibility claim. See the [contract](../contracts/gateway-audit-acknowledgement.md).
+
+## Durable reservation recovery metadata (#1016)
+
+The opt-in reservation infrastructure retains the existing complete model/transport/final-provider IAM, audit, usage and no-response-start-replay controls. It does not activate owned routing or change OpenRouter chat/model request, completion or stream schemas. Authorized OpenGranter usage-history projections can additionally contain a fenced crash-recovery record with outcome unknown and latencyMs null; actual provider, numeric usage, estimated cost and provider-reported cost remain absent/unknown rather than fabricated. JSON/CSV/detail boundary regressions preserve these values and existing known-outcome records, alongside the full offline SDK/conformance suite and all six unchanged schema pins. This management accounting extension is not an OpenRouter billing response, provider invoice or claim of complete external-client compatibility. See [contract](../contracts/durable-reservations.md); full #116 and gateway composition THE-20 remain open.
+
+## Administrative approved-registry discovery (#1026 / THE-40)
+
+The authenticated configuration-management read variant `{ view: 'approved-registry' }` exposes only deployment-approved direct/OpenRouter registrations, credential reference IDs and verified model/final-provider mappings under current SSO, explicit configuration-read IAM and mandatory private audit. It makes no provider calls and does not change compatible `/v1/models` or `/api/v1/models`, client chat fields, provider adapters, routing, limits or usage. HTTP/PGlite conformance cases in `test/owned-configuration.test.ts` cover both direct and OpenRouter metadata, Deny/revocation, privacy and audit failure. This administrative boundary is separate from upstream OpenRouter live discovery and does not establish complete compatibility; full #116 remains open. See [contract](contracts/owned-route-configuration.md#approved-registry-discovery-1026--the-40).
+
+## Bounded authenticated owned function composition (#1029 / THE-41)
+
+The opt-in owned gateway now composes the existing function declarations, tool-call/result continuations and function SSE profile on both chat bases under explicit separate nonstream-function-v1/function-stream-v1 approval. Text authority does not widen. OpenRouter remains an ordinary registered transport with one administrator-approved model/final-provider slug per attempt; model/transport/final-provider IAM, real reservations, mandatory audit/per-attempt usage and cancellation match direct execution. Malformed or response-started execution never replays, and mandatory failure withholds final usage/DONE. Arguments remain opaque and tools execute on the client. Local HTTP and pinned OpenAI SDK stream fixtures are bounded conformance evidence; broader owned-routing AI SDK/OpenCode workflows, signed Gemini history, richer controls, live providers and full #116 remain uncertified. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
+
+## Offline owned AI SDK baseline (#1032 / THE-46)
+
+Actual pinned ai 7.0.153 with @openrouter/ai-sdk-provider 3.1.0 consumes the authenticated owned gateway over both local HTTP bases for explicitly approved text/function nonstream and streaming profiles. Deterministic direct OpenAI and singleton OpenRouter fixtures cover text delivery, client-side function execution and call/result continuations with separate authenticated admissions and per-request usage. Additional actual-client cases verify authentication, Default Deny, model/transport/final-provider Deny, quota and capability/expiry denial before contact, mandatory audit barriers, post-response expiry/malformed output without replay, cancellation retaining unknown usage and fresh continuation authorization. Client retries are disabled and client fetches are origin bounded; upstream responses are injected without network access. This is offline pinned-consumer evidence, not OpenCode certification, other providers/versions/options, installed PostgreSQL, distributed or live operational acceptance, nor complete #116. No runtime or default activation changes. See [plan](plans/1032-owned-ai-sdk.md).
+
+## Isolated administrator-endpoint consumer (1053)
+
+A provider-local offline adapter increment supplies admitted public HTTPS endpoint framing for explicit direct-provider plain-text nonstream bindings. It is not integrated into the active four-kind registry or gateway and does not expand externally supported OpenRouter compatibility. Source OpenRouter row6 is excluded from generic dispatch; final-provider enforcement must retain the existing bounded OpenRouter path. Full request admission, IAM, limits, mandatory audit/accounting and unknown usage remain required. Three source-derived representative facets, fake transport tests and a preserved68-row backlog do not establish45-row family parity, operational readiness or live credential validity. See [contract](../contracts/administrator-endpoint.md) and [plan](plans/1053-admitted-openai-endpoints.md).
+
+## Offline Moondream input subsets (#1086 / THE-101)
+
+The two exact historical source models use separately tagged text-only and one-inline-image DATA proposals with explicit native output/reasoning selectors. Synthetic tests must preserve all68 credential namespaces, reject malformed/remote URL/base64/role/history/wire/model/usage frames with zero fetch, and keep imageValidationEvidence not-validated even for canonical non-PNG bytes. No PNG/pixel/rendering/quality/provider-acceptance/cost or actual vision capability proof follows; public API/discovery/admission/IAM/invocation/accounting and full OpenRouter/provider/runtime parity are unchanged. See [plan](plans/1086-moondream-inputs.md) and [contract](../contracts/source-moondream-input.md).
+
+## Source-bound embedding codecs (1057)
+
+Provider-local pure embedding codecs add37-row source reconciliation and synthetic protocol validation only. They expose no external embeddings API, transport, registry route or real approval/accounting bridge, and do not expand current OpenRouter-compatible gateway support. OpenRouter embedding framing does not establish enforceable final-provider scope; such routes remain inactive/unready. Fixed model/dimension/count/index/finite-vector checks, unknown usage and unsupported richer facets remain explicit. See [contract](../contracts/source-embedding-protocol.md) and [plan](plans/1057-source-embedding-codecs.md).
+
+## Parallel REST/MCP search fixture codec (#1071)
+
+Pure bounded search/MCP fixture parsing is not an OpenRouter chat route, actual network stream or complete external-client compatibility. Source mode/session/URL metadata and data fingerprints never waive IAM, limits, health, approval, audit or usage safeguards; actual invoker/accounting/credential authority remain absent and safety-held. See [contract](../contracts/source-parallel-search-protocol.md); full THE55 remains active.
+
+
+## Offline Cohere text subset (#1064 / THE-90)
+
+The provider-local historical Cohere compatibility/v1 codec adds no public chat API, stream or tool support. Source literal/model framing and strict text/usage projections are synthetic offline conformance only; required model/transport/final-provider IAM, limits, audit, real accounting/cancellation and runtime admission remain separate held integration. Unsupported multimodal/tool/schema stripping is denied, missing usage stays unknown, and no current upstream or complete OpenRouter compatibility claim is made. See [contract](../contracts/source-cohere-text-protocol.md).
+
+## Keenable search source codec (#1070)
+
+This separate pure search codec is not an OpenRouter chat route or complete client compatibility. Explicit anonymous/keyed source metadata and unfetched results grant no capability, key assignment or IAM/limits/audit/usage exception; the real invoker and mandatory admission/accounting integration remain absent and safety-held. See [contract](../contracts/source-keenable-search-protocol.md); full THE55 remains incomplete.
+
+## Offline Linkup result/answer subset (#1068 / THE-92)
+
+The pure Linkup codec adds no public search/chat endpoint or gateway capability. Explicit requested mode selects native results versus sourced-answer data without switching based on metadata; source-disabled credential52/NULL selection and unknown answer final-provider scope remain non-executable. All links are unfetched data and usage/cost unknown; no IAM/admission/audit/accounting/cancellation/transport integration or complete compatibility is implied. See [contract](../contracts/source-linkup-search-protocol.md).
+
+## Offline Speechify audio protocol (#1062 / THE-89)
+
+A provider-local pure native JSON/base64 codec covers three historical Speechify model rows and explicit mp3/wav/ogg/aac envelopes with bounded structural parsing. It adds no public audio/chat endpoint or change to OpenRouter request/response/stream/tool paths. Conformance tests preserve exact source scope and unknown usage; actual model/transport/final-provider IAM, approval, limits, audit, cancellation and per-attempt accounting must be composed separately before invocation. No runtime bridge, credential selection, current upstream validity or full compatibility is established. See [contract](../contracts/speechify-audio-protocol.md).
+
+## Offline Google inline audio subset (#1082 / THE-99)
+
+The six exact historical REST audio source identities require explicit voice/rate/profile and strict single-candidate/audio-only framing. Synthetic tests must verify bounded canonical inline PCM-to-WAV and supplied WAV byte preservation, no guessed rate, malformed/ambiguous intent and resource denials, duplicate raw JSON, absent-versus-zero usage and zero fetch. These pure codecs do not establish native Live/current model validity, sound quality, billing, invocation, authority, public API/discovery or full OpenRouter/provider/runtime parity. See [plan](plans/1082-google-inline-audio.md) and [contract](../contracts/source-google-inline-audio.md).
+
+## Decision source choice/noul codec (#1075)
+
+Pure HALX/AISense wire/data parsing creates no OpenRouter chat or /decisions HTTP endpoint and claims no complete client compatibility. Source protocol metadata and judgment labels never bypass model/provider IAM, limits, audit or usage; mandatory actual admission/accounting integration remains absent/safety-held. See [contract](../contracts/source-decision-choice-noul.md); all remaining source decision/provider/media facets stay open.
+
+## Source search JSON codecs (1060)
+
+Provider-local source evidence and three pure search codecs do not expose an external search API, proxy result links, register endpoints or expand OpenRouter-compatible gateway support. Source engine/credential flags, fixed endpoint metadata and parser fingerprints never grant routing or satisfy held approval/accounting integration. Unknown usage, unmeasured billing, unsupported native/richer facets and the remaining family/media/decision backlog remain explicit. See [contract](../contracts/source-search-json-protocol.md) and [plan](plans/1060-source-search-codecs.md).
+
+Result URLs require explicit nonempty HTTP(S) authority before URL parsing; authority-less and raw-backslash normalization or userinfo markers reject. Valid encoded path/query data remains unchanged and unfetched. This parser correction adds no route authorization, DNS/HTTP work or transport SSRF guarantee; the evidence helper and helper-only downstream code are unchanged.
+
+## FreeLLMAPI migration limitation (#1040 / THE-55)
+
+The offline preservation boundary retains all 68 credential identities and unsupported modalities/custom origins without activation. Its bounded opt-in Google nonstream text adapter reuses existing direct normalization behind the owned IAM/eligibility/reservation/audit/usage controls; it does not widen OpenRouter request/response, streaming, tool or external-client support. Source aliases remain unresolved and destination aliases are explicit administrator bindings. Direct nonstream cancellation/deadline now covers response-body parsing, with unknown usage and no replay after response start. [Source-derived synthetic conformance tests](../test/freellmapi-google-text.test.ts) and [inventory reconciliation](../test/freellmapi-migration.test.ts) are offline only; full FreeLLMAPI parity and complete OpenRouter compatibility remain open. See [contract](../contracts/freellmapi-migration.md).
+
+## Offline Brave/SerpSearch GET subset (#1066 / THE-91)
+
+Pure historical GET framing/parser coverage adds no external search/chat endpoint or compatible stream/tool changes. Source target/query/header metadata and result links never grant routing approval, credential selection or URL following; mandatory IAM/limits/audit/accounting/cancellation remain held integration. Synthetic conformance includes exact percentencoding and response bounds, generated-rank provenance, unknown usage and no fetch. Full provider/search/OpenRouter compatibility and live validity remain unestablished. See [contract](../contracts/source-search-get-protocol.md).
+
+Result URLs require explicit nonempty HTTP(S) authority before URL parsing. Authority-less or raw-backslash normalization and userinfo markers reject; valid encoded path/query data remains unfetched and unchanged. This is display-data validation, not route authorization or a transport SSRF guarantee.
+
+## Isolated NVIDIA function protocol (1055)
+
+The provider-local NVIDIA single-function codec adds source-derived synthetic request/response validation only, with strict closed primitive-object schemas and caller parallel=true denial. It supplies no transport/active registry/gateway route, tool execution or real authority/accounting bridge; external OpenRouter compatibility does not expand. Native source declarations and proposed aliases/key bindings do not grant capability or establish live validity. Full tools/streams/richer schemas and other providers remain incomplete. See [contract](../contracts/nvidia-single-function.md) and [plan](plans/1055-nvidia-single-function.md).
+
+## Kokoro source media codec (#1073)
+
+This pure internal SpeechParams-shaped codec adds no OpenRouter/OpenAI HTTP speech route or complete client compatibility. Explicit source voice mapping and unfetched artifact data cannot waive destination IAM, limits, audit or usage safeguards; unknown usage and absent/safety-held invoker/bridge remain explicit. See [contract](../contracts/source-kokoro-media-protocol.md); broader WAV/voice/media/provider parity remains incomplete.
+
+## Multipart transcription source codec (#1078)
+
+This pure six-row upload/JSON-text normalization codec creates no OpenRouter/OpenAI audio HTTP route or complete client conformance. Fixed source metadata, copied binary/hash and no-auth OVH source behavior never waive IAM/approval/health/limits/audit/usage safeguards; actual transport/admission/accounting and richer formats remain absent or safety-held. See [contract](../contracts/source-multipart-transcription.md); no provider/key validity or full THE55 parity claim.
+
+## Offline ElectronHub inline PNG subset (#1080 / THE-98)
+
+The pure two-model codec preserves exact proposals and all9 image rows, serializes no invented PNG selection field, validates bounded noninterlaced RGB/RGBA PNG rasters, and rejects malformed or unsupported bytes with constant errors and zero fetch. Independent synthetic FFmpeg raster hashes establish only container/raster behavior. Usage, quality, provider validity and authority remain unknown; no public API, discovery, transport, admission/accounting or OpenRouter compatibility expansion is established. See [plan](plans/1080-electronhub-inline-png.md) and [contract](../contracts/source-electronhub-inline-png.md).
+
+## Offline AI Horde text subset (#1084 / THE-100)
+
+The pure source codec must preserve31 original models/30 literal identities plus the unresolved inactive row, exact68 credential namespaces and NULL key assignments. Explicit bounded text history, output minimum16 without flooring/defaulting, stop-array intent and strict supplied model/choice/finish/JSON/usage parsing must pass synthetic zero-fetch tests. This blocking historical proxy framing is not native streaming, anonymous permission, billed/free usage, worker identity, actual admission/invocation or complete OpenRouter/provider/runtime parity. See [plan](plans/1084-aihorde-text.md) and [contract](../contracts/source-aihorde-text.md).

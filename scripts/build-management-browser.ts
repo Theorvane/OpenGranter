@@ -6,6 +6,8 @@ import { build } from 'esbuild';
 export interface ManagementBrowserBuildOptions {
   readonly root: string;
   readonly entry: string;
+  /** Exact reviewed public shared files relative to root. No transitive/directory grant. */
+  readonly publicSources?: readonly string[];
 }
 
 /** Builds reviewed public source, not a secret scanner or untrusted-code sandbox.
@@ -14,10 +16,28 @@ export interface ManagementBrowserBuildOptions {
 export async function buildManagementBrowser(
   options: ManagementBrowserBuildOptions,
 ): Promise<string> {
+  const grants = [...(options.publicSources ?? [])];
   const root = await realpath(resolve(options.root));
   const source = await realpath(resolve(root, 'src/management'));
+  const repositorySource = await realpath(resolve(root, 'src'));
+  function within(parent: string, path: string) {
+    const child = relative(parent, path);
+    return !!child && child !== '..' && !child.startsWith('..' + sep) && !isAbsolute(child);
+  }
+  if (!within(root, repositorySource) || !within(repositorySource, source))
+    throw new Error('Management build requires repository-local sources');
+  const allowed = new Set<string>();
+  for (const grant of grants) {
+    if (typeof grant !== 'string' || isAbsolute(grant))
+      throw new Error('Management build requires root-relative public sources');
+    const canonical = await realpath(resolve(root, grant));
+    if (!within(repositorySource, canonical) || !canonical.endsWith('.ts'))
+      throw new Error('Management build requires local TypeScript sources');
+    allowed.add(canonical);
+  }
   // Fixed reviewed pure closure, not a general shared/server source allowlist.
   const shared = new Set([
+    resolve(root, 'src/export/csv.ts'),
     ...['attribution', 'record-usage', 'stored-row', 'cost-comparison', 'json'].map((name) =>
       resolve(root, 'src/shared/usage', `${name}.ts`),
     ),
@@ -27,15 +47,11 @@ export async function buildManagementBrowser(
   ]);
   async function local(path: string, transitive = false) {
     const canonical = await realpath(path);
-    const child = relative(source, canonical);
     if (
-      !child ||
-      child === '..' ||
-      child.startsWith(`..${sep}`) ||
-      isAbsolute(child) ||
-      !canonical.endsWith('.ts')
+      !canonical.endsWith('.ts') ||
+      (!within(source, canonical) &&
+        (!transitive || (!shared.has(canonical) && !allowed.has(canonical))))
     ) {
-      if (transitive && shared.has(canonical)) return canonical;
       throw new Error('Management build requires local TypeScript sources');
     }
     return canonical;
@@ -80,28 +96,41 @@ export async function buildManagementBrowser(
   return output.text;
 }
 
+/** Publish complete UTF-8 bytes beside the destination without overwriting it. */
+export async function publishManagementBrowserArtifact(javascript: string, destination: string) {
+  const staging = await mkdtemp(resolve(dirname(destination), '.opengranter-build-'));
+  try {
+    const artifact = resolve(staging, 'app.js');
+    await writeFile(artifact, javascript, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    await link(artifact, destination);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
     const entry = args[0];
-    const output = args[2];
-    if (!entry || (args.length !== 1 && (args.length !== 3 || args[1] !== '--output' || !output)))
-      throw new Error('Explicit entry and optional output required');
-    const javascript = await buildManagementBrowser({ root: process.cwd(), entry });
+    if (!entry) throw new Error('Explicit entry required');
+    let output: string | undefined;
+    const publicSources: string[] = [];
+    for (let index = 1; index < args.length; index += 2) {
+      const flag = args[index];
+      const value = args[index + 1];
+      if (!value || value.startsWith('--')) throw new Error('Missing option value');
+      if (flag === '--output' && output === undefined) output = value;
+      else if (flag === '--public-source') publicSources.push(value);
+      else throw new Error('Invalid build option');
+    }
+    const javascript = await buildManagementBrowser({ root: process.cwd(), entry, publicSources });
     if (output === undefined) {
       process.stdout.write(javascript);
     } else {
       // A new versioned artifact is published only after a complete build/write.
       // Hard-link creation is atomic and cannot replace files or symlinks.
       const destination = resolve(output);
-      const staging = await mkdtemp(resolve(dirname(destination), '.opengranter-build-'));
-      try {
-        const artifact = resolve(staging, 'app.js');
-        await writeFile(artifact, javascript, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
-        await link(artifact, destination);
-      } finally {
-        await rm(staging, { recursive: true, force: true });
-      }
+      await publishManagementBrowserArtifact(javascript, destination);
     }
   } catch {
     process.stderr.write(

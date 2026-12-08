@@ -8,14 +8,14 @@ import {
 } from '../src/gateway/postgres-sso-model-catalog-http.ts';
 import { createSsoManagementCatalogAuthority } from '../src/management/catalog-authority.ts';
 import { createSsoManagementCatalogClient } from '../src/management/catalog-client.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { discoveryModel } from './model-discovery-filters-fixture.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 async function fixture() {
   const jwt = await createSsoAccessTokenFixture();
   const db = new PGlite();
-  for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`
       INSERT INTO iam_principals VALUES ('human', 'human', true);
       INSERT INTO iam_policies VALUES ('allow', 'v1',

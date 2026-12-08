@@ -1,0 +1,3 @@
+# Separate successful execution completion from cleanup
+
+THE-20 requires a current, durably accounted execution before a success acknowledgment, while the approved reservation policy must preserve cleanup/accounting after expiry or revocation (#1021). Keep idempotent cleanup separate from a strict successful-completion transition that verifies current owner/lease/policy and committed successful handoff atomically, rather than making cleanup reject expired work or treating its acknowledgment as success. This preserves recovery and unresolved holds at the cost of explicit lifecycle composition and refusal of late success.

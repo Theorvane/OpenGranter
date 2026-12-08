@@ -7,8 +7,8 @@
     "node": ">=22.14.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check src test scripts package.json tsconfig.json biome.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "lint": "biome check src test scripts package.json tsconfig.json tsconfig.ui.json biome.json components.json",
     "format": "biome check --write src test scripts package.json tsconfig.json biome.json",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "check": "npm run typecheck && npm run lint && npm test && python3 scripts/check.py && npm run compatibility:check",
@@ -17,23 +17,38 @@
     "compatibility:opencode": "node --experimental-strip-types scripts/conformance-opencode.ts",
     "start": "node --experimental-strip-types scripts/start-gateway.ts",
     "codex:auth": "node --experimental-strip-types scripts/codex-auth.ts",
-    "management:build": "node --experimental-strip-types scripts/build-management-browser.ts"
+    "management:build": "node --experimental-strip-types scripts/build-management-browser.ts",
+    "management:workspace:build": "node --experimental-strip-types scripts/build-management-workspace.ts",
+    "management:usage:browser": "node --experimental-strip-types scripts/check-usage-browser.ts",
+    "management:start": "node --experimental-strip-types scripts/start-management.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
     "@electric-sql/pglite": "^0.5.8",
     "@openrouter/ai-sdk-provider": "3.1.0",
     "@openrouter/sdk": "1.4.18",
+    "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^22.20.4",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "ai": "7.0.153",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
     "esbuild": "0.25.12",
+    "lucide-react": "^1.84.0",
     "openai": "7.23.0",
-    "typescript": "^7.0.2",
-    "zod": "4.6.6"
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "jose": "6.2.12",
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "zod": "4.6.6"
   }
 }

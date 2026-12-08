@@ -10,17 +10,20 @@ import { createNodePostgresDirectChatServer } from './node-postgres-chat-server.
 import { createNodePostgresDualRouteChatServer } from './node-postgres-dual-chat-server.ts';
 import { createNodeRequestServer } from './node-request-server.ts';
 import type { PostgresDualRouteChatHandlerPorts } from './postgres-dual-chat-handler.ts';
-import { createPostgresSsoAuditHistoryHandler } from './postgres-sso-audit-history-http.ts';
+import {
+  createPostgresOwnedChatHandler,
+  type PostgresOwnedChatHandlerPorts,
+} from './postgres-owned-chat-handler.ts';
 import {
   createPostgresSsoCanonicalReviewServer,
   type PostgresSsoCanonicalReviewPorts,
 } from './postgres-sso-canonical-review-http.ts';
+import { createPostgresRfc9068SsoCurrentPrincipalHandler } from './postgres-sso-current-principal-http.ts';
 import {
   createPostgresRfc9068SsoManagementHandler,
   type createPostgresRfc9068SsoManagementServer,
 } from './postgres-sso-management-http.ts';
 import { createPostgresSsoModelCatalogHandler } from './postgres-sso-model-catalog-http.ts';
-import { createPostgresSsoUsageHistoryHandler } from './postgres-sso-usage-history-http.ts';
 
 interface GatewayRuntimeInfrastructure {
   readonly host: string;
@@ -37,6 +40,31 @@ export interface PostgresGatewayRuntimePorts
 export interface PostgresDualRouteGatewayRuntimePorts
   extends Omit<PostgresDualRouteChatHandlerPorts, 'client'>,
     GatewayRuntimeInfrastructure {}
+
+export interface PostgresOwnedRoutingGatewayRuntimePorts
+  extends Omit<PostgresOwnedChatHandlerPorts, 'connection'>,
+    GatewayRuntimeInfrastructure {}
+
+/** Explicit owned routing; never inferred from publication or bootstrap contents. */
+export async function startPostgresOwnedRoutingGateway(
+  ports: PostgresOwnedRoutingGatewayRuntimePorts,
+) {
+  return startOwnedPostgresGateway(ports, async (connection) =>
+    createNodeRequestServer(
+      createPostgresOwnedChatHandler({
+        connection,
+        now: ports.now,
+        newRequestId: ports.newRequestId,
+        loadRuntimeApproval: ports.loadRuntimeApproval,
+        readHealth: ports.readHealth,
+        bindingKey: ports.bindingKey,
+        resolveSecret: ports.resolveSecret,
+        resolveEvidence: ports.resolveEvidence,
+        ...(ports.fetcher === undefined ? {} : { fetcher: ports.fetcher }),
+      }),
+    ),
+  );
+}
 
 export interface PostgresSsoManagementRuntimePorts
   extends Omit<Parameters<typeof createPostgresRfc9068SsoManagementServer>[0], 'client'>,
@@ -199,13 +227,12 @@ export async function startPostgresSsoManagementGateway(ports: PostgresSsoManage
     const tokens = createPostgresRfc9068SsoManagementHandler({ ...managementPorts, client });
     const catalog = createPostgresSsoModelCatalogHandler({ ...managementPorts, client });
     const { now, issuer, audience, jwks, newRequestId } = managementPorts;
-    const historyPorts = { client, now, issuer, audience, jwks, newRequestId };
-    const usage = createPostgresSsoUsageHistoryHandler(historyPorts);
-    const audit = createPostgresSsoAuditHistoryHandler(historyPorts);
+    const principalPorts = { client, now, issuer, audience, jwks, newRequestId };
+    const principal = createPostgresRfc9068SsoCurrentPrincipalHandler(principalPorts);
     const application = (request: Request) => {
       const path = new URL(request.url).pathname;
-      if (path === '/management/v1/usage') return usage(request);
-      if (path === '/management/v1/audit') return audit(request);
+      if (path === '/management/v1/me' || path === '/management/v1/principal')
+        return principal(request);
       return path === '/management/v1/models' || path.startsWith('/management/v1/models/')
         ? catalog(request)
         : tokens(request);

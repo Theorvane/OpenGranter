@@ -1,5 +1,64 @@
 # Architecture Draft
 
+## Offline Gemini 3.5 proposal (#1046 / THE-63)
+
+The isolated preview has no runtime dispatch, credentials or registration wiring. Model-specific request projection is distinct from response compatibility, authorization and billing evidence; see [contract](../contracts/gemini35-offline-candidate.md). Historical PR1042/inventory and THE61 transport-cleanup limits are unchanged.
+
+## Installed owned composition (#1037 / THE-53)
+
+The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
+
+## Configuration revision navigation (#641 / THE-48)
+
+The opt-in configuration read service exposes bounded descending keyset metadata pages under the existing active-human SSO, explicit ReadConfiguration policy and mandatory audit transaction. Only numeric revision IDs and creation times are selected; list reads do not load configuration JSON or registry secrets. Cursors carry a validated page size and existing revision position, grant no authority and provide no multi-page snapshot guarantee. The management panel replaces each page, invalidates stale controls and requires an exact revision read to obtain current publication CAS metadata. No schema migration, write grant, provisioning, gateway activation or runtime-readiness claim is added. See [plan](plans/641-configuration-revision-navigation.md) and [contract](contracts/owned-route-configuration.md).
+
+## Owned text stream composition (#1023 / THE-36)
+
+The owned lifecycle supplies authorized direct/OpenRouter attempts to shared text delivery checks and the existing bounded HTTP coordinator. It never nests a second routing executor. Runtime capability is mode-specific and captured in the existing immutable request/approval binding; final usage/DONE follows real handoff, required audit, current authority and active completion. Client cancellation aborts upstream and pending output, retaining uncertain usage/liability without replay. Function streams/tool continuations and operational provisioning remain separate. See [plan](plans/1023-owned-text-stream.md) and [contract](../contracts/owned-runtime-gateway.md).
+
+## Explicit owned nonstream composition (#1021 / THE-33)
+
+The separately selected PostgreSQL owned handler reuses the common HTTP parser, current proxy/IAM attachments, discovery formatter and completion/error projection. A coherent publication/revision read is re-attested against a strictly copied administrator runtime artifact; fixed origins, destination/capability/input/output/limit evidence and matching automatic health govern eligibility. Private single-use references and a keyed bounded-request binding are internal authority. Discovery branches before admission and never consumes quota/money; actual invocation reserves the complete eligible set once, commits exact candidate intent before secrets/fetch and rechecks authority across awaits. Existing adapters dispatch one fixed direct destination or singleton-bounded OpenRouter attempt, with one managed usage identity per real durable slot.
+
+```mermaid
+flowchart TD
+  A[Authenticated principal] --> S[Approved published scope]
+  S --> I[Model, transport and final-provider IAM]
+  I --> E[Capability and fresh health]
+  E --> D[Authorized discovery: no reservation]
+  E --> R[Bounded invocation and real admission]
+  R --> T[Fresh authority and committed intent]
+  T --> P[Registered adapter]
+  P -->|known completion| U[Usage handoff and required audit]
+  P -->|uncertain| X[Unknown handoff and cleanup: no replay]
+  U --> C{Active completion succeeds?}
+  C -->|yes| O[Successful HTTP response]
+  C -->|no| F[Withhold success and retain liability]
+  X --> F
+```
+
+`completeActive` verifies current policy/owner/lease and committed successful handoff in one transaction, refreshing time after ledger reads. Idempotent cleanup remains available after failure/expiry and never becomes success authority or a TTL write-off. Completion promises are retained before awaiting, preventing automatic mutation replay after an uncertain acknowledgment. Default listeners/catalogs are not converted; tools/streams, operational source/key/invoice provisioning and installed/distributed acceptance remain parent work. See [contract](../contracts/owned-runtime-gateway.md), [plan](plans/1021-authenticated-owned-text.md) and [ADR0011](adr/0011-separate-successful-completion-from-cleanup.md).
+
+## Automatic health collector boundary (#1019)
+
+The opt-in server-owned collector captures a fixed destination registry and explicit versioned health policy. Passive ingestion and an abortable sequential status polling loop produce bounded in-memory evidence; source timestamps govern freshness. One pending status read per destination, capped exponential failure backoff and generation fencing prevent overlap or late-response resurrection. No fetcher, inference, secret, ledger or gateway port exists. An injected status reader must use approved non-inference metadata with exact destination scope; integration and source provisioning remain separate. See [contract](../contracts/automatic-routing-health.md) and [plan](plans/1019-automatic-health.md).
+
+## Durable reservation infrastructure (#1016)
+
+The opt-in service locks a permanent principal-policy row for admission, intent, usage handoff, settlement and recovery. Empty migration tables add no default allowance. Complete candidate exposure, cross-window uncertainty and current-window settled debit are counted with exact decimal arithmetic. Opaque owner tokens fence execution; start intent commits before adapter entry. Handoff composes the existing immutable usage ledger and allowlisted reservation audit into the same existing transaction connection. Expiry/recovery revoke execution and release only never-entered slots. Trusted evidence resolution remains separate from provider reports; overrun is preserved and blocks admission. The service independently applies existing model, transport and final-provider IAM. Authenticated HTTP/stream composition with the merged opt-in core and policy/bound provisioning remain separate work; using only the old core reserve/complete port is insufficient. See [contract](../contracts/durable-reservations.md).
+
+## Separate owned-configuration publication (#641 / THE-17)
+
+Approved-registry discovery (#1026 / THE-40) is a strict alternative body on the existing read operation. It reuses current SSO/IAM and the transaction-aware trusted loader, validates and deterministically orders reference-only metadata, and requires the existing read audit before returning the snapshot version and choices. No database migration, parallel permission path, secret resolution, external discovery or gateway behavior changes are introduced. Subsequent writes/publication retain current-registry attestation. See [discovery plan](plans/1026-approved-configuration-discovery.md).
+
+The opt-in administration panel reads that snapshot through its existing authorized request port and keeps approved references only in ephemeral registration state. Complete new revisions use the existing create endpoint; saved configuration is projected without references and requires a subsequent read before existing publication CAS review. Denial/disposal clears drafts and cancels pending discovery/create; uncertain create acknowledgements never automatically retry. No backend, authentication acquisition, gateway or deployment integration is added. See [registration plan](plans/641-first-registration.md) and [UI contract](contracts/owned-configuration-viewer.md).
+
+An opt-in SSO management handler/server composes current human bindings, IAM attachments and a dedicated transaction-capable PostgreSQL connection. Additive migration 015 stores immutable complete revisions, a singleton publication pointer with monotonic generation, and allowlisted administrative audit. Trusted deployment supplies a versioned exact provider/host/credential-reference/mapping registry through a transaction-aware loader; HTTP cannot self-attest. Mutation and audit commit atomically; CAS locks the pointer and rollback revalidates. No existing gateway, catalog/discovery or IAM pointer is changed. The merged owned core remains an opt-in library; activation, runtime translation, reservations and owned-event projection are separate prerequisites. See [contract](contracts/owned-route-configuration.md) and [plan](plans/641-owned-route-configuration.md).
+
+## Opt-in owned routing core (#7 / THE-10)
+
+`invokeOwnedRoute` snapshots registered destinations, reuses model/final-provider IAM and additionally checks transport-provider IAM, filters trusted eligibility evidence, obtains a required all-attempt reservation and invokes a common bounded strategy. Administrator priority and code-unit ID order provide deterministic default/fallback. Dispatch uses existing direct/OpenRouter adapters and managed audit/usage execution, with singleton verified OpenRouter provider bounds and response-start replay barriers. No existing gateway path is changed; persisted configuration, concrete reservations, gateway/stream composition and UI remain prerequisites. See [contract](contracts/owned-provider-routing.md), [plan](plans/7-owned-provider-routing.md), and [ADR 0009](adr/0009-owned-provider-routing.md).
+
 ## Model-response v4 provenance review (#543)
 
 Use the existing structural projector/fixed-source transport without widening traversal or ignoring nullable keys. Pair the response pin v4 with its validator gate; remove only the seven reviewed markers and refresh its canonical source/projection digests. Restore markers in independent tests to reconstruct the complete previous digest. Other five pin bytes, all runtime source and operational schemas remain unchanged. See [plan](plans/543-model-response-drift.md) and [contract](../contracts/model-response-schema.md#reviewed-version4-checkpoint-543).
@@ -1359,6 +1418,12 @@ Eight registered text/function response consumers reuse the bounded Retry-After 
 
 The shared HTTP streaming adapter carries optional bounded metadata only for upstream/provider-failed terminal results. Before its first SSE response handoff and without cancellation, compatible JSON status uses the observed code and both bases may add a safe hint; legacy status stays502. After handoff or cancellation it discards the upstream overrides and preserves existing generic SSE/interruption-audit logic. Local/persistence failures cannot inherit metadata, and success/final fallback outcomes do not accumulate previous advisories. Registration, IAM, limits, retry eligibility, backpressure, final usage/DONE gating and operational records remain unchanged. See [plan](plans/558-prestream-errors.md) and [contract](../contracts/openrouter-error-schema.md#pre-stream-observed-status-and-retry-hints-558).
 
+## Observed timeout scalar projection (#560)
+
+Extend the pure status allowlist to observed408 with other/upstream classification and504 with server-error. Nonstream adapters supply rejected HTTP status; text/function consumers supply their known response status through the same constructor allowlist. Keep responseStarted:true/possiblyBilled:true and existing classification without converting transport timeout categories into protocol evidence. Route projection still revalidates observed matching metadata after required accounting/audit; no HTTP handler/status-format expansion is needed beyond the existing scalar union.
+
+Keep Retry-After parsing limited to429/503 and suppress contradictory hints for validated408/504 in both constructors and terminal route projection, so legacy502 cannot inherit them. Existing unknown-status behavior, generic started-stream errors/interruption audit, safe local/persistence errors, cancellation and fallback eligibility remain. No new route authority, schema, dependency or pin. See [plan](plans/560-timeout-statuses.md) and [contract](../contracts/openrouter-error-schema.md#observed-upstream-timeout-statuses-560).
+
 ## Executable service adapter (#564)
 
 The npm start command composes the persisted dual-route runtime through an explicit trusted deployment bootstrap module. The executable validates environment configuration, owns listener/clock/request IDs and handles process signals with a single bounded drain. No secret-manager or limits policy is silently supplied. Readiness, manifests, secret adapters, quotas, SSO listener lifecycle and recovery remain separate. See the [service guide](guides/service.md) and [contract](../contracts/gateway-service.md).
@@ -1438,6 +1503,10 @@ Explicit caller-authorized export adapter reads one bounded CSV page with existi
 The explicit `createPostgresSsoUsageHistoryHandler` factory owns a non-overridable PostgreSQL metadata writer and composes the existing fresh signed-token SSO/IAM usage service. Additive migration 013 is included in the trusted source manifest. A dedicated SSO usage audit table retains request/actor/policy/target/mode/outcome/count metadata rather than synthetic proxy identities or content. The awaited INSERT must return one valid event ID before any service result is exposed. Database ownership, migration execution, session/BFF, listener and runtime mounting are not activated by the factory. See [plan](plans/642-durable-sso-usage-http.md).
 
 
+## CSV continuation progress (#642)
+
+Browser CSV export rejects repeated or backwards next-cursor metadata before consuming the body. Continuations must advance in descending timestamp and UTF-8 attempt-ID order relative to the serialized request cursor, including when the caller mutates its filters while transport is pending. Invalid metadata yields a private unavailable state and cancels the unread body. This is a transport guard, not CSV-row revalidation, session activation or installed/browser acceptance. See [plan](plans/642-export-cursor-progress.md).
+
 ## Verbatim CSV encoding (#642)
 
 Preserve an existing leading UTF-8 byte-order mark, including when it is split across stream chunks; never add a marker to an unmarked export. Strict UTF-8 decoding and existing byte/time bounds remain enforced. This transport-only correction does not activate UI/session/downloads. See [plan](plans/642-csv-byte-order-mark.md).
@@ -1451,6 +1520,18 @@ Reject identity-encoded CSV whose observed UTF-8 byte length disagrees with a su
 An explicit caller-authorized JSON page adapter preserves unknown usage, estimated/billed decimal costs and duplicate markers; validates and sanitizes the entire page, filter isolation, order and opaque continuation; bounds bytes/time and suppresses stale identity results. No UI/session/runtime activation. Local signed-SSO + migrated embedded SQL + durable-audit Fetch integration is not installed/browser acceptance. See [contract](../contracts/management-usage-client.md) and [plan](plans/642-browser-usage-history.md).
 
 JSON usage transport also withholds complete-looking pages when uncompressed Content-Length disagrees with observed UTF-8 bytes. Exact multibyte lengths, absent lengths and compressed Fetch decoded bodies remain accepted within the existing bounds. No UI/session/runtime activation.
+
+## Usage review lifecycle (#642)
+
+Read-only SSO usage lifecycle copies filters, follows only current opaque continuation and replaces pages. Loading, identity change, expiry and teardown clear old rows; stale completions cannot publish. Unknown costs and duplicate markers are preserved. Caller owns trusted authorization, expiry and rendering; no session/runtime activation. See [plan](plans/642-usage-review-session.md) and [contract](../contracts/management-usage-session.md).
+
+## Audit collection traversal (#856)
+
+The SQL reader and shared HTTP projector visit every bounded collection position through existing validators, so missing slots cannot bypass projection. JSON and CSV reuse the same fail-closed page boundary and mandatory read-failure audit. No schema, session or runtime activation change. See [contract](../contracts/audit-page-completeness.md).
+
+## Explicit public browser import closure (#853)
+
+The canonical management UI may reuse explicitly reviewed pure shared TypeScript sources via exact build-time publicSources grants. Default management-only restrictions, entry containment, transitive grant requirements, node/package denial and atomic artifact publication remain unchanged. No browser session or API activation is implied. See [plan](plans/853-reviewed-browser-sources.md) and [contract](../contracts/management-browser-build.md).
 
 ## CSV browser page progress (#642)
 
@@ -1485,9 +1566,9 @@ The native token-issuance panel consumes the existing caller-owned authorized Ca
 
 The shared token-management panel wraps the approved request port and composes the existing issuance/revocation modules without new endpoints, session decisions or IAM behavior. Fresh 401/403 terminates both children before rendering the safe boundary view. Caller disposal on known expiry/logout/identity/navigation remains mandatory; cleanup never implies revocation or rollback. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Owned management history dispatch (#642)
+### Dedicated history runtime dispatch (#642)
 
-The existing opt-in management runtime dispatches exact usage/audit API paths to their canonical durable factories on its one migrated connection; trusted configuration is explicitly enumerated. Catalog/token dispatch and optional shell remain unchanged. The separate canonical read-only runtime remains separate and read-only. No new schema, session authority or default activation.
+The canonical read-only review runtime dispatches the exact Usage and Audit paths to their durable factories on its owned connection. The SSO management runtime leaves those paths unmounted and retains Account, token and catalog dispatch. No new schema, session authority or default activation.
 
 ## Shared usage wire projection (#642)
 
@@ -1527,3 +1608,141 @@ operations-session.ts composes the existing operations mount with the existing C
 
 ### Operations body deadline enforcement (#637)
 The trusted operations adapter wraps response bodies with zero-prefetch streaming reads. Each read checks the current grant and clock before and after awaiting source data, including EOF; rejection cancels the reader without waiting for source cancellation before showing the safe boundary. Existing clients retain their bounded JSON/CSV parsers. This fixes the headers-before-expiry/body-after-expiry gap without buffering whole responses or changing authentication contracts.
+
+
+## Late operations response disposal (#637)
+
+If an abort-ignoring trusted request returns headers after logout, expiry, identity replacement, navigation or disposal, the operations adapter rejects it and attempts to cancel its unused body without waiting. Cancellation failures stay private; local cleanup does not guarantee remote resource reclamation or mutation rollback. Existing success, denial and streamed authority checks remain unchanged. No public entry or session acquisition is enabled. See docs/plans/637-operations-stream-teardown.md (repository-root relative).
+
+## Request-scoped usage API (#642)
+
+Existing principal-scoped management and proxy usage histories accept an optional exact request_id filter, intersected with model/time/keyset filters for JSON and CSV. Canonical parameterized SQL and full-page/lookahead validation preserve isolation; fresh IAM and mandatory audit remain required. No new authority, session acquisition, schema or deployment activation. Browser drilldown integration and installed/live acceptance remain separate. See [plan](plans/642-usage-request-filter.md) and [contract](../contracts/usage-request-filter.md).
+
+## Canonical Account identity read (#637 / #639)
+
+The canonical read composition now routes exact /management/v1/me and /management/v1/principal to fresh registered-key active-human authentication and mandatory dedicated SQL audit. This ports the existing PR769/771/775/777 Account contract, not a browser login/session approval or IAM grant. The me response contains only principalId; principal contains only id and kind. The explicit optional [audit SQL contract](../contracts/sql/current-principal-audit.sql) is NOT a default migration and is never auto-installed; missing audit storage fails closed. Caller-owned committed/autocommit SQL and schema approval remain prerequisites. No runtime activation or deployment is included. See [contract](../contracts/canonical-current-principal.md) and [plan](plans/639-canonical-current-principal.md).
+
+
+## Owned Account API integration (#639)
+The existing management runtime dispatches only exact /me and /principal to the canonical current-principal composition with enumerated JWT configuration, newRequestId and the one owned connection. Token and catalog routing retain the existing lifecycle. History is served by the dedicated canonical review runtime. The public shell acquires no authority. Optional audit schema is not migrated or installed. See contracts/current-principal-owned-runtime.md.
+
+## Opt-in SSO operations HTTP checkpoint (#637)
+
+A new caller-owned HTTP composition connects existing human bearer-authenticated token issue/revoke to canonical models list/detail and usage/audit JSON/CSV. Existing read-only review remains read-only; existing fresh authentication, IAM and durable audits are reused. No browser session acquisition, new authority, runtime activation or deployment is introduced. Migrated embedded SQL and bound loopback HTTP are local integration evidence, not installed PostgreSQL, external IdP/browser login or provider acceptance. See [plan](plans/637-sso-operations-http.md) and [contract](../contracts/sso-operations-http.md). Original PRD, administrator login, CRUD and deployment/handoff goals remain open.
+## Review DOM integration compatibility (#637)
+
+Legacy extraction paths forward canonical shared projections rather than duplicating validation or exception constructors. The browser build admits only the existing reviewed canonical shared closure, not legacy server paths. See [plan](plans/637-review-dom-main-integration.md).
+
+## Disconnected management response cleanup (#637)
+
+The shared Node adapter discards a response returned after client disconnect without awaiting its producer cancellation. This lets request listeners settle even when cleanup stalls; cleanup remains best-effort, not forced producer reclamation or mutation rollback. See [plan](plans/637-disconnected-response-cleanup.md) and [contract](../contracts/disconnected-management-response.md). Actual local socket tests cover cancellation and continued service, not administrator login, installed deployment or provider acceptance.
+
+## CSP-compatible model descriptions (#637)
+The public management shell serves a fixed no-store stylesheet and links it explicitly. Published multiline descriptions use a fixed class and literal text, never inline styles or HTML. CSP remains unchanged; static method/framing/query checks and exact API delegation remain in force. See [plan](plans/637-model-description-csp.md) and [contract](../contracts/model-description-csp.md). Local native-browser rendering is not company SSO, installed PostgreSQL, deployment or provider acceptance.
+
+
+## Issued-token revocation handoff (#640)
+
+The caller-owned token management composition passes only a validated credential ID from issuance to revocation review. The optional callback is presentation wiring, not authority; existing SSO/IAM and durable audit remain server-enforced. Review cannot replace in-flight mutations and never submits a POST. See [contract](../contracts/issued-token-revocation.md).
+
+
+## Account response byte integrity (#639)
+The caller-authorized Account client rejects malformed, oversized or mismatched identity/no-encoding Content-Length before publishing identity. It cancels declared overflow without waiting for EOF. Fetch-decoded compressed representations are not compared with their compressed wire length; all decoded bodies remain limited to 4096 bytes and fatal UTF-8. Rejection uses the existing unavailable/retry UI, never partial identity or raw diagnostics. No session, endpoint, authorization, storage or deployment change. See [plan](plans/639-account-response-integrity.md).
+
+## Request-scoped usage API (#642)
+
+Existing principal-scoped management and proxy usage histories accept an optional exact request_id filter, intersected with model/time/keyset filters for JSON and CSV. Canonical parameterized SQL and full-page/lookahead validation preserve isolation; fresh IAM and mandatory audit remain required. No new authority, session acquisition, schema or deployment activation. Browser drilldown integration and installed/live acceptance remain separate. See [plan](plans/642-usage-request-filter.md) and [contract](../contracts/usage-request-filter.md).
+
+
+## Request-scoped usage review (#642)
+
+Usage now accepts an exact Request ID filter and a row action that reloads authorized attempts for that request while preserving the current principal mode and applied model/time bounds. Self mode does not gain an explicit principal_id (which would require usage:ReadAll); explicit target mode retains its existing authorization. Fresh loads reset cursors; paging and current-page CSV retain request_id. JSON rows are checked against the captured exact request ID, and invalid IDs never reach transport. No complete-history, invoice-total, session or deployment claim. See [plan](plans/642-request-usage-browser.md) and [contract](../contracts/usage-request-review.md).
+
+## Canonical history UTC input (#988, #637, #642)
+The history view converts strict explicit UTC or integer draft text through a pure input helper before existing range/client validation. Transport continues to receive numeric from_ms/to_ms; no endpoint, identity, persistence, session or deployment architecture changes. Source980 integration remains partial.
+
+## Canonical history applied query scope (#988, #637, #642)
+
+Usage and Audit display the applied query scope separately from unapplied edits, including principal/self, model/request, UTC time bounds and page size. Only ready/empty pages expose it; pending/failure/invalid/terminal states hide it. Current-page CSV retains the same applied filters. This is not effective permissions or complete history. Clear filters retains its explicit all-filter reset behavior. See [contract](../contracts/history-applied-scope.md) and [plan](plans/988-canonical-model-drilldown.md).
+
+
+## Canonical operations page-exit integration (#990, #637)
+
+Integrate PR981 pagehide teardown into canonical PR989: dispose the complete trusted operations adapter for both persisted and nonpersisted exits, clearing Account/History/token display, pending local work, timers and download ownership. Retained controls and pageshow cannot reuse its grant. A new adapter and fresh trusted authority are required. No login acquisition, entry/runtime activation, IAM or DDL change, token revocation or mutation rollback claim. See docs/plans/990-canonical-operations-page-exit.md (repository-root relative); test/canonical-operations-page-exit.test.ts covers the public mount. Independent review/CI and parent gates remain mandatory; synthetic tests do not certify installed E2E.
+
+## Canonical Audit-to-Usage request investigation (#994)
+An authorized Audit row can open Usage for its exact request ID. Intersect destination applied Usage principal/model/time/page-size filters, clear its cursor and unapplied drafts, and require a fresh Usage read. Never copy Audit scope or infer Usage permission from Audit visibility. Canonical tab departure cancels pending CSV delivery; stale responses/controls cannot download or restore data after denial/disposal. Empty results are not proof of no provider call, bill, or complete history. Preserve pending JSON coalescing and all existing session/activation gates. See [plan](plans/994-canonical-audit-usage-investigation.md).
+
+
+## Required common gateway acknowledgement (#780)
+
+The existing common SQL audit append succeeds only after exactly one own result row with an own positive signed-bigint event_id (safe integer number or canonical decimal string). Missing, sparse, inherited, malformed or out-of-range acknowledgement fails privately with GatewayAuditUnavailable. Existing management credential denial returns no-store503 audit_unavailable before mutation; both public chat bases preserve their existing error envelopes and return503 instead of401 when required audit fails. No new host, schema, grant, retry or activation. An acknowledgement is not independent proof of transaction commit or exactly-once persistence. See [consolidation plan](plans/1006-boundary-hardening-consolidation.md).
+
+
+## Owned reader scope and terminal cancellation (#1006)
+
+Usage SQL reads copy principal/filter/limit and nested cursor coordinates before awaiting SQL so parameters and post-await validation use one owned scope. The canonical audit reader retains its existing scalar snapshot and gains the original mutation regressions. Usage and audit loading cancellation preserve exact retry scope but do not overwrite reentrant disposal or newer work after transport abort. No endpoint, permission, schema, route, accounting policy or activation changes. See [plan](plans/1006-reader-scope-consolidation.md).
+
+### Fenced recovery accounting (#1016)
+
+After acquiring the principal lock, refresh the injected clock before expiry/window decisions. Persist intent time before inference. If that execution is fenced and its original handoff is lost, authoritative settlement atomically writes an unknown-outcome/null-latency record through the same immutable usage ledger before releasing the hold. Actual provider, tokens and cost sources remain unknown; the evidence-backed reservation debit does not become a fabricated provider bill. Shared history JSON/CSV/detail validation supports this explicit unknown shape while existing known outcomes retain required numeric latency.
+
+## Published015 history bridge (#1016 / THE-32)
+
+The trusted complete bundle retains the independently published configuration015 and reservation015 bytes. Fresh installations use configuration015; an exact historical reservation015 checksum is accepted only as already-applied history. Additive016 validates that lineage and the complete original table family, then creates only the absent family in one transaction. Prior history rows, checksums/timestamps, configuration publication/audit and reservation intents/holds remain untouched; unknown history, partial/conflicting schema and missing/edited sources deny upgrade. Read committed history after uncertain acknowledgment, and retain the complete bundle and unresolved liabilities during operational rollback. This changes no gateway activation or runtime authority. See [plan](plans/1016-migration-history-bridge.md) and [ADR0010](adr/0010-preserve-published-migration015-histories.md).
+
+The runner validates the lineage-specific source schema before016, both families after DDL before inserting016 history, and both families on an already016 reopen. It locks the required relations through each validation transaction and checks columns, builtin types, NULL/identity/default semantics, primary/unique/foreign keys and CHECK expressions. Catalog fields and a bounded expression normalizer accept equivalent constraint names, comparison direction, constant casts and enum ordering; unsupported expressions or incompatible schema deny without repair. Both015 and the published016 SQL bytes/checksums remain immutable; the loader and runner pin those artifacts, and caller-added historical alternatives are rejected before storage access. This gate does not certify arbitrary manual schema rewrites, operational deployment readiness or provider behavior.
+
+
+## Bounded owned-routing audit projection (#1014)
+
+Owned-routing audit metadata reuses the existing shared projector, parameterized INSERT, acknowledgement barrier and principal history reader. Its closed metadata records reject unknown fields before persistence; no parallel ledger or automatic failure replay is introduced. The owned core and configuration are merged; durable reservation composition and authenticated HTTP/stream integration remain separate activation prerequisites. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
+
+## Source-independent reservation configuration validation (#1041 / THE-56)
+
+A pure internal parser captures complete data-only configuration and explicit expected principal/version/currency/window/current time, rejects stale or mismatched values with fixed safe errors, and returns an immutable detached record using existing durable decimal and principal semantics. It performs no SQL, authentication, source discovery or admission and adds no defaults. Current durable serialization, mandatory audit and indefinite uncertain-hold retention remain unchanged. See [plan](plans/1041-reservation-policy-configuration.md) and [contract](../contracts/reservation-policy-configuration.md).
+
+## Owned function execution composition (#1029 / THE-41)
+
+A separate owned function-stream port enables the existing validated function profile at the common HTTP boundary. The owned composition selects registered direct/OpenRouter function adapters and shares managed function framing/identity checks without nesting its accounting lifecycle. Runtime approval explicitly distinguishes nonstream-function-v1 and function-stream-v1 from both text modes; full bounded request, capability and destination scope remain bound to the reservation. Tool fragments stay on response delivery; content-free completion summaries alone reach routing/accounting. Existing freshness, cancellation, mandatory persistence and no-replay fences remain authoritative. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
+
+## Protected inactive source evidence (#1052 / THE-66)
+
+HANDOFFv1 capture pins exact manifest/row/value file bytes plus snapshot/generation, reconstructs original pre-rename source-row canonical hashes, validates foreign references and strict protected-value key/object hashes, and returns only inactive metadata/references. A pure captured-HANDOFF planner compares those references with the retained current generation and emits only added, unchanged, or explicit prior-digest reconciliation metadata; it is not an approval adapter. Protected files are bounded Unix regular files with no leaf symlink and private owner/mode checks; trusted ancestors, mounts, extended ACLs and producer administration remain deployment gates.
+
+The dedicated importer service reuses current human binding/IAM and requires WriteConfiguration plus ImportConfiguration. Namespace-serialized application017 tables retain immutable snapshots/generations/rows and transactional policy-version audit. Replay does not overwrite; dry-run exposes changed identities only as prior-digest reconciliation metadata, and apply requires that exact metadata in a new generation. Rollback marks only selected inventory evidence rolled back and retains it; no credential deletion, source rewrite or active-publication pointer exists. A dedicated reopen gate validates the additive017 checksum, schema objects, inactive CHECKs and relevant PUBLIC schema/table/column/sequence privileges before use; database-owner privilege is not an IAM boundary.
+
+The unmounted bootstrap composes the existing SSO verifier port, exact current binding, attachment snapshot, protected file reader and store. It does not reinterpret opaque Authelia/tools/inference tokens or create identities. Authentication snapshots, filesystem checks and store commits are not one distributed transaction; final-check races, uncertain commit acknowledgement and administrator file/ancestor integrity remain explicit operational limits. Independent runtime approval, endpoint admission, automatic health, liability/reservation and settlement composition remains mandatory before inference, with no uncertain replay. No imported row can mint those authorities. See [contract](../contracts/protected-source-import.md).
+
+## Copy saved revision to draft (#641 / THE-21)
+
+The panel passes its bounded credential-free exact-read projection to the existing registration editor and clears selection, list and publication authority. Fresh approved-registry discovery reconciles exact provider ID/kind/origin and alias/transport/final-provider/model/slug mappings before exposing the draft. All source provider registrations, including unused ones, remain members; current references stay ephemeral. Every route resets to disabled private research. Ordinary complete create adds no lineage or publication effect; current registry, IAM and mandatory audit revalidation remain server authoritative. Epochs, disposal, denial locks and uncertain-create recovery also govern seeded creation. See [plan](plans/641-configuration-copy-draft.md).
+
+### Caller-owned management SSO transport (#1105)
+
+The canonical operations session owns expiry, request cancellation and private UI teardown. Its opt-in SSO request adapter composes a caller-supplied access token with a trusted same-origin fetch port under the [transport contract](../contracts/sso-management-operations-transport.md). Session acquisition and server authorization remain outside this adapter.
+
+### Proxy-token expiry input (#1107)
+
+The issuance panel uses the existing strict UTC-to-millisecond parser. Conversion affects the input and confirmation display only. The existing server contract receives numeric Unix milliseconds after an explicit confirmation.
+
+### Request audit return navigation (#1109)
+
+The history workspace uses the same fresh read for its existing Usage tab and the explicit return action. It retains the source review and filters, cancels departing Audit CSV delivery, and uses the existing destination authorization and disposal logic.
+
+### Proxy credential metadata projection (#1111)
+
+The internal readers share a validated projection over the existing credential table. Exact detail binds principal and credential IDs, and inventory uses bounded C-collated keyset pagination. The existing issue and revoke store remains responsible for mutations and their audit events.
+
+### Whole filtered history CSV aggregation (#1113)
+
+A dedicated canonical CSV client follows the cursor against captured filters without replacing a displayed page. The action validates matching headers, retains row bytes, and invalidates the client at the whole-action deadline or on caller cancellation.
+
+## Signed-in history detail disclosure (#642)
+
+
+The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. Guidance about target identity and possible billing is derived from those same projected fields. The canonical history API and CSV serializers keep their existing projections.
+
+## FreeLLMAPI offline migration boundary (#1040 / THE-55)
+
+The sanitized matrix reconciler preserves metadata without resolving secrets or creating routes. A separate opt-in Google text invocation port binds credential-row-7/models-2 to the fixed official Google origin, exact gemini-2.5-flash and independently configured destination alias/credential reference. Source-enabled or unspecified scope grants no IAM, capability, health, quota or monetary authority. Existing owned execution retains those gates and mandatory attempt usage/audit/no replay. The shared direct nonstream invoker observes cancellation and its transport deadline through response-body parsing. Authority/bootstrap composition remains separate; no production wiring is supplied. See [contract](../contracts/freellmapi-migration.md); full provider/modalities/custom-origin parity remains unresolved.

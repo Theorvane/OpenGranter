@@ -1,3 +1,4 @@
+import { validateOwnedAuditDetails } from '../shared/audit/event-projection.ts';
 import type { AuditHistoryEvent, AuditHistoryPage } from '../shared/audit/history-types.ts';
 
 export type { AuditHistoryEvent, AuditHistoryPage } from '../shared/audit/history-types.ts';
@@ -8,6 +9,7 @@ import {
   validAuditHistoryFilters,
 } from './history-filters.ts';
 import { type GatewayAuditSqlClient, projectGatewayAuditEvent } from './postgres-gateway-audit.ts';
+import { validAuditPrincipalReference } from './principal-reference.ts';
 
 const MAX_BIGINT = 9_223_372_036_854_775_807n;
 
@@ -71,9 +73,7 @@ export function createPostgresAuditHistoryReader(
       throw new AuditHistoryUnavailable();
     }
     if (
-      typeof query.principalId !== 'string' ||
-      query.principalId.length === 0 ||
-      query.principalId.length > 256 ||
+      !validAuditPrincipalReference(query.principalId) ||
       !Number.isSafeInteger(query.limit) ||
       query.limit < 1 ||
       query.limit > 100 ||
@@ -108,7 +108,7 @@ export function createPostgresAuditHistoryReader(
       );
       if (result.rows.length > query.limit + 1) throw new AuditHistoryUnavailable();
       let previous = cursor?.numeric ?? MAX_BIGINT + 1n;
-      const events: AuditHistoryEvent[] = result.rows.map((value) => {
+      const events: AuditHistoryEvent[] = Array.from(result.rows, (value) => {
         const row = object(value);
         const eventId = positiveBigint(row.event_id);
         if (eventId.numeric >= previous || row.principal_id !== query.principalId) {
@@ -116,6 +116,7 @@ export function createPostgresAuditHistoryReader(
         }
         previous = eventId.numeric;
         const details = object(row.details);
+        validateOwnedAuditDetails(row.kind, details);
         const projected = projectGatewayAuditEvent(
           {
             ...details,

@@ -141,3 +141,40 @@ for (const status of [401, 403, 404, 500]) {
     app.dispose();
   });
 }
+
+test('unavailable catalog detail retries the exact alias and retires detached controls', async () => {
+  const root = new Element();
+  const app = mountManagementCatalog(root);
+  const requests: string[] = [];
+  let fail = true;
+  function button(label: string) {
+    const control = nodes(root).find((node) => node.tag === 'button' && node.textContent === label);
+    assert.ok(control, label);
+    return control;
+  }
+  try {
+    await app.authorize({
+      expiresAt: Date.now() + 60000,
+      request: async (path) => {
+        requests.push(path);
+        if (!path.endsWith('/demo')) return Response.json({ data: [model] });
+        return fail ? new Response(null, { status: 503 }) : Response.json(model);
+      },
+    });
+    const detached = button('demo');
+    detached.listeners.click?.();
+    await tick();
+    detached.listeners.click?.();
+    assert.equal(requests.length, 2);
+    const retry = button('Retry model lookup');
+    fail = false;
+    retry.listeners.click?.();
+    await tick();
+    retry.listeners.click?.();
+    assert.equal(requests.length, 3);
+    assert.equal(requests[2], requests[1]);
+    assert.match(text(root), /Published by/);
+  } finally {
+    app.dispose();
+  }
+});

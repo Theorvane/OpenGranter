@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresModelCatalogReader } from '../src/gateway/postgres-model-catalog.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { detailsModel, detailsPrivacy, relativeDetails } from './model-details-links-fixture.ts';
 import { discoveryFixture, discoveryModel } from './model-discovery-filters-fixture.ts';
 
@@ -170,7 +170,7 @@ test('PostgreSQL list/route boundaries capture relative links and reject corrupt
 test('migrated JSONB retains exact relative details and malformed stored links remain unreadable', async () => {
   const db = new PGlite();
   try {
-    for (const source of await loadPostgresMigrationSources()) await db.exec(source.sql);
+    await applyPgliteTestMigrations(db);
     await db.exec(
       "INSERT INTO catalog_models (alias,created_at_seconds,enabled) VALUES ('one',42,false)",
     );

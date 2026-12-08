@@ -118,7 +118,7 @@ test('known expiry erases a retained issued token node and disables detached con
   await tick();
   click(f.root, 'Proxy tokens');
   enter(f.root, 'Principal ID', 'person');
-  enter(f.root, 'Expiry (Unix milliseconds, integer)', '3000');
+  enter(f.root, 'Expiry (UTC ISO timestamp or integer Unix milliseconds)', '3000');
   click(f.root, 'Review issuance');
   click(f.root, 'Confirm issuance');
   await tick();
@@ -445,7 +445,7 @@ for (const late of ['bytes', 'eof'] as const) {
     await tick();
     click(f.root, 'Proxy tokens');
     enter(f.root, 'Principal ID', 'person');
-    enter(f.root, 'Expiry (Unix milliseconds, integer)', '3000');
+    enter(f.root, 'Expiry (UTC ISO timestamp or integer Unix milliseconds)', '3000');
     click(f.root, 'Review issuance');
     click(f.root, 'Confirm issuance');
     await tick();
@@ -493,7 +493,7 @@ for (const outcome of ['success', 'logout', 'replace', 'navigate', 'failure'] as
     await tick();
     click(f.root, 'Proxy tokens');
     enter(f.root, 'Principal ID', 'person');
-    enter(f.root, 'Expiry (Unix milliseconds, integer)', '3000');
+    enter(f.root, 'Expiry (UTC ISO timestamp or integer Unix milliseconds)', '3000');
     click(f.root, 'Review issuance');
     click(f.root, 'Confirm issuance');
     await tick();
@@ -532,5 +532,240 @@ for (const outcome of ['success', 'logout', 'replace', 'navigate', 'failure'] as
       );
     }
     f.app.dispose();
+  });
+}
+
+for (const reason of ['logout', 'expiry', 'replace', 'navigate', 'dispose'] as const) {
+  test(`stalled issuance source is cancelled immediately on ${reason}`, async () => {
+    const f = fixture();
+    let cancelled = 0;
+    let pulls = 0;
+    f.app.authorize({
+      expiresAt: 2000,
+      request: async (_path, init) =>
+        init.method !== 'POST'
+          ? empty()
+          : new Response(
+              new ReadableStream<Uint8Array>({
+                pull() {
+                  pulls++;
+                },
+                cancel() {
+                  cancelled++;
+                  return new Promise<void>(() => {});
+                },
+              }),
+              { status: 201 },
+            ),
+    });
+    await tick();
+    click(f.root, 'Proxy tokens');
+    enter(f.root, 'Principal ID', 'person');
+    enter(f.root, 'Expiry (UTC ISO timestamp or integer Unix milliseconds)', '3000');
+    click(f.root, 'Review issuance');
+    click(f.root, 'Confirm issuance');
+    await tick();
+    assert.ok(pulls > 0);
+    if (reason === 'logout') f.app.clear();
+    if (reason === 'expiry') {
+      f.setTime(2000);
+      f.timers[0]?.fire();
+    }
+    if (reason === 'replace') f.app.authorize({ expiresAt: 4000, request: async () => empty() });
+    if (reason === 'navigate') click(f.root, 'History');
+    if (reason === 'dispose') f.app.dispose();
+    await tick();
+    assert.equal(cancelled, 1);
+    assert.doesNotMatch(text(f.root), /One-time token/);
+    f.app.dispose();
+    assert.equal(cancelled, 1);
+  });
+}
+
+for (const reason of ['logout', 'expiry', 'replace', 'navigate', 'dispose'] as const) {
+  test(`late headers cancel unused body after ${reason}`, async () => {
+    const f = fixture();
+    let deliver: ((response: Response) => void) | undefined;
+    let cancelled = 0;
+    f.app.authorize({
+      expiresAt: 2000,
+      request: () =>
+        new Promise<Response>((resolve) => {
+          deliver = resolve;
+        }),
+    });
+    await tick();
+    if (reason === 'logout') f.app.clear();
+    if (reason === 'expiry') f.setTime(2000);
+    if (reason === 'replace') f.app.authorize({ expiresAt: 4000, request: async () => empty() });
+    if (reason === 'navigate') click(f.root, 'Proxy tokens');
+    if (reason === 'dispose') f.app.dispose();
+    assert.ok(deliver);
+    deliver(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          cancel() {
+            cancelled++;
+            return new Promise<void>(() => {});
+          },
+        }),
+      ),
+    );
+    await tick();
+    assert.equal(cancelled, 1);
+    if (reason === 'replace') assert.match(text(f.root), /No history matches/);
+    if (reason === 'expiry') assert.match(text(f.root), /Session expired/);
+    if (reason === 'logout') assert.match(text(f.root), /Sign-in required/);
+    if (reason === 'navigate') assert.match(text(f.root), /Proxy tokens/);
+    if (reason === 'dispose') assert.equal(f.root.children.length, 0);
+    f.app.dispose();
+    assert.equal(cancelled, 1);
+  });
+}
+
+for (const status of [401, 403]) {
+  test(`denial body is cancelled without exposing diagnostics: ${status}`, async () => {
+    const f = fixture();
+    let cancelled = 0;
+    f.app.authorize({
+      expiresAt: 2000,
+      request: async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            cancel() {
+              cancelled++;
+              throw new Error('private-cancellation-diagnostic');
+            },
+          }),
+          { status },
+        ),
+    });
+    await tick();
+    assert.equal(cancelled, 1);
+    assert.match(text(f.root), status === 401 ? /Sign-in required/ : /Access denied/);
+    assert.doesNotMatch(text(f.root), /private-cancellation-diagnostic/);
+    f.app.dispose();
+  });
+}
+
+for (const mode of ['throw', 'reject', 'locked', 'empty'] as const) {
+  test(`late response cleanup isolates ${mode}`, async () => {
+    const f = fixture();
+    let deliver: ((response: Response) => void) | undefined;
+    f.app.authorize({
+      expiresAt: 2000,
+      request: () =>
+        new Promise<Response>((resolve) => {
+          deliver = resolve;
+        }),
+    });
+    await tick();
+    f.app.clear();
+    const body = new ReadableStream<Uint8Array>({
+      cancel() {
+        if (mode === 'throw') throw new Error('private-cancel-throw');
+        return Promise.reject(new Error('private-cancel-rejection'));
+      },
+    });
+    const response = new Response(mode === 'empty' ? null : body);
+    const reader = mode === 'locked' ? body.getReader() : undefined;
+    assert.ok(deliver);
+    deliver(response);
+    await tick();
+    assert.match(text(f.root), /Sign-in required/);
+    assert.doesNotMatch(text(f.root), /private-cancel/);
+    reader?.releaseLock();
+    f.app.dispose();
+  });
+}
+
+test('approved SSO operations release the active bearer on replacement and denial', async () => {
+  const f = fixture();
+  const requests: {
+    path: string;
+    bearer: string | null;
+    signal: AbortSignal | null | undefined;
+  }[] = [];
+  let deny = false;
+  let denied = false;
+  const request = async (path: string, init: RequestInit) => {
+    requests.push({
+      path,
+      bearer: new Headers(init.headers).get('authorization'),
+      signal: init.signal,
+    });
+    if (deny) {
+      denied = true;
+      return new Response(null, { status: 403 });
+    }
+    return empty();
+  };
+  f.app.authorizeSso({ accessToken: 'fixture.first', expiresAt: 2000, request });
+  await tick();
+  const previous = requests.slice();
+  assert.ok(previous.length > 0);
+  assert.ok(previous.every((entry) => entry.bearer === 'Bearer fixture.first'));
+  assert.ok(previous.every((entry) => !entry.path.includes('/routing-configurations/')));
+
+  deny = true;
+  f.app.authorizeSso({ accessToken: 'fixture.second', expiresAt: 2000, request });
+  await tick();
+  assert.equal(denied, true);
+  assert.ok(previous.every((entry) => entry.signal?.aborted));
+  const replacement = requests.slice(previous.length);
+  assert.ok(replacement.length > 0);
+  assert.ok(replacement.every((entry) => entry.bearer === 'Bearer fixture.second'));
+  assert.ok(replacement.every((entry) => entry.signal?.aborted));
+  assert.match(text(f.root), /Access denied/);
+  assert.doesNotMatch(text(f.root), /fixture\./);
+  f.app.dispose();
+});
+
+for (const status of [401, 403, 503, 'expiry'] as const) {
+  test(`Audit heading survives ${status} without restoring private controls`, async () => {
+    const f = fixture();
+    let reply: (response: Response) => void = () => assert.fail('Audit not pending');
+    const heading = () => nodes(f.root).find((node) => node.tag === 'h1')?.textContent;
+    try {
+      f.app.authorize({
+        expiresAt: 2000,
+        request: async (path) =>
+          path.includes('/audit?')
+            ? new Promise<Response>((resolve) => {
+                reply = resolve;
+              })
+            : empty(),
+      });
+      await tick();
+      const oldAudit = click(f.root, 'Audit');
+      assert.equal(heading(), 'Audit');
+      assert.match(text(f.root), /Loading history/);
+      if (status === 'expiry') {
+        f.setTime(2000);
+        f.timers[0]?.fire();
+        reply(empty());
+      } else {
+        reply(new Response(null, { status }));
+      }
+      await tick();
+      assert.equal(heading(), 'Audit');
+      assert.doesNotMatch(text(f.root), /Identity is not permission/);
+      if (status === 503) {
+        assert.match(text(f.root), /History unavailable/);
+      } else {
+        assert.match(text(f.root), /Access denied|Sign-in required|Session expired/);
+        assert.equal(
+          nodes(f.root).some((node) => node.tag === 'input'),
+          false,
+        );
+        oldAudit.listeners.click?.();
+        assert.equal(heading(), 'Audit');
+      }
+      f.app.authorize({ expiresAt: 3000, request: async () => empty() });
+      await tick();
+      assert.equal(heading(), 'Usage and audit history');
+    } finally {
+      f.app.dispose();
+    }
   });
 }

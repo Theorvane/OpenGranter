@@ -8,7 +8,7 @@ import {
 } from '../src/gateway/postgres-sso-token-management-service.ts';
 import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
 import { createRfc9068SsoAccessTokenVerifier } from '../src/identity/rfc9068-sso-access-tokens.ts';
-import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
 const jwt = await createSsoAccessTokenFixture();
@@ -235,7 +235,7 @@ for (const operation of ['issue', 'revoke'] as const) {
 
 async function fixture() {
   const db = new PGlite();
-  for (const migration of await loadPostgresMigrationSources()) await db.exec(migration.sql);
+  await applyPgliteTestMigrations(db);
   await db.exec(`
     INSERT INTO iam_principals VALUES ('human-admin','human',true),('other-human','human',true),('worker','service',true),('inactive','human',false),('target-service','service',true),('target-human','human',true);
     INSERT INTO iam_roles VALUES ('managers');

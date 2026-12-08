@@ -1,8 +1,29 @@
 # OpenGranter
 
+**Reservation**:
+A temporary allocation of request allowance and potential monetary exposure before model inference.
+
+**Liability ceiling**:
+An administrator-attested maximum monetary exposure for one bounded inference attempt.
+
+**Uncertain hold**:
+Reserved monetary exposure whose final charge or absence of charge has not been established.
+
+**Settlement evidence**:
+An authoritative attestation of the final monetary liability for a particular inference attempt.
+
 Shared domain language for the product that controls access to company-provided LLM resources and records their use.
 
 ## Language
+
+**Configuration revision**:
+An immutable complete set of approved provider registrations and owned-route settings saved for review or publication.
+
+**Configuration draft**:
+An unsaved complete configuration prepared for a new immutable revision, including one copied from a saved revision for further review.
+
+**Configuration publication**:
+The explicit administrative selection of a saved configuration revision for future use; publication alone does not activate inference routing.
 
 **OpenGranter**:
 The product that evaluates access to approved LLM services through a unified API and records their use.
@@ -21,7 +42,7 @@ The ability of an external model client to use OpenGranter with OpenRouter reque
 The OpenGranter API boundary that authenticates a proxy token and routes an authorized model request to an approved upstream.
 
 **Route**:
-An administrator-approved path from an OpenGranter model alias to an upstream and upstream model. A route may delegate model selection to OpenRouter or use OpenGranter's own selection.
+An administrator-approved path from an OpenGranter model alias to an upstream and upstream model.
 
 **Route policy**:
 The administrator-defined candidate restrictions, selection preference, and fallback boundary for a model alias.
@@ -36,10 +57,19 @@ A route that sends an authorized request to OpenRouter, which selects the eventu
 A route for which OpenGranter selects a registered direct provider and model before making the upstream call.
 
 **Route decision service**:
-An optional service that recommends one candidate from a managed route's already eligible direct destinations. OpenGranter remains responsible for the final selection boundary and the inference call.
+An optional service that recommends one candidate from already eligible destinations. OpenGranter remains responsible for selection and the inference call.
 
 **Jev-assisted selection**:
-A managed-route selection strategy that asks TypeSafe Jev to recommend one eligible direct destination.
+A routing strategy that asks Jev to recommend one eligible destination.
+
+**Owned route**:
+A route for which OpenGranter selects and retries registered destinations, including OpenRouter and direct providers.
+
+**Routing strategy**:
+A recommendation rule over the eligible destinations of an owned route.
+
+**Reservation**:
+An admission commitment that holds sufficient quota or budget for the bounded attempts of a request until their usage is reconciled.
 
 **Model alias**:
 A model name exposed by OpenGranter that resolves to one or more approved routes.
@@ -89,6 +119,21 @@ A company SSO token intended to identify a human caller of the OpenGranter manag
 _Avoid_: Proxy API token
 
 
+**Runtime approval**:
+Administrator-approved, versioned evidence binding a registered inference destination to its permitted request capabilities, enforcement bounds and validity period.
+
+**Request binding**:
+An immutable association between one authenticated model request, its approved routing scope and the exact bounded input it can execute.
+
+**Active execution completion**:
+Confirmation that an admitted model request finished successfully under its active execution authority with its required usage and audit retained.
+
+**Reservation cleanup**:
+Closing execution authority without asserting a successful model result or erasing unresolved monetary liability.
+
 ## Bounded Gemini root anchor metadata (#618)
 
 Explicit strict:false Gemini schemas may carry root $anchor using the existing 1..64-character ASCII anchor grammar. Root anchors coexist with optional root $id and typed/nullable/union/local-reference roots; duplicate root/definition names reject before credentials. Named root references remain invalid recursive schemas; existing local root-$defs resolution is unchanged, with no fetching or nested-base changes. Immutable both-base HTTP, actual OpenAI SDK sockets and native captured streams retain the metadata. Nested non-definition anchors, malformed/dangling/cyclic refs, unused invalid definitions and strict/tool/Anthropic exclusions remain pre-secret failures. Depth16/shared20,000 visits/128 definitions and IAM/limits/accounting/persistence/privacy bounds remain. This supersedes earlier root-anchor exclusions only, not generated-output validation, equivalence or live/operational certification. Full #116 and unresolved #7 remain open. See [plan](docs/plans/618-gemini-root-anchor.md).
+
+**Protected source snapshot**:
+An immutable record of imported source observations and protected-value references, retained separately from destination approval and runtime authority.

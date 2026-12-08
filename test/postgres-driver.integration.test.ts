@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createPostgresDirectProviderRegistrationReader } from '../src/providers/postgres-direct-providers.ts';
 import {
   createPostgresConnection,
   PostgresUnavailable,
 } from '../src/storage/postgres-connection.ts';
+import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
 import { applyPostgresMigrations } from '../src/storage/postgres-migrations.ts';
 
 const connectionString = process.env.OPENGRANTER_TEST_DATABASE_URL;
@@ -24,14 +24,7 @@ test('real PostgreSQL migrations, binding, rollback, and shutdown', {
   });
   try {
     await admin.query(`CREATE SCHEMA ${schema}`, []);
-    const directory = new URL('../migrations/', import.meta.url);
-    const names = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort();
-    const sources = await Promise.all(
-      names.map(async (name) => ({
-        version: name.slice(0, 3),
-        sql: await readFile(new URL(name, directory), 'utf8'),
-      })),
-    );
+    const sources = await loadPostgresMigrationSources();
     assert.deepEqual(
       await applyPostgresMigrations(connection, sources, () => 1),
       sources.map((source) => source.version),

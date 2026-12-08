@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 import {
   startPostgresGateway as startDirectGateway,
   startPostgresDualRouteGateway,
+  startPostgresOwnedRoutingGateway,
 } from '../src/gateway/postgres-gateway-runtime.ts';
 import { createPostgresProxyCredentialStore } from '../src/gateway/postgres-proxy-credentials.ts';
 import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
@@ -17,6 +18,49 @@ const shutdownError = {
   name: 'GatewayShutdownUnavailable',
   message: 'Gateway shutdown unavailable',
 };
+
+test('owned routing runtime owns migrations, authentication and idempotent cleanup', async () => {
+  const f = fixture();
+  const runtime = await startPostgresOwnedRoutingGateway({
+    ...f.ports,
+    loadRuntimeApproval: async () => {
+      throw new Error('Unavailable fixture approval');
+    },
+    readHealth: () => {
+      throw new Error('Missing fixture health');
+    },
+    bindingKey: { id: 'fixture', key: Buffer.alloc(32, 42) },
+    resolveEvidence: async () => undefined,
+  });
+  try {
+    const response = await fetch(`http://127.0.0.1:${runtime.address.port}/v1/models`);
+    assert.equal(response.status, 401);
+    await response.arrayBuffer();
+    assert.deepEqual(f.counts(), { opens: 1, closes: 0, externalCalls: 0 });
+  } finally {
+    const closing = runtime.close();
+    assert.equal(runtime.close(), closing);
+    await closing;
+  }
+  assert.equal(f.counts().closes, 1);
+});
+
+test('owned routing invalid binding key closes the migrated connection before listen', async () => {
+  const f = fixture();
+  await assert.rejects(
+    startPostgresOwnedRoutingGateway({
+      ...f.ports,
+      loadRuntimeApproval: async () => undefined,
+      readHealth: () => {
+        throw new Error('Missing fixture health');
+      },
+      bindingKey: { id: 'fixture', key: Buffer.alloc(1) },
+      resolveEvidence: async () => undefined,
+    }),
+    startupError,
+  );
+  assert.deepEqual(f.counts(), { opens: 1, closes: 1, externalCalls: 0 });
+});
 
 function fixture() {
   const db = new PGlite();
@@ -325,6 +369,9 @@ test('dual runtime migrates before configuration and invokes both persisted rout
               '012',
               '013',
               '014',
+              '015',
+              '016',
+              '017',
             ],
           );
           await db.exec(`

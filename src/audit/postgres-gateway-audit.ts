@@ -1,4 +1,8 @@
-import { projectGatewayAuditEvent } from '../shared/audit/event-projection.ts';
+import {
+  InvalidGatewayAuditEvent,
+  projectGatewayAuditEvent,
+} from '../shared/audit/event-projection.ts';
+import type { ReservationAuditEvent } from './reservation-event.ts';
 
 export {
   InvalidGatewayAuditEvent,
@@ -9,8 +13,11 @@ import type { GatewayAuditEvent } from '../gateway/chat-handler.ts';
 import type { ManagementAuthenticationAuditEvent } from '../gateway/sso-management-http.ts';
 import type { DelegatedRouteAuditEvent } from '../routing/invoke-delegated-route.ts';
 import type { ManagedRouteAuditEvent } from '../routing/invoke-jev-managed-route.ts';
+import type { OwnedRoutingAuditEvent } from './owned-routing-event.ts';
 
 export type GatewayAuditInput =
+  | ReservationAuditEvent
+  | OwnedRoutingAuditEvent
   | GatewayAuditEvent
   | ManagementAuthenticationAuditEvent
   | ManagedRouteAuditEvent
@@ -30,11 +37,42 @@ export class GatewayAuditUnavailable extends Error {
   }
 }
 
+function requireAuditAcknowledgement(value: unknown): void {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value) ||
+    !Object.hasOwn(value, 'rows')
+  )
+    throw new GatewayAuditUnavailable();
+  const rows = (value as Record<string, unknown>).rows;
+  if (!Array.isArray(rows) || rows.length !== 1 || !Object.hasOwn(rows, 0))
+    throw new GatewayAuditUnavailable();
+  const row: unknown = rows[0];
+  if (
+    typeof row !== 'object' ||
+    row === null ||
+    Array.isArray(row) ||
+    !Object.hasOwn(row, 'event_id')
+  )
+    throw new GatewayAuditUnavailable();
+  const id = (row as Record<string, unknown>).event_id;
+  if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) return;
+  if (
+    typeof id === 'string' &&
+    id.length <= 19 &&
+    /^[1-9][0-9]*$/u.test(id) &&
+    BigInt(id) <= 9_223_372_036_854_775_807n
+  )
+    return;
+  throw new GatewayAuditUnavailable();
+}
+
 /** PostgreSQL append port for existing gateway and routing metadata events. */
 export function createPostgresGatewayAuditStore(
   client: GatewayAuditSqlClient,
   now: () => number,
-): { readonly append: (event: GatewayAuditInput) => Promise<void> } {
+): { readonly append: (event: unknown) => Promise<void> } {
   return {
     async append(event) {
       let occurredAt: number;
@@ -43,7 +81,12 @@ export function createPostgresGatewayAuditStore(
       } catch {
         throw new GatewayAuditUnavailable();
       }
-      const projected = projectGatewayAuditEvent(event, occurredAt);
+      let projected: ReturnType<typeof projectGatewayAuditEvent>;
+      try {
+        projected = projectGatewayAuditEvent(event, occurredAt);
+      } catch {
+        throw new InvalidGatewayAuditEvent();
+      }
       try {
         const result = await client.query(
           `INSERT INTO gateway_audit_events
@@ -60,7 +103,7 @@ export function createPostgresGatewayAuditStore(
             JSON.stringify(projected.details),
           ],
         );
-        if (result.rows.length !== 1) throw new GatewayAuditUnavailable();
+        requireAuditAcknowledgement(result);
       } catch {
         throw new GatewayAuditUnavailable();
       }

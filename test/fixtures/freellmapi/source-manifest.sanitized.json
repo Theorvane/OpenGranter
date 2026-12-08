@@ -1,0 +1,66 @@
+{
+  "sourceBuild": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "modules": [
+    {
+      "module": "providers/google.js",
+      "sourceSha256": "c48267c56394307bb41bf5c766e78c882774707e5de0869b1b361c2ecee62dae",
+      "exportSha256": "c48267c56394307bb41bf5c766e78c882774707e5de0869b1b361c2ecee62dae",
+      "withheldLines": 0
+    },
+    {
+      "module": "providers/base.js",
+      "sourceSha256": "b91b98dc7072e82e6dbdb97b6bd5fd9c5c3e10dfac2cea0f3b3b095a1cbe6cdb",
+      "exportSha256": "b91b98dc7072e82e6dbdb97b6bd5fd9c5c3e10dfac2cea0f3b3b095a1cbe6cdb",
+      "withheldLines": 0
+    },
+    {
+      "module": "lib/content.js",
+      "sourceSha256": "393c388b48a331f522052d93a50c4ab27f2848d2d3a21483c759a02479be9c64",
+      "exportSha256": "393c388b48a331f522052d93a50c4ab27f2848d2d3a21483c759a02479be9c64",
+      "withheldLines": 0
+    },
+    {
+      "module": "lib/gemini-wire.js",
+      "sourceSha256": "0a27d3f10395ff68e48b0096ed3fafaea54c4cd4c610d169628b5bba29b48e32",
+      "exportSha256": "0a27d3f10395ff68e48b0096ed3fafaea54c4cd4c610d169628b5bba29b48e32",
+      "withheldLines": 0
+    },
+    {
+      "module": "lib/sampling-params.js",
+      "sourceSha256": "2abe0e137df6a5bbf22ad01aadbb54591073b9efdf4c637e0da51a88d2f41f31",
+      "exportSha256": "2abe0e137df6a5bbf22ad01aadbb54591073b9efdf4c637e0da51a88d2f41f31",
+      "withheldLines": 0
+    },
+    {
+      "module": "lib/provider-timeout.js",
+      "sourceSha256": "aeae2da5631d551e26ff208ace6b086187f09d491b52270359aafa8ae761140a",
+      "exportSha256": "aeae2da5631d551e26ff208ace6b086187f09d491b52270359aafa8ae761140a",
+      "withheldLines": 0
+    },
+    {
+      "module": "lib/upstream-watch.js",
+      "sourceSha256": "cee77aa4e481c6003dea934b3337171c2cd794bf8429f063543875c641c969ed",
+      "exportSha256": "cee77aa4e481c6003dea934b3337171c2cd794bf8429f063543875c641c969ed",
+      "withheldLines": 0
+    },
+    {
+      "module": "lib/url-guard.js",
+      "sourceSha256": "04018f769e8be35a530c43b7cda48effd11c82a80438b63198b4461f22f1a5aa",
+      "exportSha256": "04018f769e8be35a530c43b7cda48effd11c82a80438b63198b4461f22f1a5aa",
+      "withheldLines": 0
+    },
+    {
+      "module": "services/router.js",
+      "sourceSha256": "7f9b612a96eedb95b377637d583242b2f84784fcca9954630ff6f1753a79a9fe",
+      "exportSha256": "7f9b612a96eedb95b377637d583242b2f84784fcca9954630ff6f1753a79a9fe",
+      "withheldLines": 0
+    },
+    {
+      "module": "services/provider-credential.js",
+      "sourceSha256": "ecdf016f5d4645f790c4b79bb8a9ee81b072de4112c48cf113b337bebbf7da06",
+      "exportSha256": "ecdf016f5d4645f790c4b79bb8a9ee81b072de4112c48cf113b337bebbf7da06",
+      "withheldLines": 0
+    }
+  ],
+  "fixtures": "No original test/fixture files present in the archived compiled runtime; no synthetic fixture is misrepresented as historical evidence."
+}
