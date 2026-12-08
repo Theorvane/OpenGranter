@@ -2,6 +2,10 @@
 
 The distinct item362 proposal supplies only a versioned inactive manifest and pure offline plain-text preview. It rejects deprecated sampling controls and final model turns without activating a provider or replacing historical source rows. Exact effective-model, account entitlement and comprehensive liability evidence remain blocked. See [plan](plans/1046-gemini35-offline-candidate.md) and [contract](../contracts/gemini35-offline-candidate.md).
 
+## Inert FreeLLMAPI preservation and bounded Google text (#1040 / THE-55)
+
+Preserve all 68 source credential identities and 785 model inventory rows as inactive sanitized metadata, including unsupported providers/modalities and six separate custom rows. An unused opt-in Google adapter binds one exact source model to an administrator-supplied destination alias/credential reference and supports only the reviewed nonstream string-text subset. Inventory reconciliation, source contract tests, operational approval and live acceptance are distinct. No activation, automatic alias/key migration, bootstrap or full-parity claim is introduced; see [plan](plans/1040-freellmapi-migration.md), [inventory report](freellmapi-migration.md) and [contract](../contracts/freellmapi-migration.md).
+
 ## Automatic routing health collection (#1019)
 
 ## Installed entry-point opt-in (#1037 / THE-53)
@@ -21,7 +25,7 @@ An opt-in internal PostgreSQL service enforces explicitly provisioned principal 
 
 ## Opt-in owned-route configuration (#641 / THE-17)
 
-Read-only approved-registry discovery (#1026 / THE-40, owner decision THE-38) exposes current trusted provider registrations, credential reference IDs and verified model/final-provider mappings through the existing authenticated configuration read API. Explicit read permission, current human identity and mandatory audit apply; empty installations are supported. No secrets are resolved, no live provider discovery occurs and no attestations are provisioned. The bounded administration UI uses these choices to create complete new immutable revisions with integer priorities, candidate omission and separate prompt-sharing consent while Jev stays disabled/research-only. Saving, publication and unknown runtime readiness remain distinct. Existing-revision editing and registry provisioning remain follow-ups. Bounded authenticated revision metadata navigation is available under THE-48 with the existing read permission and audit contract. See [discovery plan](plans/1026-approved-configuration-discovery.md) and [registration plan](plans/641-first-registration.md).
+Read-only approved-registry discovery (#1026 / THE-40, owner decision THE-38) exposes current trusted provider registrations, credential reference IDs and verified model/final-provider mappings through the existing authenticated configuration read API. Explicit read permission, current human identity and mandatory audit apply; empty installations are supported. No secrets are resolved, no live provider discovery occurs and no attestations are provisioned. The bounded administration UI uses these choices to create complete new immutable revisions with integer priorities, candidate omission and separate prompt-sharing consent while Jev stays disabled/research-only. Saving, publication and unknown runtime readiness remain distinct. Registry provisioning and in-place revision editing remain follow-ups. Bounded authenticated revision metadata navigation is available under THE-48 with the existing read permission and audit contract. See [discovery plan](plans/1026-approved-configuration-discovery.md) and [registration plan](plans/641-first-registration.md).
 
 Authenticated active SSO humans with explicit configuration permissions can save complete versioned provider/owned-route drafts, read them and separately publish or roll back with revision/generation concurrency control. Credential references, administrator-approved origins and verified model/final-provider mappings are required; research Jev remains disabled/private by default. Explicit legacy import creates a draft only. Saved/published state does not imply runtime readiness, health, quota or gateway activation. UI and operational acceptance remain THE-18/19/20/21 work. See [plan](plans/641-owned-route-configuration.md) and [contract](contracts/owned-route-configuration.md).
 
@@ -1411,9 +1415,9 @@ An independently mountable proxy-token issuance panel now reuses the existing au
 
 The additive shared token-management panel composes explicit issuance and revocation with a common terminal authentication/authorization boundary, clearing sibling one-time credentials and aborting pending work on fresh 401/403. Canonical navigation, approved session wiring and installed acceptance remain separate gates. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Management-process history integration (#642)
+### Dedicated history review service (#642)
 
-The explicit owned SSO management listener composes reviewed usage/audit JSON/CSV APIs alongside catalog and token management with fresh SSO binding/IAM and mandatory durable access audit. This does not enable browser sessions or select a production deployment.
+The dedicated canonical read-only review service serves Usage and Audit JSON and CSV with fresh SSO binding, scoped IAM, and mandatory durable access audit. The SSO management listener continues to serve Account, catalog, and token operations. This source change does not enable sessions or select a production deployment.
 
 ## Canonical usage browser artifact (#642)
 
@@ -1514,7 +1518,7 @@ The approved-caller management operations workspace now connects Account alongsi
 
 ## Scoped audit record details (#642)
 
-The explicit history screen lets users expand already-authorized audit metadata records to inspect exact event/credential references, recorded policy versions and allowlisted metadata. Native details are collapsed initially and require no second fetch. Loading and identity teardown remove displayed details; no content retention or new permission is introduced. See [contract](../contracts/management-audit-record-details.md) and [plan](plans/642-audit-record-detail.md).
+The explicit history screen lets users expand already-authorized audit metadata records to inspect exact event references and individually labeled diagnostic fields. Native details are collapsed initially and require no second fetch. Loading and identity teardown remove displayed details; no content retention or new permission is introduced. See [contract](../contracts/management-audit-record-details.md) and [plan](plans/642-audit-record-detail.md).
 
 ## History initialization recovery (#642)
 
@@ -1527,7 +1531,7 @@ Re-entering a loaded Usage/Audit tab now clears its prior rendered records befor
 
 ## Scoped usage record inspection (#642)
 
-The existing authorized usage list now provides collapsed [content-free record details](../contracts/management-usage-record-details.md): attempt/credential/policy/route/provider provenance, partial counters, historical price version, separate estimated/reported costs and exact comparison. Details reuse the current page without additional requests or authority; loading, failure, denial and disposal remove them. Unknown values are not zero, and recorded billing metadata is not invoice reconciliation. Original login, installed deployment and live-provider release gates remain open.
+The existing authorized usage list now provides collapsed [content-free record details](../contracts/management-usage-record-details.md): attempt, route, and provider provenance, partial counters, historical price version, separate estimated/reported costs and exact comparison. The Usage and Audit detail panels omit credential IDs and recorded policy versions. When present, a recorded upstream target is distinguished from the actual model served. Audit explains when a recorded attempt may have incurred a charge. Usage details reuse the current page without additional requests or authority; loading, failure, denial and disposal remove them. Unknown values are not zero, and recorded billing metadata is not invoice reconciliation. Original login, installed deployment and live-provider release gates remain open.
 
 
 ## Issued-token revocation handoff (#640)
@@ -1628,3 +1632,40 @@ The existing audit store can project bounded owned-selection-started, owned-sele
 ## Authenticated owned function profiles (#1029 / THE-41)
 
 The opt-in owned gateway composes bounded function declarations, assistant calls and matching text tool results on both chat bases, with separate explicit nonstream-function-v1 and function-stream-v1 runtime authority. Existing text/stream authority grants no function permission. Current destination IAM, real reservations, mandatory durable audit/per-attempt usage, cancellation, no response-start replay and terminal success barriers apply unchanged. Clients execute tools; argument strings remain opaque and no tool-dispatch permission is introduced. Rich controls, live/external-client certification and operational acceptance remain THE-20 work. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
+
+
+## Copy saved revision to draft (#641 / THE-21)
+
+An exactly read saved revision can initialize a separate draft in the existing editor. Copy preserves provider membership and exact route/candidate identities, destinations and priorities, requires fresh matching approvals, resets private disabled research consent and allows explicit re-consent. Source revision is an editor-only label; ordinary immutable saving and separate publication remain unchanged. See [plan](plans/641-configuration-copy-draft.md) and [viewer contract](contracts/owned-configuration-viewer.md).
+
+### Approved management SSO transport (#1105)
+
+The canonical management operations session can optionally receive an already approved management SSO access token from its caller. It uses the existing session and forwards the token only for the scoped [management operations transport](../contracts/sso-management-operations-transport.md). Management routing configuration retains its separate authority.
+
+### Readable proxy-token expiry (#1107)
+
+The canonical management issuance panel accepts an explicit UTC ISO timestamp or integer Unix milliseconds, then shows the exact expiry for confirmation. The gateway remains responsible for issuance permission and lifetime policy.
+
+### Return from request audit to Usage (#1109)
+
+A request investigation opened from Usage offers an explicit return to the prior Usage page. A fresh authorized read retains its applied filters, page cursor, and unsaved edits.
+
+### Scoped internal proxy credential metadata (#1111)
+
+Internal administration code can look up one credential or page through credential metadata for one exact principal. The read model exposes lifecycle metadata under the [metadata contract](../contracts/proxy-credential-metadata.md); public authorization and read auditing are separate requirements.
+
+### Bounded whole filtered history CSV (#1113)
+
+The management layer supports an explicit whole-filtered CSV operation over existing authorized Usage and Audit pages. It applies one action deadline and bounded page and byte limits. See the [export contract](../contracts/filtered-history-csv.md).
+
+## Canonical Audit row scope filters (#784)
+
+An authorized Audit row can filter the current Audit history by its principal or projected model. The action preserves the other applied filters, restarts pagination and requires a fresh authorized read. See the [workspace contract](../contracts/management-history-workspace.md).
+
+## Audit current-page metadata CSV (#784)
+
+Audit offers a separate six-column metadata download for the current page. It uses a fresh authorized read and the applied filters and cursor. See the [workspace contract](../contracts/management-history-workspace.md).
+
+## Retry an unavailable model lookup (#784)
+
+The Models catalog can retry a temporarily unavailable list or the same model detail. The retry uses a fresh request under the current grant, and controls from earlier renders are disabled.

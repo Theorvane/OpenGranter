@@ -1566,9 +1566,9 @@ The native token-issuance panel consumes the existing caller-owned authorized Ca
 
 The shared token-management panel wraps the approved request port and composes the existing issuance/revocation modules without new endpoints, session decisions or IAM behavior. Fresh 401/403 terminates both children before rendering the safe boundary view. Caller disposal on known expiry/logout/identity/navigation remains mandatory; cleanup never implies revocation or rollback. See [contract](../contracts/token-management-panel.md) and [plan](plans/640-token-management-panel.md).
 
-### Owned management history dispatch (#642)
+### Dedicated history runtime dispatch (#642)
 
-The existing opt-in management runtime dispatches exact usage/audit API paths to their canonical durable factories on its one migrated connection; trusted configuration is explicitly enumerated. Catalog/token dispatch and optional shell remain unchanged. The separate canonical read-only runtime remains separate and read-only. No new schema, session authority or default activation.
+The canonical read-only review runtime dispatches the exact Usage and Audit paths to their durable factories on its owned connection. The SSO management runtime leaves those paths unmounted and retains Account, token and catalog dispatch. No new schema, session authority or default activation.
 
 ## Shared usage wire projection (#642)
 
@@ -1624,7 +1624,7 @@ The canonical read composition now routes exact /management/v1/me and /managemen
 
 
 ## Owned Account API integration (#639)
-The existing management runtime dispatches only exact /me and /principal to the canonical current-principal composition with enumerated JWT configuration, newRequestId and the one owned connection. Existing token/catalog/history routing and lifecycle are preserved. The public shell acquires no authority. Optional audit schema is not migrated or installed. See contracts/current-principal-owned-runtime.md.
+The existing management runtime dispatches only exact /me and /principal to the canonical current-principal composition with enumerated JWT configuration, newRequestId and the one owned connection. Token and catalog routing retain the existing lifecycle. History is served by the dedicated canonical review runtime. The public shell acquires no authority. Optional audit schema is not migrated or installed. See contracts/current-principal-owned-runtime.md.
 
 ## Opt-in SSO operations HTTP checkpoint (#637)
 
@@ -1701,3 +1701,37 @@ Owned-routing audit metadata reuses the existing shared projector, parameterized
 ## Owned function execution composition (#1029 / THE-41)
 
 A separate owned function-stream port enables the existing validated function profile at the common HTTP boundary. The owned composition selects registered direct/OpenRouter function adapters and shares managed function framing/identity checks without nesting its accounting lifecycle. Runtime approval explicitly distinguishes nonstream-function-v1 and function-stream-v1 from both text modes; full bounded request, capability and destination scope remain bound to the reservation. Tool fragments stay on response delivery; content-free completion summaries alone reach routing/accounting. Existing freshness, cancellation, mandatory persistence and no-replay fences remain authoritative. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
+
+
+## Copy saved revision to draft (#641 / THE-21)
+
+The panel passes its bounded credential-free exact-read projection to the existing registration editor and clears selection, list and publication authority. Fresh approved-registry discovery reconciles exact provider ID/kind/origin and alias/transport/final-provider/model/slug mappings before exposing the draft. All source provider registrations, including unused ones, remain members; current references stay ephemeral. Every route resets to disabled private research. Ordinary complete create adds no lineage or publication effect; current registry, IAM and mandatory audit revalidation remain server authoritative. Epochs, disposal, denial locks and uncertain-create recovery also govern seeded creation. See [plan](plans/641-configuration-copy-draft.md).
+
+### Caller-owned management SSO transport (#1105)
+
+The canonical operations session owns expiry, request cancellation and private UI teardown. Its opt-in SSO request adapter composes a caller-supplied access token with a trusted same-origin fetch port under the [transport contract](../contracts/sso-management-operations-transport.md). Session acquisition and server authorization remain outside this adapter.
+
+### Proxy-token expiry input (#1107)
+
+The issuance panel uses the existing strict UTC-to-millisecond parser. Conversion affects the input and confirmation display only. The existing server contract receives numeric Unix milliseconds after an explicit confirmation.
+
+### Request audit return navigation (#1109)
+
+The history workspace uses the same fresh read for its existing Usage tab and the explicit return action. It retains the source review and filters, cancels departing Audit CSV delivery, and uses the existing destination authorization and disposal logic.
+
+### Proxy credential metadata projection (#1111)
+
+The internal readers share a validated projection over the existing credential table. Exact detail binds principal and credential IDs, and inventory uses bounded C-collated keyset pagination. The existing issue and revoke store remains responsible for mutations and their audit events.
+
+### Whole filtered history CSV aggregation (#1113)
+
+A dedicated canonical CSV client follows the cursor against captured filters without replacing a displayed page. The action validates matching headers, retains row bytes, and invalidates the client at the whole-action deadline or on caller cancellation.
+
+## Signed-in history detail disclosure (#642)
+
+
+The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. Guidance about target identity and possible billing is derived from those same projected fields. The canonical history API and CSV serializers keep their existing projections.
+
+## FreeLLMAPI offline migration boundary (#1040 / THE-55)
+
+The sanitized matrix reconciler preserves metadata without resolving secrets or creating routes. A separate opt-in Google text invocation port binds credential-row-7/models-2 to the fixed official Google origin, exact gemini-2.5-flash and independently configured destination alias/credential reference. Source-enabled or unspecified scope grants no IAM, capability, health, quota or monetary authority. Existing owned execution retains those gates and mandatory attempt usage/audit/no replay. The shared direct nonstream invoker observes cancellation and its transport deadline through response-body parsing. Authority/bootstrap composition remains separate; no production wiring is supplied. See [contract](../contracts/freellmapi-migration.md); full provider/modalities/custom-origin parity remains unresolved.

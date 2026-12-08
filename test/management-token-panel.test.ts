@@ -56,7 +56,7 @@ function enter(root: Element, label: string, value: string) {
 }
 function reviewIssue(root: Element) {
   enter(root, 'Principal ID', 'person');
-  enter(root, 'Expiry (Unix milliseconds, integer)', '2000');
+  enter(root, 'Expiry (UTC ISO timestamp or integer Unix milliseconds)', '2000');
   click(root, 'Review issuance');
 }
 function reviewRevoke(root: Element) {
@@ -425,4 +425,38 @@ test('shared panel crosses a real loopback Node HTTP socket and clears issuance 
       server.close((error) => (error ? reject(error) : resolve())),
     );
   }
+});
+
+test('explicit UTC expiry is reviewed before sending the exact numeric value once', async () => {
+  const root = new Element();
+  const expiries: number[] = [];
+  const panel = mountTokenManagementPanel(root, async (_path, init) => {
+    expiries.push(JSON.parse(String(init.body)).expiresAt);
+    return success('issue');
+  });
+  enter(root, 'Principal ID', 'person');
+  enter(root, 'Expiry (UTC ISO timestamp or integer Unix milliseconds)', '2028-02-30T12:34:56Z');
+  click(root, 'Review issuance');
+  assert.deepEqual(expiries, []);
+  assert.equal(
+    nodes(root).some((node) => node.textContent === 'Confirm issuance'),
+    false,
+  );
+
+  enter(root, 'Principal ID', 'person');
+  enter(
+    root,
+    'Expiry (UTC ISO timestamp or integer Unix milliseconds)',
+    '2028-02-29T12:34:56.123Z',
+  );
+  click(root, 'Review issuance');
+  assert.match(text(root), /UTC: 2028-02-29T12:34:56\.123Z/);
+  const expected = Date.UTC(2028, 1, 29, 12, 34, 56, 123);
+  assert.ok(text(root).includes(`expiry (Unix milliseconds): ${expected}`));
+  assert.deepEqual(expiries, []);
+  const confirm = click(root, 'Confirm issuance');
+  confirm.listeners.click?.();
+  await tick();
+  assert.deepEqual(expiries, [expected]);
+  panel.dispose();
 });
