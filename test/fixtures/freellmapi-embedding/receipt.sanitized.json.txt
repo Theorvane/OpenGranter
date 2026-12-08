@@ -1,0 +1,38 @@
+{
+  "rows": 37,
+  "sha256": "054770a8c0b72130a0dc143c52f49e3f4e3e1d6f688f965c374b90420f5a8e08",
+  "sourceRevision": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "sourceFiles": [
+    {
+      "path": "server/src/services/embeddings.ts",
+      "sha256": "ef14c99c4b1491b3561e85c08d54ffc1a41059ee67f498fa42dc37a6f44959fe"
+    },
+    {
+      "path": "server/src/services/provider-credential.ts",
+      "sha256": "eafbf77a5694eac8db873db63b271a9efdfb795ff5bb85d5ed0b27dfbcc1a47b"
+    },
+    {
+      "path": "server/src/lib/credential.ts",
+      "sha256": "8c5030c8577064bd700e0d0b7498e0924a7eb4b18ccd853de2bd67c1a7c39df7"
+    },
+    {
+      "path": "server/src/providers/electronhub.ts",
+      "sha256": "40fc16832068bc50dcdfdc46cda6e3fb86759bd3d5b6e9f628ba285b2c9f92c2"
+    },
+    {
+      "path": "server/src/providers/inferbase.ts",
+      "sha256": "719cb30a48c1aa42f9d2fe4b3baba3831293688d549bce39f3cf9fbe5a2f2a98"
+    },
+    {
+      "path": "server/src/providers/jamai.ts",
+      "sha256": "d1f2be33f46074c370f39b51e1a7b84d97fd1ffc6823821d4ac2a11b03beb1bf"
+    }
+  ],
+  "scan": {
+    "all68CredentialValuesChecked": true,
+    "publicAnonymousSentinelExcluded": true,
+    "credentialMatches": 0,
+    "authBearingUrls": 0
+  },
+  "databaseReadOnly": true
+}
