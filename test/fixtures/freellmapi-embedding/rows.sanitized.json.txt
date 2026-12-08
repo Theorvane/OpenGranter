@@ -1,0 +1,1528 @@
+{
+  "format": "deployment347-embedding-source-evidence-v1",
+  "sourceRevision": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "rows": [
+    {
+      "rowRef": "embedding-row-22",
+      "sourceId": "22",
+      "family": "bge-base-en-v1.5",
+      "platform": "cloudflare",
+      "model_id": "@cf/baai/bge-base-en-v1.5",
+      "dimensions": 768,
+      "max_input_tokens": 512,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "bge-base-en-v1.5",
+        "modelInput": "@cf/baai/bge-base-en-v1.5",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-22"
+        ],
+        "modelInputResolvedFamily": "bge-base-en-v1.5",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-23",
+      "sourceId": "23",
+      "family": "bge-large-en-v1.5",
+      "platform": "cloudflare",
+      "model_id": "@cf/baai/bge-large-en-v1.5",
+      "dimensions": 1024,
+      "max_input_tokens": 512,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "bge-large-en-v1.5",
+        "modelInput": "@cf/baai/bge-large-en-v1.5",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-23"
+        ],
+        "modelInputResolvedFamily": "bge-large-en-v1.5",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-8",
+      "sourceId": "8",
+      "family": "bge-m3",
+      "platform": "cloudflare",
+      "model_id": "@cf/baai/bge-m3",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "bge-m3",
+        "modelInput": "@cf/baai/bge-m3",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-8"
+        ],
+        "modelInputResolvedFamily": "bge-m3",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-18",
+      "sourceId": "18",
+      "family": "bge-m3",
+      "platform": "sealion",
+      "model_id": "BAAI/bge-m3",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 2,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "bge-m3",
+        "modelInput": "BAAI/bge-m3",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-18"
+        ],
+        "modelInputResolvedFamily": "bge-m3",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.sea-lion.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-47",
+      "sourceId": "47",
+      "family": "bge-m3",
+      "platform": "jamai",
+      "model_id": "ellm/BAAI/bge-m3",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 8,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "bge-m3",
+        "modelInput": "ellm/BAAI/bge-m3",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-47"
+        ],
+        "modelInputResolvedFamily": "bge-m3",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.jamaibase.com",
+        "path": "/api/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer PAT plus project header",
+        "headerNames": [
+          "Authorization",
+          "X-PROJECT-ID",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "No differing override; sends type document/encoding_format float; validates exact response model/dimensions/count/index/finite vectors",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-21",
+      "sourceId": "21",
+      "family": "bge-small-en-v1.5",
+      "platform": "cloudflare",
+      "model_id": "@cf/baai/bge-small-en-v1.5",
+      "dimensions": 384,
+      "max_input_tokens": 512,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "bge-small-en-v1.5",
+        "modelInput": "@cf/baai/bge-small-en-v1.5",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-21"
+        ],
+        "modelInputResolvedFamily": "bge-small-en-v1.5",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-37",
+      "sourceId": "37",
+      "family": "electronhub-gemini-embedding-001",
+      "platform": "electronhub",
+      "model_id": "gemini-embedding-001",
+      "dimensions": 3072,
+      "max_input_tokens": 2048,
+      "priority": 2,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "electronhub-gemini-embedding-001",
+        "modelInput": "gemini-embedding-001",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-37",
+          "embedding-row-1"
+        ],
+        "modelInputResolvedFamily": "gemini-embedding-001",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.electronhub.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-25",
+      "sourceId": "25",
+      "family": "embed-english-light-v3.0",
+      "platform": "cohere",
+      "model_id": "embed-english-light-v3.0",
+      "dimensions": 384,
+      "max_input_tokens": 512,
+      "priority": 3,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-english-light-v3.0",
+        "modelInput": "embed-english-light-v3.0",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-25"
+        ],
+        "modelInputResolvedFamily": "embed-english-light-v3.0",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-24",
+      "sourceId": "24",
+      "family": "embed-english-v3.0",
+      "platform": "cohere",
+      "model_id": "embed-english-v3.0",
+      "dimensions": 1024,
+      "max_input_tokens": 512,
+      "priority": 2,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-english-v3.0",
+        "modelInput": "embed-english-v3.0",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-24"
+        ],
+        "modelInputResolvedFamily": "embed-english-v3.0",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-27",
+      "sourceId": "27",
+      "family": "embed-multilingual-light-v3.0",
+      "platform": "cohere",
+      "model_id": "embed-multilingual-light-v3.0",
+      "dimensions": 384,
+      "max_input_tokens": 512,
+      "priority": 5,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-multilingual-light-v3.0",
+        "modelInput": "embed-multilingual-light-v3.0",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-27"
+        ],
+        "modelInputResolvedFamily": "embed-multilingual-light-v3.0",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-26",
+      "sourceId": "26",
+      "family": "embed-multilingual-v3.0",
+      "platform": "cohere",
+      "model_id": "embed-multilingual-v3.0",
+      "dimensions": 1024,
+      "max_input_tokens": 512,
+      "priority": 4,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-multilingual-v3.0",
+        "modelInput": "embed-multilingual-v3.0",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-26"
+        ],
+        "modelInputResolvedFamily": "embed-multilingual-v3.0",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-12",
+      "sourceId": "12",
+      "family": "embed-v4.0",
+      "platform": "cohere",
+      "model_id": "embed-v4.0",
+      "dimensions": 1536,
+      "max_input_tokens": 128000,
+      "priority": 1,
+      "enabled": 0,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-v4.0",
+        "modelInput": "embed-v4.0",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-12"
+        ],
+        "modelInputResolvedFamily": "embed-v4.0",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-45",
+      "sourceId": "45",
+      "family": "embed-v5.0-fast",
+      "platform": "cohere",
+      "model_id": "embed-v5.0-fast",
+      "dimensions": 2048,
+      "max_input_tokens": 128000,
+      "priority": 6,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-v5.0-fast",
+        "modelInput": "embed-v5.0-fast",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-45"
+        ],
+        "modelInputResolvedFamily": "embed-v5.0-fast",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-46",
+      "sourceId": "46",
+      "family": "embed-v5.0-pro",
+      "platform": "cohere",
+      "model_id": "embed-v5.0-pro",
+      "dimensions": 2048,
+      "max_input_tokens": 128000,
+      "priority": 7,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embed-v5.0-pro",
+        "modelInput": "embed-v5.0-pro",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-46"
+        ],
+        "modelInputResolvedFamily": "embed-v5.0-pro",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.cohere.com",
+        "path": "/v2/embed"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": false
+      },
+      "dimensionTransform": "Native texts/input_type search_document/embedding_types float; no dimension override in body",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-10",
+      "sourceId": "10",
+      "family": "embeddinggemma-300m",
+      "platform": "cloudflare",
+      "model_id": "@cf/google/embeddinggemma-300m",
+      "dimensions": 768,
+      "max_input_tokens": 2048,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "embeddinggemma-300m",
+        "modelInput": "@cf/google/embeddinggemma-300m",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-10"
+        ],
+        "modelInputResolvedFamily": "embeddinggemma-300m",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-1",
+      "sourceId": "1",
+      "family": "gemini-embedding-001",
+      "platform": "google",
+      "model_id": "gemini-embedding-001",
+      "dimensions": 3072,
+      "max_input_tokens": 2048,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "gemini-embedding-001",
+        "modelInput": "gemini-embedding-001",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-37",
+          "embedding-row-1"
+        ],
+        "modelInputResolvedFamily": "gemini-embedding-001",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://generativelanguage.googleapis.com",
+        "path": "/v1beta/openai/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-17",
+      "sourceId": "17",
+      "family": "gemini-embedding-2",
+      "platform": "google",
+      "model_id": "gemini-embedding-2",
+      "dimensions": 3072,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "gemini-embedding-2",
+        "modelInput": "gemini-embedding-2",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-17",
+          "embedding-row-32"
+        ],
+        "modelInputResolvedFamily": "gemini-embedding-2",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://generativelanguage.googleapis.com",
+        "path": "/v1beta/openai/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-32",
+      "sourceId": "32",
+      "family": "gemini-embedding-2",
+      "platform": "electronhub",
+      "model_id": "gemini-embedding-2",
+      "dimensions": 3072,
+      "max_input_tokens": 8192,
+      "priority": 2,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "gemini-embedding-2",
+        "modelInput": "gemini-embedding-2",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-17",
+          "embedding-row-32"
+        ],
+        "modelInputResolvedFamily": "gemini-embedding-2",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.electronhub.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-42",
+      "sourceId": "42",
+      "family": "inferbase-nemotron-3.5-embed-1b",
+      "platform": "inferbase",
+      "model_id": "nvidia-nemotron-3-5-embed-1b",
+      "dimensions": 2048,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "inferbase-nemotron-3.5-embed-1b",
+        "modelInput": "nvidia-nemotron-3-5-embed-1b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-42"
+        ],
+        "modelInputResolvedFamily": "inferbase-nemotron-3.5-embed-1b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.inferbase.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-43",
+      "sourceId": "43",
+      "family": "inferbase-nemotron-3.5-embed-8b",
+      "platform": "inferbase",
+      "model_id": "nvidia-nemotron-3-5-embed-8b",
+      "dimensions": 4096,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "inferbase-nemotron-3.5-embed-8b",
+        "modelInput": "nvidia-nemotron-3-5-embed-8b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-43"
+        ],
+        "modelInputResolvedFamily": "inferbase-nemotron-3.5-embed-8b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.inferbase.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-33",
+      "sourceId": "33",
+      "family": "inferbase-nvidia-nemotron-3-embed-8b",
+      "platform": "inferbase",
+      "model_id": "nvidia-nemotron-3-embed-8b",
+      "dimensions": 4096,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "inferbase-nvidia-nemotron-3-embed-8b",
+        "modelInput": "nvidia-nemotron-3-embed-8b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-33"
+        ],
+        "modelInputResolvedFamily": "inferbase-nvidia-nemotron-3-embed-8b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.inferbase.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-34",
+      "sourceId": "34",
+      "family": "inferbase-qwen3-embedding-0-6b",
+      "platform": "inferbase",
+      "model_id": "qwen3-embedding-0-6b",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "inferbase-qwen3-embedding-0-6b",
+        "modelInput": "qwen3-embedding-0-6b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-34"
+        ],
+        "modelInputResolvedFamily": "inferbase-qwen3-embedding-0-6b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.inferbase.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-35",
+      "sourceId": "35",
+      "family": "inferbase-qwen3-embedding-4b",
+      "platform": "inferbase",
+      "model_id": "qwen3-embedding-4b",
+      "dimensions": 2560,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "inferbase-qwen3-embedding-4b",
+        "modelInput": "qwen3-embedding-4b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-35"
+        ],
+        "modelInputResolvedFamily": "inferbase-qwen3-embedding-4b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.inferbase.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-36",
+      "sourceId": "36",
+      "family": "inferbase-qwen3-embedding-8b",
+      "platform": "inferbase",
+      "model_id": "qwen3-embedding-8b",
+      "dimensions": 4096,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "inferbase-qwen3-embedding-8b",
+        "modelInput": "qwen3-embedding-8b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-36"
+        ],
+        "modelInputResolvedFamily": "inferbase-qwen3-embedding-8b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.inferbase.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-19",
+      "sourceId": "19",
+      "family": "nemotron-3-embed-1b",
+      "platform": "nvidia",
+      "model_id": "nvidia/nemotron-3-embed-1b",
+      "dimensions": 2048,
+      "max_input_tokens": 4096,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "nemotron-3-embed-1b",
+        "modelInput": "nvidia/nemotron-3-embed-1b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-19"
+        ],
+        "modelInputResolvedFamily": "nemotron-3-embed-1b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://integrate.api.nvidia.com",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style plus input_type query; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-41",
+      "sourceId": "41",
+      "family": "nvidia-nemotron-3.5-embed-1b",
+      "platform": "nvidia",
+      "model_id": "nvidia/nemotron-3.5-embed-1b",
+      "dimensions": 2048,
+      "max_input_tokens": 32768,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "nvidia-nemotron-3.5-embed-1b",
+        "modelInput": "nvidia/nemotron-3.5-embed-1b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-41"
+        ],
+        "modelInputResolvedFamily": "nvidia-nemotron-3.5-embed-1b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://integrate.api.nvidia.com",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style plus input_type query; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-44",
+      "sourceId": "44",
+      "family": "nvidia-nemotron-3.5-embed-8b",
+      "platform": "nvidia",
+      "model_id": "nvidia/nemotron-3.5-embed-8b",
+      "dimensions": 4096,
+      "max_input_tokens": 32768,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "nvidia-nemotron-3.5-embed-8b",
+        "modelInput": "nvidia/nemotron-3.5-embed-8b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-44"
+        ],
+        "modelInputResolvedFamily": "nvidia-nemotron-3.5-embed-8b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://integrate.api.nvidia.com",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style plus input_type query; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-39",
+      "sourceId": "39",
+      "family": "openrouter-nemotron-3.5-embed-1b",
+      "platform": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-embed-1b:free",
+      "dimensions": 2048,
+      "max_input_tokens": 32768,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "openrouter-nemotron-3.5-embed-1b",
+        "modelInput": "nvidia/nemotron-3.5-embed-1b:free",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-39"
+        ],
+        "modelInputResolvedFamily": "openrouter-nemotron-3.5-embed-1b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://openrouter.ai",
+        "path": "/api/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-40",
+      "sourceId": "40",
+      "family": "openrouter-nemotron-3.5-embed-8b",
+      "platform": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-embed-8b:free",
+      "dimensions": 4096,
+      "max_input_tokens": 32768,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "openrouter-nemotron-3.5-embed-8b",
+        "modelInput": "nvidia/nemotron-3.5-embed-8b:free",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-40"
+        ],
+        "modelInputResolvedFamily": "openrouter-nemotron-3.5-embed-8b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://openrouter.ai",
+        "path": "/api/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-20",
+      "sourceId": "20",
+      "family": "plamo-embedding-1b",
+      "platform": "cloudflare",
+      "model_id": "@cf/pfnet/plamo-embedding-1b",
+      "dimensions": 2048,
+      "max_input_tokens": 4096,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "plamo-embedding-1b",
+        "modelInput": "@cf/pfnet/plamo-embedding-1b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-20"
+        ],
+        "modelInputResolvedFamily": "plamo-embedding-1b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-11",
+      "sourceId": "11",
+      "family": "qwen3-embedding-0.6b",
+      "platform": "cloudflare",
+      "model_id": "@cf/qwen/qwen3-embedding-0.6b",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "qwen3-embedding-0.6b",
+        "modelInput": "@cf/qwen/qwen3-embedding-0.6b",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-11"
+        ],
+        "modelInputResolvedFamily": "qwen3-embedding-0.6b",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-template; private account segment withheld",
+        "origin": "https://api.cloudflare.com",
+        "path": "/client/v4/accounts/{accountId-withheld}/ai/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer token from composite account/token credential",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Generic branch does not forward requested dimensions; no inference of family from model name",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-14",
+      "sourceId": "14",
+      "family": "sea-lion-e5-embedding-600m",
+      "platform": "sealion",
+      "model_id": "aisingapore/SEA-LION-E5-Embedding-600M",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "sea-lion-e5-embedding-600m",
+        "modelInput": "aisingapore/SEA-LION-E5-Embedding-600M",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-14"
+        ],
+        "modelInputResolvedFamily": "sea-lion-e5-embedding-600m",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.sea-lion.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-15",
+      "sourceId": "15",
+      "family": "sea-lion-modernbert-embedding-300m",
+      "platform": "sealion",
+      "model_id": "aisingapore/SEA-LION-ModernBERT-Embedding-300M",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "sea-lion-modernbert-embedding-300m",
+        "modelInput": "aisingapore/SEA-LION-ModernBERT-Embedding-300M",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-15"
+        ],
+        "modelInputResolvedFamily": "sea-lion-modernbert-embedding-300m",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.sea-lion.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-16",
+      "sourceId": "16",
+      "family": "sea-lion-modernbert-embedding-600m",
+      "platform": "sealion",
+      "model_id": "aisingapore/SEA-LION-ModernBERT-Embedding-600M",
+      "dimensions": 1024,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "sea-lion-modernbert-embedding-600m",
+        "modelInput": "aisingapore/SEA-LION-ModernBERT-Embedding-600M",
+        "modelInputFamilyPrecedence": false,
+        "modelIdMatchingRows": [
+          "embedding-row-16"
+        ],
+        "modelInputResolvedFamily": "sea-lion-modernbert-embedding-600m",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.sea-lion.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "OpenAI-style model/input; forwards requested dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-29",
+      "sourceId": "29",
+      "family": "text-embedding-3-large",
+      "platform": "electronhub",
+      "model_id": "text-embedding-3-large",
+      "dimensions": 3072,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "text-embedding-3-large",
+        "modelInput": "text-embedding-3-large",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-29"
+        ],
+        "modelInputResolvedFamily": "text-embedding-3-large",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.electronhub.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-28",
+      "sourceId": "28",
+      "family": "text-embedding-3-small",
+      "platform": "electronhub",
+      "model_id": "text-embedding-3-small",
+      "dimensions": 1536,
+      "max_input_tokens": 8192,
+      "priority": 1,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "text-embedding-3-small",
+        "modelInput": "text-embedding-3-small",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-28"
+        ],
+        "modelInputResolvedFamily": "text-embedding-3-small",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.electronhub.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    },
+    {
+      "rowRef": "embedding-row-38",
+      "sourceId": "38",
+      "family": "text-embedding-ada-002",
+      "platform": "electronhub",
+      "model_id": "text-embedding-ada-002",
+      "dimensions": 1536,
+      "max_input_tokens": 8192,
+      "priority": 2,
+      "enabled": 1,
+      "keyRowRefOrNull": null,
+      "aliasResolutionEvidenceOrUnknown": {
+        "source": "server/src/services/embeddings.ts:94-103",
+        "familyInput": "text-embedding-ada-002",
+        "modelInput": "text-embedding-ada-002",
+        "modelInputFamilyPrecedence": true,
+        "modelIdMatchingRows": [
+          "embedding-row-38"
+        ],
+        "modelInputResolvedFamily": "text-embedding-ada-002",
+        "tieOrder": "ORDER BY family,priority; equal family/priority tie unspecified",
+        "autoDefault": "protected setting value withheld; code fallback literal gemini-embedding-001; no claim of configured default"
+      },
+      "endpoint": {
+        "status": "source-fixed-public",
+        "origin": "https://api.electronhub.ai",
+        "path": "/v1/embeddings"
+      },
+      "auth": {
+        "scheme": "Bearer",
+        "headerNames": [
+          "Authorization",
+          "Content-Type"
+        ],
+        "conditionalOmission": "shared bearer helper omits Authorization for anonymous sentinel/empty credential; JamAI validates composite credential instead"
+      },
+      "dimensionTransform": "Forwards requested dimensions; validates model/index/count/vector width against requested or row dimensions",
+      "sourceEnabledOnly": true,
+      "liveValidity": "not-tested",
+      "destinationRouteReady": false
+    }
+  ]
+}

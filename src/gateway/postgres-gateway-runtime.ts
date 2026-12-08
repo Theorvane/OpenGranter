@@ -14,7 +14,6 @@ import {
   createPostgresOwnedChatHandler,
   type PostgresOwnedChatHandlerPorts,
 } from './postgres-owned-chat-handler.ts';
-import { createPostgresSsoAuditHistoryHandler } from './postgres-sso-audit-history-http.ts';
 import {
   createPostgresSsoCanonicalReviewServer,
   type PostgresSsoCanonicalReviewPorts,
@@ -25,7 +24,6 @@ import {
   type createPostgresRfc9068SsoManagementServer,
 } from './postgres-sso-management-http.ts';
 import { createPostgresSsoModelCatalogHandler } from './postgres-sso-model-catalog-http.ts';
-import { createPostgresSsoUsageHistoryHandler } from './postgres-sso-usage-history-http.ts';
 
 interface GatewayRuntimeInfrastructure {
   readonly host: string;
@@ -229,16 +227,12 @@ export async function startPostgresSsoManagementGateway(ports: PostgresSsoManage
     const tokens = createPostgresRfc9068SsoManagementHandler({ ...managementPorts, client });
     const catalog = createPostgresSsoModelCatalogHandler({ ...managementPorts, client });
     const { now, issuer, audience, jwks, newRequestId } = managementPorts;
-    const historyPorts = { client, now, issuer, audience, jwks, newRequestId };
-    const principal = createPostgresRfc9068SsoCurrentPrincipalHandler(historyPorts);
-    const usage = createPostgresSsoUsageHistoryHandler(historyPorts);
-    const audit = createPostgresSsoAuditHistoryHandler(historyPorts);
+    const principalPorts = { client, now, issuer, audience, jwks, newRequestId };
+    const principal = createPostgresRfc9068SsoCurrentPrincipalHandler(principalPorts);
     const application = (request: Request) => {
       const path = new URL(request.url).pathname;
       if (path === '/management/v1/me' || path === '/management/v1/principal')
         return principal(request);
-      if (path === '/management/v1/usage') return usage(request);
-      if (path === '/management/v1/audit') return audit(request);
       return path === '/management/v1/models' || path.startsWith('/management/v1/models/')
         ? catalog(request)
         : tokens(request);

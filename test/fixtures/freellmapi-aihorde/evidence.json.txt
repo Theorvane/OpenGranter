@@ -1,0 +1,1397 @@
+{
+  "format": "source-aihorde-text-evidence-v1",
+  "sourceBuild": "cd65d6485788dfc7828f06c1147cdea207b28322",
+  "sourceMatrixSha256": "9d4bd3504ca9a3a383bf8eb17ec59148800fe8b86a684797aa36b01fb11e4a1a",
+  "familyInventorySha256": "0dd204061bd9b975cf556b9137a123b0ce3ef55e146decbfc471cfa060b5d0ab",
+  "providerModuleSha256": "5a8f1441c11ca04af3e2da20ec94e7b697c03763b69dce1d5c2a4d2860ed771e",
+  "credentialRows": [
+    {
+      "rowRef": "credential-row-1",
+      "sourceId": "1",
+      "platform": "aihorde",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-2",
+      "sourceId": "2",
+      "platform": "kilo",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-3",
+      "sourceId": "3",
+      "platform": "ovh",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-4",
+      "sourceId": "4",
+      "platform": "parallel",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-5",
+      "sourceId": "5",
+      "platform": "groq",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-6",
+      "sourceId": "6",
+      "platform": "openrouter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-7",
+      "sourceId": "7",
+      "platform": "google",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-8",
+      "sourceId": "8",
+      "platform": "sealion",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-9",
+      "sourceId": "9",
+      "platform": "mistral",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-10",
+      "sourceId": "10",
+      "platform": "nvidia",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-11",
+      "sourceId": "11",
+      "platform": "aisense",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-12",
+      "sourceId": "12",
+      "platform": "halx",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-13",
+      "sourceId": "13",
+      "platform": "keenable",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-14",
+      "sourceId": "14",
+      "platform": "routeway",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-15",
+      "sourceId": "15",
+      "platform": "cohere",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-16",
+      "sourceId": "16",
+      "platform": "typhoon",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-17",
+      "sourceId": "17",
+      "platform": "moondream",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-18",
+      "sourceId": "18",
+      "platform": "agnes",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-19",
+      "sourceId": "19",
+      "platform": "requesty",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-20",
+      "sourceId": "20",
+      "platform": "llmkiwi",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-22",
+      "sourceId": "22",
+      "platform": "siliconflow",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-23",
+      "sourceId": "23",
+      "platform": "pollinations",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-24",
+      "sourceId": "24",
+      "platform": "iteracompute",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-25",
+      "sourceId": "25",
+      "platform": "orcarouter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-26",
+      "sourceId": "26",
+      "platform": "plugsky",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-27",
+      "sourceId": "27",
+      "platform": "unorouter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-28",
+      "sourceId": "28",
+      "platform": "kiosapi",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-29",
+      "sourceId": "29",
+      "platform": "speka",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-30",
+      "sourceId": "30",
+      "platform": "kenari",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-31",
+      "sourceId": "31",
+      "platform": "onomeo",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-32",
+      "sourceId": "32",
+      "platform": "beatapi",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-33",
+      "sourceId": "33",
+      "platform": "inferbase",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-34",
+      "sourceId": "34",
+      "platform": "nabh",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-35",
+      "sourceId": "35",
+      "platform": "zro",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-36",
+      "sourceId": "36",
+      "platform": "jamai",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-37",
+      "sourceId": "37",
+      "platform": "meldport",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-38",
+      "sourceId": "38",
+      "platform": "rime",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-39",
+      "sourceId": "39",
+      "platform": "cartesia",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-40",
+      "sourceId": "40",
+      "platform": "electronhub",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-41",
+      "sourceId": "41",
+      "platform": "router9",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-42",
+      "sourceId": "42",
+      "platform": "freeai",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-43",
+      "sourceId": "43",
+      "platform": "clod",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-44",
+      "sourceId": "44",
+      "platform": "airforce",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-45",
+      "sourceId": "45",
+      "platform": "dreamprompting",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-46",
+      "sourceId": "46",
+      "platform": "powertokens",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-47",
+      "sourceId": "47",
+      "platform": "xkiro",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-48",
+      "sourceId": "48",
+      "platform": "tavily",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-49",
+      "sourceId": "49",
+      "platform": "exa",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-50",
+      "sourceId": "50",
+      "platform": "firecrawl",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-51",
+      "sourceId": "51",
+      "platform": "tokenreply",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-52",
+      "sourceId": "52",
+      "platform": "linkup",
+      "sourceEnabled": false,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-53",
+      "sourceId": "53",
+      "platform": "ollama",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-54",
+      "sourceId": "54",
+      "platform": "tinyfish",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-55",
+      "sourceId": "55",
+      "platform": "zhipu",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-56",
+      "sourceId": "56",
+      "platform": "serpsearch",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-57",
+      "sourceId": "57",
+      "platform": "outcrawl",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-58",
+      "sourceId": "58",
+      "platform": "speechify",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-59",
+      "sourceId": "59",
+      "platform": "speechflow",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-60",
+      "sourceId": "60",
+      "platform": "freetts",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-61",
+      "sourceId": "61",
+      "platform": "cheapllm",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-62",
+      "sourceId": "62",
+      "platform": "puter",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-63",
+      "sourceId": "63",
+      "platform": "novai",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": null
+    },
+    {
+      "rowRef": "credential-row-64",
+      "sourceId": "64",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-64"
+    },
+    {
+      "rowRef": "credential-row-65",
+      "sourceId": "65",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-65"
+    },
+    {
+      "rowRef": "credential-row-66",
+      "sourceId": "66",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-66"
+    },
+    {
+      "rowRef": "credential-row-67",
+      "sourceId": "67",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-67"
+    },
+    {
+      "rowRef": "credential-row-68",
+      "sourceId": "68",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-68"
+    },
+    {
+      "rowRef": "credential-row-69",
+      "sourceId": "69",
+      "platform": "custom",
+      "sourceEnabled": true,
+      "effectiveEnabled": false,
+      "customIdentity": "custom-source-69"
+    }
+  ],
+  "models": [
+    {
+      "rowRef": "models-161",
+      "platform": "aihorde",
+      "sourceModelId": "aphrodite/TheDrummer/Cydonia-24B-v4.3",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 172,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 172,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-208",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Llama-3.2-3B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 182,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 182,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-225",
+      "platform": "aihorde",
+      "sourceModelId": "aphrodite/TheDrummer/Skyfall-31B-v4.2",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 173,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 173,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-226",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 176,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 176,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-227",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/L3-8B-Stheno-v3.2",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 178,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 178,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-228",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/L3-Super-Nova-RP-8B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 180,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 180,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-229",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Qwen/Qwen3.5-0.8B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 185,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 185,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-230",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Qwen_Qwen3-0.6B-IQ4_XS",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 188,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 188,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-231",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/digo-prayudha/unsloth-llama-3.2-1b-gguf",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 192,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 192,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-232",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/gemma-4-31B-it-heretic",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 193,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 193,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-233",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/mradermacher/Cerebras-GPT-111M-instruction-GGUF",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 197,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 197,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-234",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/mradermacher/pythia-70m-deduped.f16.gguf",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 198,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 198,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-238",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/mini-magnum-12b-v1.1",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 196,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 196,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-250",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Angelic_Eclipse-12B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 174,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 174,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-252",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Cydonia-24B-v4.3",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 175,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 175,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-355",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/lunahr/thea-rp-3b-25r",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 195,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 195,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-356",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/TheDrummer_Behemoth-128B-v3-Q4_K_M",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 190,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 190,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-357",
+      "platform": "aihorde",
+      "sourceModelId": "aphrodite/SicariusSicariiStuff/Impish_LLAMA_4B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 170,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 170,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-358",
+      "platform": "aihorde",
+      "sourceModelId": "meta-llama/Llama-3.2-3B-Instruct",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 199,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 199,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-359",
+      "platform": "aihorde",
+      "sourceModelId": "aphrodite/TheDrummer/Behemoth-X-123B-v2.1",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 171,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 171,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-360",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Llama-3.2-3B-Instruct-Q4_K_M",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 183,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 183,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-361",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Qwen3-4B-Nymphaea-RP.i1-Q4_K_S",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 187,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 187,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-362",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/llama-3.2-3b-instruct-q4_k_m",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 194,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 194,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-363",
+      "platform": "aihorde",
+      "sourceModelId": null,
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 191,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 191,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-364",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4_K_M",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 177,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 177,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-365",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/L3-8B-Stheno-v3.2-Q5_K_M",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 179,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 179,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-366",
+      "platform": "aihorde",
+      "sourceModelId": "aphrodite/SicariusSicariiStuff/Impish_Bloodmoon_12B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 169,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 169,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-367",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/MN-Violet-Lotus-12B.Q8_0",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 184,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 184,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-368",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Llama-3.2-1B-Instruct",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 181,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 181,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-369",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/ReadyArt/Forgotten-Safeword-22B",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 189,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 189,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "rowRef": "models-541",
+      "platform": "aihorde",
+      "sourceModelId": "koboldcpp/Qwen2.5-Coder-3B-Instruct",
+      "sourceAliasStatus": "model_id preserved; display label omitted; client alias resolution requires router review",
+      "sourceEnabled": true,
+      "keyRow": null,
+      "endpointScope": "",
+      "endpointScopeSource": "database-empty-string",
+      "modality": "chat",
+      "declaredTools": false,
+      "declaredVision": false,
+      "priority": null,
+      "fallback": [
+        {
+          "priority": 186,
+          "enabled": true
+        }
+      ],
+      "profileOrder": [
+        {
+          "profileRef": "profile-1",
+          "priority": 186,
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "unknownModelIdentity": {
+    "rowRef": "models-363",
+    "state": "null-versus-empty-source-provenance-unknown",
+    "destinationEnabled": false
+  }
+}
