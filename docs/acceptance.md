@@ -2336,3 +2336,9 @@ Run `npm run --silent management:workspace:build -- --output /absolute/new/works
 ## Source GET search protocols (#1066 / THE-91)
 
 Exact SerpSearch/Brave rows and general/news shapes must preserve canonical percentencoding, full input/URL/response/field/projection bounds, native versus generated-rank provenance, scalar-safe entity clipping and unknown usage. Reject defaults/unsupported answers/routing overrides, malformed native/error/UTF8/URL data and forged/mutated contexts with no fetch/DNS/secret work. Full57-row evidence and8model/9credential axes remain inert; limited pure codec coverage is not invoker/authority/health/full search parity. See [contract](../contracts/source-search-get-protocol.md) and [plan](plans/1066-search-get-codecs.md).
+
+## Isolated NVIDIA single-function codec (1055)
+
+- Explicit tight bounds and proposed versioned profile capture complete tools/history/choice without conferring admission or defaulting liability. Caller parallel=true, unsupported schemas/richer modes and malformed or ambiguous history deny before any future transport.
+- Synthetic source-derived wire uses exact upstream model and serial tools without stripping accepted schema restrictions. Responses require one exact declared/choice-matching call, bounded schema-valid arguments and fresh correlated IDs; absent usage remains unknown and explicit zero survives.
+- No tools execute and no secret/DNS/network/authority ports exist. Future postcontact parser/accounting failure must remain uncertain without replay or success acknowledgment. Backend safety hold and absent integration remain release constraints, not satisfied by codec tests. See [contract](../contracts/nvidia-single-function.md).
