@@ -1,6 +1,17 @@
 # Acceptance and Verification Scenarios
 
+## Non-routable Cloudflare source chat (#1096 / THE-106)
+
+Verify all 18 exact native wire proposals and supported block concatenation while all 41 cross-modal model rows, 68 credential identities and ZERO Cloudflare credential rows remain explicit. Target must contain UNKNOWN account/routable:false/public template/header names only, never a concrete path/account/token or admitted endpoint. Deny caller overrides, richer intent, source leading reasoning, malformed model/choice/finish/UTF8/decoded duplicate JSON/usage/byte bounds, forged contexts and any contact. Source NULL/empty/column-absent semantics stay distinct. These observations establish no real account, IAM/approval/health/quota/audit/accounting/cancellation, model validity or full parity; see [contract](../contracts/cloudflare-nonroutable-chat.md).
+## Zhipu explicit console proposals (#1098 / THE-107)
+
+Verify six exact model/console bodies with mandatory explicit console and no domestic default/key inference. Both fixed public targets must retain credential-console UNKNOWN/routable:false, and identical wire digests must not conflate distinct console fingerprints. Deny key/host/route overrides, richer/vision/partial history, unsafe byte/Unicode/model/finish/usage/duplicate responses and any contact or error-driven console switch. Preserve all three source model scopes, ambiguous credential55 relationship and 68 inactive identities. This extends the source-specific proposal facet beyond1054's existing domestic example, not actual admission/health/region/IAM/accounting/cancellation or full runtime parity; see [contract](../contracts/zhipu-console-text.md).
+
 Rime's offline `source-rime-wav-speech-v1` facet serializes both static model proposals with explicit native speaker/English/WAV intent. It rejects default/alias voice remapping, incompatible intent and byte/unit bounds; validates supplied finalized PCM16 WAV and preserves original bytes under complete response/encoded/projection caps. ZERO catalog rows, credential-row-38 relationship UNKNOWN, all68 inactive identities and absent runtime authority remain explicit. See [contract](../contracts/rime-wav-speech.md); not full Rime/STT/runtime parity or provider quality/validity proof.
+
+## Offline Puter driver proposals (#1092 / THE-104)
+
+Verify all41 static wire bodies while source catalog remains empty and68 credential rows stay inactive. Test full history/stop intent and wire bounds, unsupported modes, root/result ambiguity, fallback substitution, mixed content, missing finish/usage versus zero, malformed UTF8/duplicate/depth/node/capture-context and zero transport. This is no authenticated catalog, key assignment, IAM/approval/health/quota, invoker/audit/accounting/cancellation or provider validity certification; see [contract](../contracts/puter-driver-text.md).
 
 ## Installed owned gateway acceptance (#1037 / THE-53)
 
@@ -2212,6 +2223,35 @@ Accept only complete explicit representable fields, exact expected principal/ver
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
 
+## Parallel REST/MCP source fixture codecs (#1071)
+
+Explicit source REST/MCP proposals preserve media27/credential4 independent flags/NULLbinding and exact request framing, with synthetic session identity DATA only. Malformed intent/RPC/SSE/depth/bytes/URLs deny without network or raw errors; bounded earlier SSE frames cannot evade validation, native rank/excerpt observations stay separate from unknown usage. See [contract](../contracts/source-parallel-search-protocol.md): no real streaming, invoker, grants or held Backend integration, and eight model framing candidates do not complete nine credentials or full THE55.
+
+
+## Historical Cohere text protocol (#1064 / THE-90)
+
+Preserve all26 Cohere source records and source flags/key NULLs/scopes/priorities; exercise exact17 historical chat identities through strict pure native nonstream text framing. Deny unsupported caller fields/URLs/tools/streams/vision, malformed identity/finish/usage and exceeded input/wire/response/projection/text/token caps. Verify immutable original contexts, absent/partial/zero usage distinctions and no billed-money or tokenizer inference. This adds no invoker/admission/network or complete family parity. See [contract](../contracts/source-cohere-text-protocol.md) and [plan](plans/1064-source-cohere-text.md).
+
+## Keenable explicit source search modes (#1070)
+
+A pure offline codec preserves media52/NULLkey/flags and explicit anonymous or authenticated source framing, exact alias/intent, complete byte bounds, native fallback/rank and unfetched authority-validated results. Malformed/unsupported/forged inputs deny with opaque errors and unknown usage; metadata never activates same-platform credential13 or bypasses full IAM/approval/health/reservation/audit safeguards. See [contract](../contracts/source-keenable-search-protocol.md); no runtime integration or live validity is established, and full THE55 remains active.
+
+## Source Linkup result/answer protocol (#1068 / THE-92)
+
+Preserve enabled media26 versus disabled credential52 as independent source facts, NULL binding and full57-row search accounting. Exercise both exact wire modes, selected answer/collection absent-null-empty-text observations, raw answer preservation, source nontext filtering/entity/rank semantics and unsupported caller-intent denial. Verify independent body/wire/query/response/field/answer/URL/projection caps, explicit authority/encoding controls, immutable source/private captures and zero fetch. Parser data never enables a route or key; unknown final-provider/usage and held integration remain blockers to live execution. See [contract](../contracts/source-linkup-search-protocol.md) and [plan](plans/1068-linkup-search-protocol.md).
+
+## Source-bound Speechify audio envelopes (#1062 / THE-89)
+
+All three preserved Speechify models and four explicit format envelopes must roundtrip independent synthetic fixtures. Reject absent defaults, unsupported fields/aliases/voices/formats, malformed UTF-8/base64, high-bit magic aliases, mismatched/truncated/oversized containers and forged contexts. Verify separate full-input/wire/text/response/decoded/projection bounds, immutable exact request-bound model/voice metadata, unknown usage and byte-identical merged evidence dependency. No runtime invocation, approval or complete media/family parity is implied. See [contract](../contracts/speechify-audio-protocol.md) and [plan](plans/1062-speechify-audio-protocol.md).
+
+## Offline Google inline audio subset (#1082 / THE-99)
+
+The six exact historical REST audio source identities require explicit voice/rate/profile and strict single-candidate/audio-only framing. Synthetic tests must verify bounded canonical inline PCM-to-WAV and supplied WAV byte preservation, no guessed rate, malformed/ambiguous intent and resource denials, duplicate raw JSON, absent-versus-zero usage and zero fetch. These pure codecs do not establish native Live/current model validity, sound quality, billing, invocation, authority, public API/discovery or full OpenRouter/provider/runtime parity. See [plan](plans/1082-google-inline-audio.md) and [contract](../contracts/source-google-inline-audio.md).
+
+## HALX/AISense choice/noul source codec (#1075)
+
+Four exact proposed source rows53–56 preserve all9decision identities/NULLkeys/flags, source wire transforms and complete original JSON intent within explicit bounds. Raw duplicate decoded names, malformed/oversize/deep JSON and native model/answer/type/range/extra mismatches deny; confidence/usage absence stays distinct from zero, with no fabricated calibration or money. See [contract](../contracts/source-decision-choice-noul.md): judgment DATA never authenticates IAM/admission, and score/extraction/richer protocols plus actual invocation/accounting/held bridge remain unsupported, not completed parity.
+
 ## Source search JSON protocol increment (1060)
 
 - Exact57-row source evidence and both namespaces preserve all flags/NULL/empty/metadata distinctions, separate8-model/9-credential search accounting and unsupported source gaps without granting routes or selecting credentials.
@@ -2274,3 +2314,15 @@ Run `npm run --silent management:workspace:build -- --output /absolute/new/works
 - Usage details retain exact attempt and billing metadata, including historical price versions. Both detail panels omit credential IDs and recorded policy versions.
 - Audit details render individually labeled scalar diagnostics. Zero and false remain explicit, absent values read Unknown, and nested metadata stays out of the panel. Usage identifies one recorded attempt. The panels explain a recorded upstream target, and Audit explains a possible charge only when the event marks it as possibly billed.
 - Expanding details uses the authorized page already loaded in the workspace. Existing export, refresh, denial, and identity teardown behavior continues to apply.
+
+## FreeLLMAPI inactive preservation and Google text slice (#1040 / THE-55)
+
+- Reconcile exactly 68 opaque credential refs (including the source ID gap), 63 platforms, 67 source-enabled, six custom identities, 691 chat/37 embedding/57 media and 691 fallback/profile entries; all destinations remain inactive. Keep 129 unbound models and unknown model IDs. Reject missing/duplicate/dangling metadata and injected credential/readiness/header-value fields with constant safe errors.
+- Preserve empty endpoint scope, withheld nonempty scope, genuine database null and absent column distinctly. Static constructor/literal hosts are not destination approval; source aliases and effective auth schemes remain unknown except reviewed contracts.
+- Offline Google string-text tests use pinned source-derived synthetic requests/responses, exact models-2/gemini-2.5-flash, an explicit separate destination alias, fixed official origin, isolated credential reference and bounded output. Reject other candidate/model/alias/origin, tools/images/streams/reasoning/richer controls before secrets.
+- Preserve missing/partial usage and safe errors; pre-cancel before secrets, deadline/cancel during response body, and response-started failures never replay. Existing owned composition must deny missing/explicitly denied IAM, failed capability/health/quota/reservation/audit, and require per-attempt usage.
+- Passing [offline cases](../test/freellmapi-google-text.test.ts) and [inventory cases](../test/freellmapi-migration.test.ts) establish neither full parity nor operational/live acceptance. All source credentials remain protected and untouched; no executable live budget, activation or bootstrap is established. See [contract](../contracts/freellmapi-migration.md).
+
+## Source GET search protocols (#1066 / THE-91)
+
+Exact SerpSearch/Brave rows and general/news shapes must preserve canonical percentencoding, full input/URL/response/field/projection bounds, native versus generated-rank provenance, scalar-safe entity clipping and unknown usage. Reject defaults/unsupported answers/routing overrides, malformed native/error/UTF8/URL data and forged/mutated contexts with no fetch/DNS/secret work. Full57-row evidence and8model/9credential axes remain inert; limited pure codec coverage is not invoker/authority/health/full search parity. See [contract](../contracts/source-search-get-protocol.md) and [plan](plans/1066-search-get-codecs.md).
