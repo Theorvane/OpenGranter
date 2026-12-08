@@ -1,5 +1,9 @@
 # Acceptance and Verification Scenarios
 
+## Inactive Gemini 3.5 proposal (#1046 / THE-63)
+
+Synthetic offline cases verify fixed explicit model/origin, plain system/history conversion, supported thinking levels and rejection of sampling, final model turns, aliases and unsupported controls. No preview grants runtime authority or proves token count, whole-cost bounds, effective version or live response compatibility. Historical inventory remains unchanged/inactive; THE60/THE61 and full parity gaps remain open. See [contract](../contracts/gemini35-offline-candidate.md).
+
 ## Non-routable Cloudflare source chat (#1096 / THE-106)
 
 Verify all 18 exact native wire proposals and supported block concatenation while all 41 cross-modal model rows, 68 credential identities and ZERO Cloudflare credential rows remain explicit. Target must contain UNKNOWN account/routable:false/public template/header names only, never a concrete path/account/token or admitted endpoint. Deny caller overrides, richer intent, source leading reasoning, malformed model/choice/finish/UTF8/decoded duplicate JSON/usage/byte bounds, forged contexts and any contact. Source NULL/empty/column-absent semantics stay distinct. These observations establish no real account, IAM/approval/health/quota/audit/accounting/cancellation, model validity or full parity; see [contract](../contracts/cloudflare-nonroutable-chat.md).

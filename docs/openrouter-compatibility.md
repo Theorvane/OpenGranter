@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Inactive Gemini 3.5 proposal (#1046 / THE-63)
+
+The separate item362 offline request preview is not an OpenRouter-compatible model registration or runtime adapter. Synthetic conformance cases reject unsupported caller intent rather than silently dropping deprecated sampling fields. Response/stream/tool/external-client certification, effective-version evidence, account/billing readiness and full model/transport/final-provider IAM integration remain required before any activation. See [contract](../contracts/gemini35-offline-candidate.md); historical source inventory is untouched.
+
 ## Non-routable Cloudflare source codec (#1096 / THE-106)
 
 The pure text codec changes no public chat/model discovery API, active provider kind or OpenRouter route. Eighteen native wire proposals preserve source normalization under strict intent/response limits, while target account remains UNKNOWN/routable:false and source platform credentials absent. This is not an admitted account endpoint, native streaming/tools/current API certification or full compatibility. Actual model/transport/final-provider IAM, Default Deny, limits, mandatory audit/accounting/no replay remain integration prerequisites. See [contract](../contracts/cloudflare-nonroutable-chat.md).
