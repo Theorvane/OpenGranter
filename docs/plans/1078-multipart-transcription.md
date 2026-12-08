@@ -16,7 +16,7 @@
 ## Design
 
 - One NEW provider-local module/test/contract, no actual network/secret/invoker/admission/IAM/health/reservation/audit/settlement/cancellation/shared registry/bootstrap/importer017/held recovery.
-- Reuse SAME PATH source-media helper VERBATIM SHA4dcca989.../bloba565... and entire raw JSON decoder provider module from unmerged1077 dochead6898fef6, SHA2e7c24bd1800bc5ec6368a5002acf7b102cd8fec587ce4b9179bf3e70527ae13/blob3a179fe8a614eaf9bec5b8805b63d2065d985616, identical production bytes to olded. No helper fork/refactor/approval inheritance. All unmerged dependency limits explicit.
+- Reuse SAME PATH source-media helper VERBATIM SHA4dcca989.../bloba565... and entire raw JSON decoder provider module from unmerged1077 dochead6898fef6, SHA2e7c24bd1800bc5ec6368a5002acf7b102cd8fec587ce4b9179bf3e70527ae13/blob3a179fe8a614eaf9bec5b8805b63d2065d985616, identical production bytes to olded. No helper fork/refactor/approval inheritance. Both helpers later landed on main (#1061 1570c98d, #1077 424730b4) with identical pinned bytes; the PR diff no longer carries them.
 - Native FormData synthetic offline observation on Node26 normalized field line endings to CRLF; serializer must preserve that native field transform and original request separately, copy binary unchanged. Test parse-back against real FormData reference, not random boundary byte equality.
 - Alternatives: implicit language/model fallback and silently ignored options rejected; no source free/health/rank as authority. Profile maxima data are not provider validity or approved liability.
 - Contract/acceptance/OpenRouter note retain partial compatibility and source metadata omissions. No new settled runtime PRD/ADR/glossary decision.
