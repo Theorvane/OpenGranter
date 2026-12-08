@@ -31,7 +31,17 @@
 - Rollback is removal of this unused opt-in composition. No deployment or production rollback is needed.
 - Risks: actual issuer claims/PKCE policy, callback Origin/SameSite/CSP, trusted TLS and artifact pins are unverified; committed network bytes cannot be recalled. Independent review/CI required; report before push or opening PR.
 
-## Recorded offline verification
+## Review follow-up: live binding remap
+
+Exact-head independent COMMENT 6244466833 on c31391ff identifies a stale login-time principal projection after a subject binding changes to another active human. Invalidate the old BFF session on any observed principal change and require a new login; never silently adopt another principal. First write a migrated-SQL regression covering session status, direct principal and model-first access after remap, fresh policy/audit attribution and old CSRF/commit guards. Add malformed principal-response and mid-read remap cases before implementing the smallest identity consistency check. Preserve existing fresh IAM/audit and the documented nontransactional concurrent-change window.
+
+The P1 missing GET Origin and no-referrer/null POST Origin findings remain design blockers. Prepare evidence-based alternatives locally for PM; do not change the approved Origin/referrer contract or publish this follow-up without authorization. Actual browser/ingress evidence remains with Infra.
+
+- RED: `/tmp/1126-remap-red.log` reproduces 200 after live A-to-B binding remap and ignored malformed identity. GREEN: old status/principal/model-first reads reject, old CSRF/commit guards fail, new login uses B's IAM and audit; malformed and mid-read identity changes suppress private output.
+- RED: `/tmp/1126-remap-budget-red.log` demonstrates separate identity/model deadlines extending the ten-second read budget. GREEN: the whole operation and final commit share one deadline.
+- Review follow-up targeted command: `node --experimental-strip-types --test test/private-staging*.test.ts test/node-request*.test.ts` (56 passed, zero skips). Strict absent GET Origin/null POST Origin and shell no-referrer tests remain denial-only server evidence, not browser compatibility proof.
+
+## Original offline verification at c31391ff
 
 - RED: signed-token public-boundary test returned undefined for a valid pair and did not reject the raw x5c snapshot before the validator existed. GREEN: untouched pair succeeds; expected client/audience/freshness/nonce/hash/key denials pass.
 - RED: missing BFF returned 404 rather than bootstrap/login flow; concrete SQL stub rejected a valid callback. GREEN: synthetic Code flow, migrated PGlite principal/model reads, exact binding revocation, canonical IAM-hidden 404 and required audit failure pass.

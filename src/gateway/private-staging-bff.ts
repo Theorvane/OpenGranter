@@ -154,6 +154,7 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
   const transactions = new Map<string, Transaction>();
   const sessions = new Map<string, Session>();
   const commitGuards = new WeakMap<Response, () => boolean>();
+  const currentPrincipals = new WeakMap<Response, string>();
   let disposed = false;
   let lastWall = -1;
   let lastMono = -1;
@@ -579,13 +580,34 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
       }
       if (!session || !active(session.control, session.generation, session.deadline))
         return failure(401);
+      const readDeadline = deadline(10000, clock());
+      const readRequest = new Request(request, {
+        signal: AbortSignal.any([request.signal, session.abort.signal, AbortSignal.timeout(10000)]),
+      });
+      function complete(response: Response) {
+        if (!live(readDeadline, clock())) {
+          void response.body?.cancel().catch(() => undefined);
+          return failure(503);
+        }
+        const guard = commitGuards.get(response);
+        commitGuards.set(response, () => live(readDeadline, clock()) && (guard?.() ?? true));
+        return response;
+      }
+      // A session owns one principal. Fresh binding changes require a new login,
+      // including when the first request after the change is a model read.
+      const identity = await bridge('/management/v1/me', readRequest, sessionKey, session);
+      if (identity.status !== 200) return identity;
+      if (path === '/management/v1/me') return complete(identity);
+      const principalId = currentPrincipals.get(identity);
+      void identity.body?.cancel().catch(() => undefined);
+      if (!principalId) {
+        invalidate(session.control);
+        return failure(503);
+      }
       if (path === `${base}session`) {
-        // Refresh identity and durable authentication audit through the unchanged boundary.
-        const response = await bridge('/management/v1/me', request, sessionKey, session);
-        if (response.status !== 200) return response;
         const projection = safe(
           Response.json({
-            principalId: session.principalId,
+            principalId,
             expiresAt: session.deadline.wall,
             csrf: session.csrf,
           }),
@@ -596,9 +618,19 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
             sessions.get(sessionKey) === session &&
             active(session.control, session.generation, session.deadline),
         );
-        return projection;
+        return complete(projection);
       }
-      return await bridge(path, request, sessionKey, session);
+      const response = await bridge(path, readRequest, sessionKey, session);
+      if (response.status !== 200) return response;
+      // The canonical model boundary rechecks current IAM independently. Suppress
+      // its buffered result if a principal remap is observed during that read.
+      const after = await bridge('/management/v1/me', readRequest, sessionKey, session);
+      if (after.status !== 200) {
+        void response.body?.cancel().catch(() => undefined);
+        return after;
+      }
+      void after.body?.cancel().catch(() => undefined);
+      return complete(response);
     } catch {
       if (callbackKey) {
         const tx = transactions.get(callbackKey);
@@ -647,7 +679,11 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
         void upstream.body?.cancel().catch(() => undefined);
         return failure(503);
       }
-      const bytes = await bounded(upstream.body, 1048576, signal);
+      const bytes = await bounded(
+        upstream.body,
+        path === '/management/v1/me' ? 16384 : 1048576,
+        signal,
+      );
       if (
         signal.aborted ||
         sessions.get(key) !== session ||
@@ -655,9 +691,35 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
         !active(session.control, session.generation, session.deadline)
       )
         return failure(401);
+      let principalId: string | undefined;
+      if (path === '/management/v1/me') {
+        try {
+          const value: unknown = JSON.parse(
+            new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+          );
+          if (
+            typeof value !== 'object' ||
+            value === null ||
+            Array.isArray(value) ||
+            Object.keys(value).length !== 1 ||
+            !('principalId' in value) ||
+            typeof value.principalId !== 'string'
+          )
+            throw new Error();
+          if (value.principalId !== session.principalId) {
+            invalidate(session.control);
+            return failure(401);
+          }
+          principalId = value.principalId;
+        } catch {
+          invalidate(session.control);
+          return failure(503);
+        }
+      }
       const response = safe(
         new Response(bytes, { headers: { 'content-type': 'application/json' } }),
       );
+      if (principalId) currentPrincipals.set(response, principalId);
       commitGuards.set(
         response,
         () =>

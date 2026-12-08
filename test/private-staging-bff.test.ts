@@ -301,8 +301,8 @@ test('private browser-bound flow reads without leaking bearer, then logout denie
     );
     assert.equal(f.bff.canCommit(callback), false);
     assert.equal((await f.request('/management/v1/me')).status, 401);
-    // The session projection also uses the audited current-principal boundary.
-    assert.equal(f.calls(), 2);
+    // Session status plus identity checks before/after the canonical model read.
+    assert.equal(f.calls(), 4);
   } finally {
     f.bff.dispose();
   }
@@ -372,6 +372,186 @@ test('concrete migrated SQL composition retains fresh binding, model IAM and dur
   } finally {
     f.bff.dispose();
     await db.close();
+  }
+});
+
+test('live SQL binding remap invalidates the old session before status, principal or model disclosure', async () => {
+  const db = new PGlite();
+  await applyPgliteTestMigrations(db);
+  await db.exec(
+    await readFile(
+      new URL('../contracts/sql/current-principal-audit.sql', import.meta.url),
+      'utf8',
+    ),
+  );
+  let requestId = 0;
+  const client = { query: (sql: string, params: readonly unknown[]) => db.query(sql, [...params]) };
+  const f = await fixture((ports) =>
+    createPostgresPrivateStagingBff({
+      ...ports,
+      client,
+      newRequestId: () => `remap-${++requestId}`,
+    }),
+  );
+  try {
+    await db.exec(`INSERT INTO iam_principals VALUES ('human-A','human',true),('human-B','human',true);
+      INSERT INTO iam_policies VALUES ('reader','v1','[{"effect":"Allow","actions":["llm:InvokeModel","llm:UseProvider"],"resources":["model:*","provider:openai"]}]');
+      INSERT INTO iam_principal_policies VALUES ('human-A','reader');
+      INSERT INTO catalog_models(alias,created_at_seconds,enabled) VALUES ('chat',42,true);
+      INSERT INTO catalog_routes(route_id,alias,kind,version,credential_ref,candidates) VALUES ('direct','chat','managed','v1',NULL,'[{"id":"one","kind":"managed","providerId":"openai","upstreamModelId":"synthetic-only"}]');
+      UPDATE catalog_models SET active_route_id='direct' WHERE alias='chat';`);
+    await db.query('INSERT INTO iam_sso_identity_bindings VALUES ($1,$2,$3)', [
+      f.f.issuer,
+      f.f.subject,
+      'human-A',
+    ]);
+    for (const path of ['/management/auth/session', '/management/v1/me', '/management/v1/models']) {
+      await db.exec("UPDATE iam_sso_identity_bindings SET principal_id='human-A'");
+      assert.equal((await f.callback((await f.start()).state)).status, 303);
+      const prior = await f.request('/management/auth/session');
+      const previous = (await prior.json()) as { principalId: string; csrf: string };
+      assert.equal(previous.principalId, 'human-A');
+      const before = await db.query('SELECT * FROM sso_catalog_audit_events');
+      await db.exec("UPDATE iam_sso_identity_bindings SET principal_id='human-B'");
+      const changed = await f.request(path);
+      assert.equal(changed.status, 401, `first read after remap: ${path}`);
+      assert.ok(!/human-[AB]/u.test(await changed.text()));
+      assert.equal(f.bff.canCommit(prior), false);
+      for (const next of ['/management/auth/session', '/management/v1/me', '/management/v1/models'])
+        assert.equal((await f.request(next)).status, 401);
+      assert.equal(
+        (await f.request('/management/auth/logout', 'POST', '', { 'x-csrf-token': previous.csrf }))
+          .status,
+        403,
+      );
+      assert.equal(
+        (await db.query('SELECT * FROM sso_catalog_audit_events')).rows.length,
+        before.rows.length,
+      );
+      const identityAudit = await db.query<{ principal_id: string }>(
+        'SELECT principal_id FROM sso_current_principal_audit_events ORDER BY event_id DESC LIMIT 1',
+      );
+      assert.equal(identityAudit.rows[0]?.principal_id, 'human-B');
+      assert.equal((await f.callback((await f.start()).state)).status, 303);
+      assert.equal(
+        ((await (await f.request('/management/auth/session')).json()) as { principalId: string })
+          .principalId,
+        'human-B',
+      );
+      assert.equal((await f.request('/management/v1/models/chat')).status, 404);
+      const modelAudit = await db.query<{ principal_id: string }>(
+        'SELECT principal_id FROM sso_catalog_audit_events ORDER BY event_id DESC LIMIT 1',
+      );
+      assert.equal(modelAudit.rows[0]?.principal_id, 'human-B');
+    }
+  } finally {
+    f.bff.dispose();
+    await db.close();
+  }
+});
+
+test('malformed fresh principal and a remap during a model read suppress private results', async () => {
+  for (const mode of ['malformed', 'remap-during-read']) {
+    let current = 'synthetic-human';
+    const f = await fixture((ports) =>
+      createPrivateStagingBff({
+        ...ports,
+        management: async (request) => {
+          if (new URL(request.url).pathname.endsWith('/me'))
+            return mode === 'malformed'
+              ? Response.json({ unexpected: 'private-value' })
+              : Response.json({ principalId: current });
+          current = 'different-human';
+          return Response.json({ data: [{ id: 'private-new-identity-model' }] });
+        },
+      }),
+    );
+    try {
+      await f.callback((await f.start()).state);
+      const result = await f.request(
+        mode === 'malformed' ? '/management/auth/session' : '/management/v1/models',
+      );
+      assert.ok([401, 503].includes(result.status));
+      assert.ok(!(await result.text()).includes('private-'));
+      assert.equal((await f.request('/management/v1/me')).status, 401);
+    } finally {
+      f.bff.dispose();
+    }
+  }
+});
+
+test('browser-shaped absent GET Origin and null POST Origin remain denied without fallback', async () => {
+  const f = await fixture();
+  try {
+    for (const path of [
+      '/management/auth/session',
+      '/management/auth/bootstrap',
+      '/management/v1/models',
+    ]) {
+      // Node Request does not supply a browser Origin automatically. This asserts
+      // server denial only; it is not an observed native browser result.
+      assert.equal(
+        (await f.bff.handle(new Request(`https://private-bff.example${path}`))).status,
+        403,
+      );
+    }
+    const { csrf } = await f.start();
+    assert.equal(
+      (
+        await f.request('/management/auth/login', 'POST', '', {
+          'x-csrf-token': csrf,
+          origin: 'null',
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await f.request('/management/auth/cancel', 'POST', '', {
+          'x-csrf-token': csrf,
+          origin: 'null',
+        })
+      ).status,
+      403,
+    );
+    const next = await f.start();
+    await f.callback(next.state);
+    const status = (await (await f.request('/management/auth/session')).json()) as { csrf: string };
+    assert.equal(
+      (
+        await f.request('/management/auth/logout', 'POST', '', {
+          'x-csrf-token': status.csrf,
+          origin: 'null',
+        })
+      ).status,
+      403,
+    );
+  } finally {
+    f.bff.dispose();
+  }
+});
+
+test('identity checks and model buffering share the original ten-second operation budget', async () => {
+  let tick = () => {};
+  const f = await fixture((ports) =>
+    createPrivateStagingBff({
+      ...ports,
+      management: async (request) => {
+        tick();
+        return new URL(request.url).pathname.endsWith('/me')
+          ? Response.json({ principalId: 'synthetic-human' })
+          : Response.json({ data: [{ id: 'private-timeout-model' }] });
+      },
+    }),
+  );
+  try {
+    await f.callback((await f.start()).state);
+    tick = () => f.advance(4000);
+    const result = await f.request('/management/v1/models');
+    assert.ok([401, 503].includes(result.status));
+    assert.ok(!(await result.text()).includes('private-timeout-model'));
+  } finally {
+    f.bff.dispose();
   }
 });
 

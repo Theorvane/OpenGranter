@@ -26,6 +26,7 @@ test('separate staging shell/build has no default-public entry or bearer grant',
   });
   const shell = await handler(new Request('https://private-bff.example/management/staging'));
   assert.equal(shell.status, 200);
+  assert.equal(shell.headers.get('referrer-policy'), 'no-referrer');
   assert.match(await shell.text(), /staging-app.js/u);
   assert.match(shell.headers.get('content-security-policy')!, /form-action 'self'/u);
   assert.equal(
