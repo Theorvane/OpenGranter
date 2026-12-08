@@ -1,3 +1,11 @@
+## Inactive Gemini 3.5 candidate (#1046 / THE-63)
+
+The distinct item362 proposal supplies only a versioned inactive manifest and pure offline plain-text preview. It rejects deprecated sampling controls and final model turns without activating a provider or replacing historical source rows. Exact effective-model, account entitlement and comprehensive liability evidence remain blocked. See [plan](plans/1046-gemini35-offline-candidate.md) and [contract](../contracts/gemini35-offline-candidate.md).
+
+## Inert FreeLLMAPI preservation and bounded Google text (#1040 / THE-55)
+
+Preserve all 68 source credential identities and 785 model inventory rows as inactive sanitized metadata, including unsupported providers/modalities and six separate custom rows. An unused opt-in Google adapter binds one exact source model to an administrator-supplied destination alias/credential reference and supports only the reviewed nonstream string-text subset. Inventory reconciliation, source contract tests, operational approval and live acceptance are distinct. No activation, automatic alias/key migration, bootstrap or full-parity claim is introduced; see [plan](plans/1040-freellmapi-migration.md), [inventory report](freellmapi-migration.md) and [contract](../contracts/freellmapi-migration.md).
+
 ## Automatic routing health collection (#1019)
 
 ## Installed entry-point opt-in (#1037 / THE-53)
@@ -1620,6 +1628,10 @@ Required schema compatibility is checked transactionally before and after016 and
 ## Bounded owned-routing audit projection (#1014)
 
 The existing audit store can project bounded owned-selection-started, owned-selection and owned-denied metadata while retaining principal-scoped audit permissions. This is metadata compatibility with the merged opt-in core, not gateway activation, durable reservation delivery or operational certification. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
+
+## Explicit reservation policy configuration (#1041 / THE-56)
+
+Trusted tooling can validate complete explicit reservation policy settings against expected principal/version/currency/window and current expiry without defaults, coercion, rounding or writes. Exact principal references and decimal spelling are preserved. Validation grants no IAM, admission, provisioning or settlement authority, and expiry never releases uncertain holds. See [plan](plans/1041-reservation-policy-configuration.md) and [contract](../contracts/reservation-policy-configuration.md).
 
 ## Authenticated owned function profiles (#1029 / THE-41)
 

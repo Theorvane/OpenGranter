@@ -1,5 +1,9 @@
 # Architecture Draft
 
+## Offline Gemini 3.5 proposal (#1046 / THE-63)
+
+The isolated preview has no runtime dispatch, credentials or registration wiring. Model-specific request projection is distinct from response compatibility, authorization and billing evidence; see [contract](../contracts/gemini35-offline-candidate.md). Historical PR1042/inventory and THE61 transport-cleanup limits are unchanged.
+
 ## Installed owned composition (#1037 / THE-53)
 
 The supported gateway executable accepts explicit OPENGRANTER_ROUTING_MODE=owned and a separate createOwnedGatewayPorts factory using the reviewed versioned approval/health, binding-key, secret and settlement interfaces. Legacy remains the default; invalid modes/bootstrap fail startup and missing/invalid/stale request evidence fails closed without legacy fallback. Both compatible chat bases retain full model/transport/final-provider IAM, Default Deny, real reservations, durable audit/accounting and no uncertain replay. Production-only local artifact verification uses installed disposable PostgreSQL, synthetic loopback providers, authenticated success, denial/evidence failure and clean shutdown; this does not certify production provisioning, container/platform digests, live providers, all client cases or complete OpenRouter compatibility. See [plan](plans/1037-installed-owned-gateway.md), [service guide](guides/service.md#explicit-owned-routing) and [contract](../contracts/gateway-service.md).
@@ -1694,6 +1698,10 @@ The runner validates the lineage-specific source schema before016, both families
 
 Owned-routing audit metadata reuses the existing shared projector, parameterized INSERT, acknowledgement barrier and principal history reader. Its closed metadata records reject unknown fields before persistence; no parallel ledger or automatic failure replay is introduced. The owned core and configuration are merged; durable reservation composition and authenticated HTTP/stream integration remain separate activation prerequisites. See [plan](plans/1014-owned-audit-projection.md) and [contract](../contracts/owned-routing-audit.md).
 
+## Source-independent reservation configuration validation (#1041 / THE-56)
+
+A pure internal parser captures complete data-only configuration and explicit expected principal/version/currency/window/current time, rejects stale or mismatched values with fixed safe errors, and returns an immutable detached record using existing durable decimal and principal semantics. It performs no SQL, authentication, source discovery or admission and adds no defaults. Current durable serialization, mandatory audit and indefinite uncertain-hold retention remain unchanged. See [plan](plans/1041-reservation-policy-configuration.md) and [contract](../contracts/reservation-policy-configuration.md).
+
 ## Owned function execution composition (#1029 / THE-41)
 
 A separate owned function-stream port enables the existing validated function profile at the common HTTP boundary. The owned composition selects registered direct/OpenRouter function adapters and shares managed function framing/identity checks without nesting its accounting lifecycle. Runtime approval explicitly distinguishes nonstream-function-v1 and function-stream-v1 from both text modes; full bounded request, capability and destination scope remain bound to the reservation. Tool fragments stay on response delivery; content-free completion summaries alone reach routing/accounting. Existing freshness, cancellation, mandatory persistence and no-replay fences remain authoritative. See [plan](plans/1029-owned-functions.md) and [contract](../contracts/owned-runtime-gateway.md#function-profiles-1029--the-41).
@@ -1727,3 +1735,7 @@ A dedicated canonical CSV client follows the cursor against captured filters wit
 
 
 The signed-in Usage and Audit detail renderers use existing validated history projections and exclude credential IDs and recorded policy versions from the DOM. Audit renders an explicit list of scalar diagnostics as text. Guidance about target identity and possible billing is derived from those same projected fields. The canonical history API and CSV serializers keep their existing projections.
+
+## FreeLLMAPI offline migration boundary (#1040 / THE-55)
+
+The sanitized matrix reconciler preserves metadata without resolving secrets or creating routes. A separate opt-in Google text invocation port binds credential-row-7/models-2 to the fixed official Google origin, exact gemini-2.5-flash and independently configured destination alias/credential reference. Source-enabled or unspecified scope grants no IAM, capability, health, quota or monetary authority. Existing owned execution retains those gates and mandatory attempt usage/audit/no replay. The shared direct nonstream invoker observes cancellation and its transport deadline through response-body parsing. Authority/bootstrap composition remains separate; no production wiring is supplied. See [contract](../contracts/freellmapi-migration.md); full provider/modalities/custom-origin parity remains unresolved.

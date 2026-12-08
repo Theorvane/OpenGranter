@@ -3,6 +3,19 @@
 ## Offline ElectronHub WAV and public PCM16 utility (#1094 / THE-105)
 
 Verify three exact native speech bodies with explicit WAV/voice and no invented output rate/channel fields. Through public utility/codec boundaries test complete RIFF/chunk order/duplicate/padding/fmt/alignment/rate/channel/overflow bounds, canonical byte preservation, UTF8 versus UTF16/input-wire/response-encoded-projection caps, unsupported formats/default aliases, immutable/forged contexts and zero contact. Preserve all16 audio/all68 credential rows and Cloudflare4/5/6 gaps. Mathematical byte-format evidence establishes no quality, current provider validity, monetary usage, IAM/approval/health/audit/accounting/cancellation or full runtime parity; see [contract](../contracts/electronhub-wav-speech.md).
+
+## Offline Mistral/Typhoon WAV facets (#1090 / THE-103)
+
+Verify six exact native entities with actual offline FormData parseback and original binary bytes: Mistral file/model/optional caller language-temperature versus Typhoon file/model only. Deny incompatible intent, malformed WAV, injected filename/boundary/MIME, whole-entity/file/metadata overflows, forged contexts and malformed/duplicate/partial native responses; observe unknown usage without cost estimates. Preserve all15 transcription source rows and68 inactive credential namespaces, explicitly leaving Cloudflare35/36/37 unsupported. This is no runtime IAM, health, approval, audit/accounting, cancellation, provider validity or full transcription acceptance; see [contract](../contracts/mistral-typhoon-wav-transcription.md).
+
+## Offline JamAI source text and mock format (#1088 / THE-102)
+
+Verify four exact source models/NULL key scopes and all68 inactive credential rows without resolving credentials. Test source history/stop serialization, complete wire and UTF8/JSON/duplicate/model/choice/finish/usage bounds, context forgery and zero fetch. Invoke the isolated source-format function ONLY with generated disposable mocks; test component isolation, controls/separators/byte caps and failure diagnostics without printing values. Public captures contain header names only. No runtime IAM, approval, health, accounting, cancellation or provider validity is certified; see [contract](../contracts/freellmapi-jamai-text-format.md).
+
+## Inactive Gemini 3.5 proposal (#1046 / THE-63)
+
+Synthetic offline cases verify fixed explicit model/origin, plain system/history conversion, supported thinking levels and rejection of sampling, final model turns, aliases and unsupported controls. No preview grants runtime authority or proves token count, whole-cost bounds, effective version or live response compatibility. Historical inventory remains unchanged/inactive; THE60/THE61 and full parity gaps remain open. See [contract](../contracts/gemini35-offline-candidate.md).
+
 ## Non-routable Cloudflare source chat (#1096 / THE-106)
 
 Verify all 18 exact native wire proposals and supported block concatenation while all 41 cross-modal model rows, 68 credential identities and ZERO Cloudflare credential rows remain explicit. Target must contain UNKNOWN account/routable:false/public template/header names only, never a concrete path/account/token or admitted endpoint. Deny caller overrides, richer intent, source leading reasoning, malformed model/choice/finish/UTF8/decoded duplicate JSON/usage/byte bounds, forged contexts and any contact. Source NULL/empty/column-absent semantics stay distinct. These observations establish no real account, IAM/approval/health/quota/audit/accounting/cancellation, model validity or full parity; see [contract](../contracts/cloudflare-nonroutable-chat.md).
@@ -11,6 +24,10 @@ Verify all 18 exact native wire proposals and supported block concatenation whil
 Verify six exact model/console bodies with mandatory explicit console and no domestic default/key inference. Both fixed public targets must retain credential-console UNKNOWN/routable:false, and identical wire digests must not conflate distinct console fingerprints. Deny key/host/route overrides, richer/vision/partial history, unsafe byte/Unicode/model/finish/usage/duplicate responses and any contact or error-driven console switch. Preserve all three source model scopes, ambiguous credential55 relationship and 68 inactive identities. This extends the source-specific proposal facet beyond1054's existing domestic example, not actual admission/health/region/IAM/accounting/cancellation or full runtime parity; see [contract](../contracts/zhipu-console-text.md).
 
 Rime's offline `source-rime-wav-speech-v1` facet serializes both static model proposals with explicit native speaker/English/WAV intent. It rejects default/alias voice remapping, incompatible intent and byte/unit bounds; validates supplied finalized PCM16 WAV and preserves original bytes under complete response/encoded/projection caps. ZERO catalog rows, credential-row-38 relationship UNKNOWN, all68 inactive identities and absent runtime authority remain explicit. See [contract](../contracts/rime-wav-speech.md); not full Rime/STT/runtime parity or provider quality/validity proof.
+
+## Offline Puter driver proposals (#1092 / THE-104)
+
+Verify all41 static wire bodies while source catalog remains empty and68 credential rows stay inactive. Test full history/stop intent and wire bounds, unsupported modes, root/result ambiguity, fallback substitution, mixed content, missing finish/usage versus zero, malformed UTF8/duplicate/depth/node/capture-context and zero transport. This is no authenticated catalog, key assignment, IAM/approval/health/quota, invoker/audit/accounting/cancellation or provider validity certification; see [contract](../contracts/puter-driver-text.md).
 
 ## Installed owned gateway acceptance (#1037 / THE-53)
 
@@ -2214,9 +2231,44 @@ Through the public migration runner, both immutable015 histories deny016 for rem
 
 Real authenticated local HTTP on both bases must preserve declarations, call/result correlation and function streams after separate exact-mode runtime approval. Text and opposite-mode capabilities deny before admission; current model/transport/final-provider IAM and DefaultDeny, real quota denial, private audit/usage and singleton OpenRouter bounds remain required. Verify safe pre-contact fallback, no replay after malformed/started output, mid-stream cancellation, fail-closed runtime expiry and final usage/DONE withheld on mandatory failures, plus pinned SDK stream delivery. Arguments remain opaque and tools execute on the client. Fixture results do not certify live providers, deployment/provisioning or every external-client tool workflow. See [plan](plans/1029-owned-functions.md).
 
+## Explicit reservation policy configuration (#1041 / THE-56)
+
+Accept only complete explicit representable fields, exact expected principal/version/currency/window and expiry strictly after the supplied valid clock. Preserve exact Unicode principal references and decimal strings, including restrictive blocked/zero settings; reject malformed/missing/extra/accessor inputs and stale or mismatched context without leaking supplied data. Verify parsed synthetic settings through real PostgreSQL admission, blocked/version/budget denial, expiry fencing and cross-window unknown-liability retention with missing settlement evidence. No public API, provisioning writes, production caps, grants, bootstrap changes or TTL write-off are introduced. See [plan](plans/1041-reservation-policy-configuration.md) and [contract](../contracts/reservation-policy-configuration.md).
+
 ## Offline owned AI SDK baseline (#1032 / THE-46)
 
 The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases for separately approved text/function nonstream and stream profiles using local direct OpenAI and singleton OpenRouter responses. Function execution remains client-side; its continuation requires fresh authentication/IAM and a new real admission/usage record. Verify before-contact authentication, Default Deny, destination Deny, capability, expiry and quota failures; mandatory audit failure and malformed/expired response paths must fail without replay. Cancellation must abort upstream and retain unknown usage and liability. Check operational records exclude synthetic content and credentials. These offline fixtures certify only the pinned consumer subset; other clients, providers, installed/distributed/live acceptance and full #116 remain separate. See [plan](plans/1032-owned-ai-sdk.md).
+
+## Offline Moondream input subsets (#1086 / THE-101)
+
+The two exact historical source models use separately tagged text-only and one-inline-image DATA proposals with explicit native output/reasoning selectors. Synthetic tests must preserve all68 credential namespaces, reject malformed/remote URL/base64/role/history/wire/model/usage frames with zero fetch, and keep imageValidationEvidence not-validated even for canonical non-PNG bytes. No PNG/pixel/rendering/quality/provider-acceptance/cost or actual vision capability proof follows; public API/discovery/admission/IAM/invocation/accounting and full OpenRouter/provider/runtime parity are unchanged. See [plan](plans/1086-moondream-inputs.md) and [contract](../contracts/source-moondream-input.md).
+
+## Source-pinned embedding protocol increment (1057)
+
+- Exact37-row source evidence retains both source-ID namespaces, every family/model/dimension/alias/flag/NULL key and withheld endpoint/default distinction. Source-disabled rows stay preserved/request-capture denied independently of credential health/retirement; enabled flags grant nothing.
+- Synthetic common/NVIDIA/JamAI/Cohere request/response protocols preserve exact fixed vector spaces and caps; wrong/missing model, duplicate/out-of-range indexes, mismatched counts/width, nonfinite vectors and unsupported overrides reject without raw diagnostics. Native request-bound model evidence differs from response-observed model validation.
+- Missing/partial usage and token measurement remain unknown, zero is retained, total/billed_units observations never invent input tokens or billed money. No network, admission, accounting or held bridge is implemented; future invocation must enforce full IAM/approval/health/reservation/audit/cancellation/no-replay before acceptance. See [contract](../contracts/source-embedding-protocol.md).
+
+## Parallel REST/MCP source fixture codecs (#1071)
+
+Explicit source REST/MCP proposals preserve media27/credential4 independent flags/NULLbinding and exact request framing, with synthetic session identity DATA only. Malformed intent/RPC/SSE/depth/bytes/URLs deny without network or raw errors; bounded earlier SSE frames cannot evade validation, native rank/excerpt observations stay separate from unknown usage. See [contract](../contracts/source-parallel-search-protocol.md): no real streaming, invoker, grants or held Backend integration, and eight model framing candidates do not complete nine credentials or full THE55.
+
+
+## Historical Cohere text protocol (#1064 / THE-90)
+
+Preserve all26 Cohere source records and source flags/key NULLs/scopes/priorities; exercise exact17 historical chat identities through strict pure native nonstream text framing. Deny unsupported caller fields/URLs/tools/streams/vision, malformed identity/finish/usage and exceeded input/wire/response/projection/text/token caps. Verify immutable original contexts, absent/partial/zero usage distinctions and no billed-money or tokenizer inference. This adds no invoker/admission/network or complete family parity. See [contract](../contracts/source-cohere-text-protocol.md) and [plan](plans/1064-source-cohere-text.md).
+
+## Keenable explicit source search modes (#1070)
+
+A pure offline codec preserves media52/NULLkey/flags and explicit anonymous or authenticated source framing, exact alias/intent, complete byte bounds, native fallback/rank and unfetched authority-validated results. Malformed/unsupported/forged inputs deny with opaque errors and unknown usage; metadata never activates same-platform credential13 or bypasses full IAM/approval/health/reservation/audit safeguards. See [contract](../contracts/source-keenable-search-protocol.md); no runtime integration or live validity is established, and full THE55 remains active.
+
+## Source Linkup result/answer protocol (#1068 / THE-92)
+
+Preserve enabled media26 versus disabled credential52 as independent source facts, NULL binding and full57-row search accounting. Exercise both exact wire modes, selected answer/collection absent-null-empty-text observations, raw answer preservation, source nontext filtering/entity/rank semantics and unsupported caller-intent denial. Verify independent body/wire/query/response/field/answer/URL/projection caps, explicit authority/encoding controls, immutable source/private captures and zero fetch. Parser data never enables a route or key; unknown final-provider/usage and held integration remain blockers to live execution. See [contract](../contracts/source-linkup-search-protocol.md) and [plan](plans/1068-linkup-search-protocol.md).
+
+## Source-bound Speechify audio envelopes (#1062 / THE-89)
+
+All three preserved Speechify models and four explicit format envelopes must roundtrip independent synthetic fixtures. Reject absent defaults, unsupported fields/aliases/voices/formats, malformed UTF-8/base64, high-bit magic aliases, mismatched/truncated/oversized containers and forged contexts. Verify separate full-input/wire/text/response/decoded/projection bounds, immutable exact request-bound model/voice metadata, unknown usage and byte-identical merged evidence dependency. No runtime invocation, approval or complete media/family parity is implied. See [contract](../contracts/speechify-audio-protocol.md) and [plan](plans/1062-speechify-audio-protocol.md).
 
 ## Offline Google inline audio subset (#1082 / THE-99)
 
@@ -2288,3 +2340,37 @@ Run `npm run --silent management:workspace:build -- --output /absolute/new/works
 - Usage details retain exact attempt and billing metadata, including historical price versions. Both detail panels omit credential IDs and recorded policy versions.
 - Audit details render individually labeled scalar diagnostics. Zero and false remain explicit, absent values read Unknown, and nested metadata stays out of the panel. Usage identifies one recorded attempt. The panels explain a recorded upstream target, and Audit explains a possible charge only when the event marks it as possibly billed.
 - Expanding details uses the authorized page already loaded in the workspace. Existing export, refresh, denial, and identity teardown behavior continues to apply.
+
+## FreeLLMAPI inactive preservation and Google text slice (#1040 / THE-55)
+
+- Reconcile exactly 68 opaque credential refs (including the source ID gap), 63 platforms, 67 source-enabled, six custom identities, 691 chat/37 embedding/57 media and 691 fallback/profile entries; all destinations remain inactive. Keep 129 unbound models and unknown model IDs. Reject missing/duplicate/dangling metadata and injected credential/readiness/header-value fields with constant safe errors.
+- Preserve empty endpoint scope, withheld nonempty scope, genuine database null and absent column distinctly. Static constructor/literal hosts are not destination approval; source aliases and effective auth schemes remain unknown except reviewed contracts.
+- Offline Google string-text tests use pinned source-derived synthetic requests/responses, exact models-2/gemini-2.5-flash, an explicit separate destination alias, fixed official origin, isolated credential reference and bounded output. Reject other candidate/model/alias/origin, tools/images/streams/reasoning/richer controls before secrets.
+- Preserve missing/partial usage and safe errors; pre-cancel before secrets, deadline/cancel during response body, and response-started failures never replay. Existing owned composition must deny missing/explicitly denied IAM, failed capability/health/quota/reservation/audit, and require per-attempt usage.
+- Passing [offline cases](../test/freellmapi-google-text.test.ts) and [inventory cases](../test/freellmapi-migration.test.ts) establish neither full parity nor operational/live acceptance. All source credentials remain protected and untouched; no executable live budget, activation or bootstrap is established. See [contract](../contracts/freellmapi-migration.md).
+
+## Source GET search protocols (#1066 / THE-91)
+
+Exact SerpSearch/Brave rows and general/news shapes must preserve canonical percentencoding, full input/URL/response/field/projection bounds, native versus generated-rank provenance, scalar-safe entity clipping and unknown usage. Reject defaults/unsupported answers/routing overrides, malformed native/error/UTF8/URL data and forged/mutated contexts with no fetch/DNS/secret work. Full57-row evidence and8model/9credential axes remain inert; limited pure codec coverage is not invoker/authority/health/full search parity. See [contract](../contracts/source-search-get-protocol.md) and [plan](plans/1066-search-get-codecs.md).
+
+## Isolated NVIDIA single-function codec (1055)
+
+- Explicit tight bounds and proposed versioned profile capture complete tools/history/choice without conferring admission or defaulting liability. Caller parallel=true, unsupported schemas/richer modes and malformed or ambiguous history deny before any future transport.
+- Synthetic source-derived wire uses exact upstream model and serial tools without stripping accepted schema restrictions. Responses require one exact declared/choice-matching call, bounded schema-valid arguments and fresh correlated IDs; absent usage remains unknown and explicit zero survives.
+- No tools execute and no secret/DNS/network/authority ports exist. Future postcontact parser/accounting failure must remain uncertain without replay or success acknowledgment. Backend safety hold and absent integration remain release constraints, not satisfied by codec tests. See [contract](../contracts/nvidia-single-function.md).
+
+## Kokoro queued and supplied-WAV codecs (#1073)
+
+Source media19/NULLkey and same-platform credential42 remain independent/inactive. Exact voice/request framing, incomplete queued state and strict unfetched artifact metadata precede separately supplied bounded PCM16 WAV observations; malformed Unicode authority/path, cross-request data handles and RIFF/fmt/size/chunk failures deny without calls, secret forwarding or raw errors. See [contract](../contracts/source-kokoro-media-protocol.md): narrowed structural facet is not playback/quality/upstream-byte proof, measured usage or actual admission/accounting integration, and broader THE55 remains active.
+
+## Six-model multipart transcription source codec (#1078)
+
+Six exact Groq/Cohere/OVH NULL-key source rows retain inactive/unknown authority and independent platform credentials. Concrete multipart bytes parse back offline with source field order/original binary and native newline behavior; complete entity overhead/file/input/profile/boundary/filename/MIME/PCM caps deny malformed or unsupported intent without calls. See [contract](../contracts/source-multipart-transcription.md): request-bound versus returned model identity, finite metadata/unknown usage and absent/null/empty versus unsupported richer segments stay explicit; no actual invoker/accounting/held integration or full transcription/THE55 parity is established.
+
+## Offline ElectronHub inline PNG subset (#1080 / THE-98)
+
+The pure two-model codec preserves exact proposals and all9 image rows, serializes no invented PNG selection field, validates bounded noninterlaced RGB/RGBA PNG rasters, and rejects malformed or unsupported bytes with constant errors and zero fetch. Independent synthetic FFmpeg raster hashes establish only container/raster behavior. Usage, quality, provider validity and authority remain unknown; no public API, discovery, transport, admission/accounting or OpenRouter compatibility expansion is established. See [plan](plans/1080-electronhub-inline-png.md) and [contract](../contracts/source-electronhub-inline-png.md).
+
+## Offline AI Horde text subset (#1084 / THE-100)
+
+The pure source codec must preserve31 original models/30 literal identities plus the unresolved inactive row, exact68 credential namespaces and NULL key assignments. Explicit bounded text history, output minimum16 without flooring/defaulting, stop-array intent and strict supplied model/choice/finish/JSON/usage parsing must pass synthetic zero-fetch tests. This blocking historical proxy framing is not native streaming, anonymous permission, billed/free usage, worker identity, actual admission/invocation or complete OpenRouter/provider/runtime parity. See [plan](plans/1084-aihorde-text.md) and [contract](../contracts/source-aihorde-text.md).
