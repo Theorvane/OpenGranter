@@ -1478,3 +1478,7 @@ Result URLs require explicit nonempty HTTP(S) authority before URL parsing. Auth
 ## Isolated NVIDIA function protocol (1055)
 
 The provider-local NVIDIA single-function codec adds source-derived synthetic request/response validation only, with strict closed primitive-object schemas and caller parallel=true denial. It supplies no transport/active registry/gateway route, tool execution or real authority/accounting bridge; external OpenRouter compatibility does not expand. Native source declarations and proposed aliases/key bindings do not grant capability or establish live validity. Full tools/streams/richer schemas and other providers remain incomplete. See [contract](../contracts/nvidia-single-function.md) and [plan](plans/1055-nvidia-single-function.md).
+
+## Kokoro source media codec (#1073)
+
+This pure internal SpeechParams-shaped codec adds no OpenRouter/OpenAI HTTP speech route or complete client compatibility. Explicit source voice mapping and unfetched artifact data cannot waive destination IAM, limits, audit or usage safeguards; unknown usage and absent/safety-held invoker/bridge remain explicit. See [contract](../contracts/source-kokoro-media-protocol.md); broader WAV/voice/media/provider parity remains incomplete.
