@@ -137,3 +137,9 @@ Explicit strict:false Gemini schemas may carry root $anchor using the existing 1
 
 **Protected source snapshot**:
 An immutable record of imported source observations and protected-value references, retained separately from destination approval and runtime authority.
+
+**Built-in management account**:
+An operator-enrolled sign-in identity bound to an existing human principal, without granting that principal additional permissions.
+
+**Management session**:
+A bounded sign-in continuity relationship that identifies a human principal while current permissions remain subject to evaluation.

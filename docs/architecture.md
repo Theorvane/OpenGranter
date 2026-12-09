@@ -1,5 +1,13 @@
 # Architecture Draft
 
+## Opt-in built-in private management (#1128 / THE-170)
+
+The separate private management executable chooses `builtin` by default and delegates explicit `oidc` to the unchanged bearer management service, labeled **Bearer API**. It imports none of draft #1127's interactive BFF code. Existing public/proxy and standalone SSO launchers retain their prior contracts. The new built-in composition owns one loopback socket and an autocommit PostgreSQL connection, validates installed credential/audit contracts before listening, and runs no DDL or enrollment at startup. Trusted configuration fixes its HTTPS origin and Host; forwarding headers are not authority.
+
+Operator enrollment binds a versioned salted Node scrypt record to an existing active human with one atomic credential/audit statement. Password stdin is bounded and private. No public signup, default account or automatic IAM policy exists. Process-local opaque sessions are bounded by capacity, wall and monotonic idle/absolute deadlines, credential revision and current human status; restart invalidates all sessions. Every private read reloads complete IAM attachments. Model discovery reuses existing catalog parsing and model/final-provider candidate authorization; no upstream invocation is reachable. Mandatory nonsecret PostgreSQL audit precedes login cookies/private responses. Logout destroys local authority before its required audit append.
+
+The separate bounded socket adapter preserves raw canonical targets, exact Host, singleton headers, fixed trusted request origin, bounded nonstreaming bodies and response cancellation. The fixed browser shell uses same-origin Fetch Metadata/private request markers, mutation Origin/CSRF checks and Secure/HttpOnly/SameSite=Strict host-only cookies. Private TLS ingress, actual target-browser acceptance and independent exact-head review remain separate gates. See [contract](../contracts/builtin-management-auth.md), [operator guide](guides/builtin-management.md) and [plan](plans/1128-builtin-management-auth.md).
+
 ## Offline Gemini 3.5 proposal (#1046 / THE-63)
 
 The isolated preview has no runtime dispatch, credentials or registration wiring. Model-specific request projection is distinct from response compatibility, authorization and billing evidence; see [contract](../contracts/gemini35-offline-candidate.md). Historical PR1042/inventory and THE61 transport-cleanup limits are unchanged.

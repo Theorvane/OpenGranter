@@ -1,5 +1,16 @@
 # Acceptance and Verification Scenarios
 
+## Private built-in management authentication (#1128 / THE-170)
+
+- With no issuer or Keycloak configured/running, the separate private launcher selects built-in; invalid mode fails before startup. Explicit OIDC selects the existing **Bearer API**, never built-in fallback. Existing public/proxy and standalone SSO startup regressions pass unchanged.
+- In an isolated migrated store, enroll only an existing active synthetic human; reject service, inactive, missing and duplicate enrollment. Required audit failure leaves no credential. No default credentials or signup endpoint exists.
+- Verify versioned salted scrypt, exact password bytes, bounded inputs/work/concurrency, unknown/wrong-password denial, bounded account/global throttling and recovery. No password, hash, raw cookie, CSRF or private payload appears in audit/errors.
+- Through HTTP, verify fixed configured authority, provenance, CSRF, one-use bootstrap, fresh session rotation, logout, idle/absolute expiry, restart invalidation, capacity, credential change and principal disablement. Wrong/null/cross-origin provenance and noncanonical socket targets deny without reaching private authority.
+- Without re-login, change model/provider IAM and add explicit Deny; the next catalog read must reflect it. Missing/inconsistent policy snapshots and required durable audit failures return safe unavailability. Logout audit failure still destroys local authority.
+- Verify migration-before-startup and no runtime DDL/enrollment; close connection/listener on startup failure. Rollback stops the separate process and invalidates sessions while preserving credentials/audit. Synthetic socket tests do not establish actual private HTTPS browser readiness.
+
+See [contract](../contracts/builtin-management-auth.md) and [plan](plans/1128-builtin-management-auth.md). No real provisioning, secrets, exposure, provider call, deployment, cutover or merge is included.
+
 ## Offline ElectronHub WAV and public PCM16 utility (#1094 / THE-105)
 
 Verify three exact native speech bodies with explicit WAV/voice and no invented output rate/channel fields. Through public utility/codec boundaries test complete RIFF/chunk order/duplicate/padding/fmt/alignment/rate/channel/overflow bounds, canonical byte preservation, UTF8 versus UTF16/input-wire/response-encoded-projection caps, unsupported formats/default aliases, immutable/forged contexts and zero contact. Preserve all16 audio/all68 credential rows and Cloudflare4/5/6 gaps. Mathematical byte-format evidence establishes no quality, current provider validity, monetary usage, IAM/approval/health/audit/accounting/cancellation or full runtime parity; see [contract](../contracts/electronhub-wav-speech.md). Supplied-view extent comes from intrinsic typed-array slots, and size limits are enforced before copying, without invoking caller getters; shadowed, subclass, proxy, shared and detached inputs are tested. The projection budget is preflighted before base64 materialization.
