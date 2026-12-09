@@ -40,15 +40,13 @@ export async function startBuiltinManagementRuntime(
       }
     })());
   try {
-    // Validate installed durable contracts before opening a listener; startup never runs DDL.
+    // Validate required read access before listening; appends validate remaining columns/durability.
+    // Startup never runs DDL or needs audit payload SELECT privileges.
     await client.query(
       'SELECT account_name,principal_id,password_record,revision,enabled FROM management_credentials WHERE false',
       [],
     );
-    await client.query(
-      'SELECT request_id,operation,outcome,principal_id,policy_versions,occurred_at FROM management_auth_audit WHERE false',
-      [],
-    );
+    await client.query('SELECT event_id FROM management_auth_audit WHERE false', []);
     server.listen(ports.port, ports.host);
     await once(server, 'listening');
     return { close };

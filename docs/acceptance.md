@@ -2,6 +2,10 @@
 
 ## Private built-in management authentication (#1128 / THE-170)
 
+- On disposable native PostgreSQL, prove runtime startup and cross-connection committed audit with only audit INSERT on appended columns, SELECT(event_id), sequence/schema USAGE and required credential/identity reads. Prove SQLSTATE 42501 for credential INSERT/UPDATE/DELETE/TRUNCATE, audit UPDATE/DELETE/TRUNCATE and audit payload/table-wide SELECT. Removing SELECT(event_id) must fail the append without a committed row. The startup probe must not require audit payload SELECT.
+
+- Require the native browser's exact API Fetch Metadata token `Sec-Fetch-Dest: empty`; deny absent/blank/combined/wrong values and raw duplicates. Where native Chromium/OpenSSL are available, explicitly run the disposable loopback TLS browser regression for bootstrap, login, session and logout using unchanged browser assets and synthetic isolated accounts. Do not infer real private-ingress or native PostgreSQL acceptance from that fixture.
+
 - With no issuer or Keycloak configured/running, the separate private launcher selects built-in; invalid mode fails before startup. Explicit OIDC selects the existing **Bearer API**, never built-in fallback. Existing public/proxy and standalone SSO startup regressions pass unchanged.
 - In an isolated migrated store, enroll only an existing active synthetic human; reject service, inactive, missing and duplicate enrollment. Required audit failure leaves no credential. No default credentials or signup endpoint exists.
 - Verify versioned salted scrypt, exact password bytes, bounded inputs/work/concurrency, unknown/wrong-password denial, bounded account/global throttling and recovery. No password, hash, raw cookie, CSRF or private payload appears in audit/errors.

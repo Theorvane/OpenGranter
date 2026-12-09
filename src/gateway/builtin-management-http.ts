@@ -236,7 +236,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         request.headers.get('host') !== host ||
         request.headers.get('sec-fetch-site') !== 'same-origin' ||
         request.headers.get('sec-fetch-mode') !== 'same-origin' ||
-        request.headers.get('sec-fetch-dest') !== '' ||
+        request.headers.get('sec-fetch-dest') !== 'empty' ||
         request.headers.has('sec-fetch-user') ||
         request.headers.get('x-opengranter-management') !== '1' ||
         request.headers.get('accept') !== 'application/json' ||

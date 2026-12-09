@@ -83,7 +83,7 @@ test('actual loopback HTTP exercises bootstrap/login/read/logout with isolated s
               host: new URL(origin).host,
               'sec-fetch-site': 'same-origin',
               'sec-fetch-mode': 'same-origin',
-              'sec-fetch-dest': '',
+              'sec-fetch-dest': 'empty',
               'x-opengranter-management': '1',
               accept: 'application/json',
               cookie,
@@ -182,7 +182,7 @@ async function fixture(auditHook?: (operation: unknown) => Promise<void>) {
           host: new URL(origin).host,
           'sec-fetch-site': 'same-origin',
           'sec-fetch-mode': 'same-origin',
-          'sec-fetch-dest': '',
+          'sec-fetch-dest': 'empty',
           'x-opengranter-management': '1',
           accept: 'application/json',
           ...(method === 'POST' ? { 'content-type': 'application/json', origin } : {}),
@@ -329,7 +329,7 @@ test('absolute expiry remains bounded despite activity, and restart rejects all 
           host: new URL(origin).host,
           'sec-fetch-site': 'same-origin',
           'sec-fetch-mode': 'same-origin',
-          'sec-fetch-dest': '',
+          'sec-fetch-dest': 'empty',
           'x-opengranter-management': '1',
           accept: 'application/json',
           cookie: current.cookie,
@@ -376,6 +376,10 @@ test('origin/provenance denial and one-use login prevent cross-origin authentica
       { origin: 'null' },
       { origin: 'https://evil.synthetic.test' },
       { 'sec-fetch-site': 'same-site' },
+      { 'sec-fetch-dest': '' },
+      { 'sec-fetch-dest': 'document' },
+      { 'sec-fetch-dest': 'Empty' },
+      { 'sec-fetch-dest': 'empty, empty' },
       { 'x-opengranter-management': '' },
       { host: 'evil.synthetic.test' },
     ])
@@ -383,6 +387,21 @@ test('origin/provenance denial and one-use login prevent cross-origin authentica
         (await f.request('/management/auth/bootstrap', 'GET', '', undefined, headers)).status,
         403,
       );
+    const missingHeaders = new Headers({
+      host: new URL(origin).host,
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-mode': 'same-origin',
+      'x-opengranter-management': '1',
+      accept: 'application/json',
+    });
+    assert.equal(
+      (
+        await f.handle(
+          new Request(`${origin}/management/auth/bootstrap`, { headers: missingHeaders }),
+        )
+      ).status,
+      403,
+    );
     const control = await f.bootstrap();
     assert.equal(
       (

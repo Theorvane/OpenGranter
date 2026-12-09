@@ -270,6 +270,13 @@ test('separate socket boundary uses trusted origin and rejects noncanonical targ
     ])
       assert.equal(await get(path), 403);
     assert.equal(await get('/management/v1/me', { host: 'evil.test' }), 403);
+    assert.equal(
+      await get('/management/v1/me', {
+        host: 'management.synthetic.test',
+        'sec-fetch-dest': ['empty', 'empty'],
+      }),
+      403,
+    );
     assert.equal(calls, 1);
   } finally {
     server.closeAllConnections();
