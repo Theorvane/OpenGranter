@@ -8,6 +8,75 @@ import {
   createPrivateStagingBrowserServer,
 } from '../src/gateway/private-staging-browser-http.ts';
 
+test('only successful staging HTML allows the exact configured issuer form origin', async () => {
+  const selfOnly =
+    "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+  const options = {
+    origin: 'https://private-bff.example',
+    issuerOrigin: 'https://private-issuer.example',
+    javascript: 'export {};',
+    application: async () =>
+      new Response(null, {
+        status: 303,
+        headers: {
+          location: 'https://private-issuer.example/fixed',
+          'content-security-policy': selfOnly,
+        },
+      }),
+  };
+  const handler = createPrivateStagingBrowserHandler(options);
+  const get = (path: string, headers = {}) =>
+    handler(
+      new Request(`https://private-bff.example${path}`, {
+        headers: {
+          host: 'private-bff.example',
+          'sec-fetch-site': 'none',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+          ...headers,
+        },
+      }),
+    );
+  const document = await get('/management/staging');
+  assert.equal(document.status, 200);
+  assert.equal(
+    document.headers.get('content-security-policy'),
+    selfOnly.replace("form-action 'self'", "form-action 'self' https://private-issuer.example"),
+  );
+  for (const response of [
+    await get('/management/staging?'),
+    await get('/management/staging', { origin: 'null' }),
+    await get('/management/staging-app.js', {
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-mode': 'cors',
+      'sec-fetch-dest': 'script',
+    }),
+    await get('/management/auth/login'),
+  ]) {
+    assert.equal(response.headers.get('content-security-policy'), selfOnly);
+  }
+  for (const issuerOrigin of [
+    '',
+    'http://private-issuer.example',
+    'https://private-bff.example',
+    'https://private-bff.example:444',
+    'https://private-issuer.example:444',
+    'https://private-issuer.example/',
+    'https://private-issuer.example/path',
+    'https://private-issuer.example?x=1',
+    'https://private-issuer.example#x',
+    'https://user@private-issuer.example',
+    'https://*.example',
+    'https://private-issuer.example; form-action *',
+  ]) {
+    assert.throws(
+      () => createPrivateStagingBrowserHandler({ ...options, issuerOrigin }),
+      /Invalid private staging configuration/u,
+      issuerOrigin,
+    );
+  }
+});
+
 test('separate staging shell/build has no default-public entry or bearer grant', async () => {
   const javascript = await buildManagementBrowser({
     root: process.cwd(),
@@ -18,6 +87,7 @@ test('separate staging shell/build has no default-public entry or bearer grant',
   let api = 0;
   const handler = createPrivateStagingBrowserHandler({
     origin: 'https://private-bff.example',
+    issuerOrigin: 'https://private-issuer.example',
     javascript,
     application: async () => {
       api++;
@@ -73,6 +143,7 @@ test('separate staging shell/build has no default-public entry or bearer grant',
 test('isolated Node adapter pins external origin and preserves individual Set-Cookie headers', async () => {
   const server = createPrivateStagingBrowserServer({
     origin: 'https://private-bff.example',
+    issuerOrigin: 'https://private-issuer.example',
     javascript: 'export {};',
     application: async (request) => {
       assert.equal(new URL(request.url).origin, 'https://private-bff.example');
@@ -117,6 +188,7 @@ test('isolated Node adapter pins external origin and preserves individual Set-Co
 test('private socket commit denial removes pending private bytes and session cookies', async () => {
   const server = createPrivateStagingBrowserServer({
     origin: 'https://private-bff.example',
+    issuerOrigin: 'https://private-issuer.example',
     javascript: 'export {};',
     beforeCommit: () => false,
     application: async () =>
@@ -166,6 +238,7 @@ test('private socket commit denial removes pending private bytes and session coo
 test('package A document and module guards are separate, with one HTML-only referrer exception', async () => {
   const handler = createPrivateStagingBrowserHandler({
     origin: 'https://private-bff.example',
+    issuerOrigin: 'https://private-issuer.example',
     javascript: 'export {};',
     application: async () => new Response(null, { status: 401 }),
   });

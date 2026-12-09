@@ -5,6 +5,8 @@ const html =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OpenGranter private staging</title></head><body><main id="app">Private staging requires synthetic sign-in.</main><script type="module" src="/management/staging-app.js"></script></body></html>';
 export interface PrivateStagingBrowserOptions {
   readonly origin: string;
+  /** Public, preconfigured dedicated issuer origin; never derived from request data. */
+  readonly issuerOrigin: string;
   readonly javascript: string;
   readonly application: (request: Request) => Promise<Response>;
   readonly beforeCommit?: (response: Response) => boolean;
@@ -13,6 +15,23 @@ export interface PrivateStagingBrowserOptions {
 export function createPrivateStagingBrowserHandler(options: PrivateStagingBrowserOptions) {
   const { origin, javascript, application } = options;
   const approved = new URL(origin);
+  let issuerOrigin: string;
+  try {
+    const issuer = new URL(options.issuerOrigin);
+    if (
+      issuer.protocol !== 'https:' ||
+      issuer.origin !== options.issuerOrigin ||
+      issuer.port ||
+      issuer.hostname === approved.hostname ||
+      !issuer.hostname
+        .split('.')
+        .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(label))
+    )
+      throw new Error();
+    issuerOrigin = issuer.origin;
+  } catch {
+    throw new Error('Invalid private staging configuration');
+  }
   if (
     approved.protocol !== 'https:' ||
     approved.origin !== origin ||
@@ -65,6 +84,12 @@ export function createPrivateStagingBrowserHandler(options: PrivateStagingBrowse
     return new Response(script ? javascript : html, {
       headers: {
         ...headers,
+        'content-security-policy': script
+          ? headers['content-security-policy']
+          : headers['content-security-policy'].replace(
+              "form-action 'self'",
+              `form-action 'self' ${issuerOrigin}`,
+            ),
         'referrer-policy': script ? 'no-referrer' : 'strict-origin',
         'content-type': script ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8',
       },

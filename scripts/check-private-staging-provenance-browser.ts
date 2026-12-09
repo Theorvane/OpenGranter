@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createPrivateStagingBrowserHandler } from '../src/gateway/private-staging-browser-http.ts';
 import { stagingReadProvenance } from '../src/gateway/private-staging-provenance.ts';
 
 async function until<T>(read: () => Promise<T>, accept: (value: T) => boolean): Promise<T> {
@@ -123,9 +124,30 @@ const modules: { site: string | undefined; mode: string | undefined; dest: strin
   [];
 let redirectOrigin = '';
 let redirects = 0;
+let unrelated = 0;
+let issuerCsp = '';
+const deliveries: { method: string; emptyBody: boolean; referrer: string }[] = [];
 const receiver = createServer((incoming, outgoing) => {
-  incoming.resume();
-  redirects++;
+  let bytes = 0;
+  incoming.on('data', (chunk: Buffer) => {
+    bytes += chunk.length;
+  });
+  incoming.on('end', () => {
+    if (incoming.url === '/unrelated') unrelated++;
+    else if (incoming.url === '/landing') {
+      redirects++;
+      deliveries.push({
+        method: incoming.method ?? '',
+        emptyBody: bytes === 0,
+        referrer:
+          incoming.headers.referer === undefined
+            ? 'absent'
+            : incoming.headers.referer === `${origin}/`
+              ? 'origin-only'
+              : 'other',
+      });
+    }
+  });
   outgoing.setHeader('cache-control', 'no-store');
   outgoing.setHeader('referrer-policy', 'no-referrer');
   outgoing.end('Inert redirect receiver');
@@ -181,7 +203,12 @@ const server = createServer((incoming, outgoing) => {
   if (path === '/redirect') {
     incoming.resume();
     outgoing.statusCode = 303;
-    outgoing.setHeader('location', `${redirectOrigin}/landing`);
+    outgoing.setHeader(
+      'location',
+      new URL(incoming.url ?? '/', origin).searchParams.has('unrelated')
+        ? redirectOrigin.replace('127.0.0.1', 'localhost') + '/unrelated'
+        : `${redirectOrigin}/landing`,
+    );
     outgoing.end();
     return;
   }
@@ -196,7 +223,9 @@ const server = createServer((incoming, outgoing) => {
     outgoing.setHeader('content-type', 'text/html');
     outgoing.setHeader(
       'content-security-policy',
-      "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      new URL(incoming.url ?? '/', origin).searchParams.get('forms') === 'issuer'
+        ? issuerCsp
+        : "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     );
     outgoing.end(
       '<!doctype html><title>Inert provenance probe</title><form method="post" action="/capture"><button type="submit">Submit empty probe</button></form><script type="module" src="/probe.js"></script>',
@@ -217,6 +246,27 @@ try {
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   origin = `http://localhost:${address.port}`;
+  // Test the production document policy's source list with inert HTTP loopback
+  // origins only. This deliberate fixture substitution is NOT HTTPS acceptance.
+  const document = await createPrivateStagingBrowserHandler({
+    origin: 'https://private-bff.example',
+    issuerOrigin: 'https://private-issuer.example',
+    javascript: 'export {};',
+    application: async () => new Response(null, { status: 404 }),
+  })(
+    new Request('https://private-bff.example/management/staging', {
+      headers: {
+        host: 'private-bff.example',
+        'sec-fetch-site': 'none',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      },
+    }),
+  );
+  assert.equal(document.status, 200);
+  issuerCsp = document.headers
+    .get('content-security-policy')!
+    .replace('https://private-issuer.example', redirectOrigin);
   browser = spawn(
     executable,
     [
@@ -310,6 +360,40 @@ try {
   );
   const redirect =
     redirects > 0 ? 'followed-cross-origin-303' : 'blocked-by-unchanged-form-action-self';
+  assert.equal(redirect, 'blocked-by-unchanged-form-action-self');
+  const expandedPage = `${origin}/probe?policy=strict-origin&forms=issuer`;
+  async function expandedDocument() {
+    await cdp!.send('Page.navigate', { url: expandedPage });
+    await until(
+      () =>
+        cdp!
+          .evaluate(
+            `window.probeReady === true && location.href === ${JSON.stringify(expandedPage)}`,
+          )
+          .catch(() => false),
+      (value) => value === true,
+    );
+  }
+  await expandedDocument();
+  await cdp.evaluate(
+    `document.querySelector('form').action='/redirect'; const input=document.createElement('input'); input.name='csrf'; input.value='inert-csrf-sentinel'; document.querySelector('form').append(input); document.querySelector('form').requestSubmit(); true`,
+  );
+  await until(
+    async () => redirects,
+    (value) => value === 1,
+  );
+  // The fixed 303 retains no-referrer; it suppresses Referer on the issuer GET.
+  assert.deepEqual(deliveries, [{ method: 'GET', emptyBody: true, referrer: 'absent' }]);
+  await expandedDocument();
+  await cdp.evaluate(
+    `window.formBlocked=false; document.addEventListener('securitypolicyviolation',event=>{if(event.effectiveDirective==='form-action')window.formBlocked=true;}); document.querySelector('form').action='/redirect?unrelated=1'; document.querySelector('form').requestSubmit(); true`,
+  );
+  await until(
+    () => cdp!.evaluate('window.formBlocked === true'),
+    (value) => value === true,
+  );
+  assert.equal(unrelated, 0);
+  assert.equal(redirects, 1);
   console.log(
     JSON.stringify({
       result: 'PASS inert loopback native provenance',
@@ -317,8 +401,12 @@ try {
       observations,
       modules,
       redirect,
+      issuerFormException: {
+        allowedRedirect: 'GET-empty-body-no-referrer',
+        unrelatedRedirect: 'CSP-blocked-zero-deliveries',
+      },
       limits:
-        'HTTP potentially-trustworthy loopback only; no TLS, BFF session, issuer, code/token or deployment acceptance; a blocked redirect is a remaining contract gate, never permission to relax CSP',
+        'HTTP potentially-trustworthy loopback source-list substitution only; no TLS, BFF session, actual issuer, code/token, effective ingress or deployment acceptance',
     }),
   );
 } finally {

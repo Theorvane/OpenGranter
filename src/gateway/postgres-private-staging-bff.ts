@@ -53,6 +53,7 @@ export function createPostgresPrivateStagingBrowserServer(
   try {
     const server = createPrivateStagingBrowserServer({
       origin: ports.origin,
+      issuerOrigin: new URL(ports.issuer).origin,
       javascript: ports.javascript,
       application: bff.handle,
       beforeCommit: bff.canCommit,
