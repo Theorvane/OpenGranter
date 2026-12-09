@@ -109,3 +109,32 @@ test('verified fractional NumericDate deadlines remain usable without extending 
     app.dispose();
   }
 });
+
+test('package A client sends only the approved read marker, JSON Accept and browser modes', async () => {
+  const root = new Element();
+  let reads = 0;
+  const app = mountPrivateStagingBrowser(root, {
+    request: async (path, init) => {
+      reads++;
+      assert.equal(init?.method, 'GET');
+      assert.equal(init?.mode, 'same-origin');
+      assert.equal(init?.credentials, 'same-origin');
+      assert.equal(init?.cache, 'no-store');
+      assert.equal(init?.redirect, 'error');
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get('x-og-staging-read'), '1');
+      assert.equal(headers.get('accept'), 'application/json');
+      assert.equal(headers.has('origin'), false);
+      assert.ok(![...headers.keys()].some((name) => name.startsWith('sec-')));
+      return path.endsWith('/session')
+        ? new Response(null, { status: 401 })
+        : Response.json({ csrf: 'synthetic-csrf' });
+    },
+  });
+  try {
+    await app.refresh();
+    assert.equal(reads, 2);
+  } finally {
+    app.dispose();
+  }
+});

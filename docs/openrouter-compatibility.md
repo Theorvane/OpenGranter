@@ -2,7 +2,7 @@
 
 ## Opt-in synthetic private staging BFF (#1126)
 
-The separate cookie-authenticated principal/model read bridge changes no public chat/model-discovery API, provider adapter or production trust. Existing model/final-provider IAM and mandatory catalog audit remain authoritative. The Node adapter's fixed-origin, buffered/cookie mode is explicit opt-in; its existing public streaming path is unchanged. No new external-client compatibility claim is made; six pinned schema checks and existing regressions remain required. See [contract](../contracts/private-staging-bff.md).
+The separate cookie-authenticated principal/model read bridge changes no public chat/model-discovery API, provider adapter or production trust. Existing model/final-provider IAM and mandatory catalog audit remain authoritative. The Node adapter's fixed-origin, buffered/cookie mode is explicit opt-in; its existing public streaming path is unchanged. The separate private client uses the Package A exact read marker and browser metadata guard without changing public bearer model discovery. No new external-client compatibility claim is made; six pinned schema checks and existing regressions remain required. See [contract](../contracts/private-staging-bff.md).
 
 ## Offline ElectronHub WAV speech (#1094 / THE-105)
 

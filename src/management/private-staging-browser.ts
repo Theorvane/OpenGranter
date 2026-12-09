@@ -1,6 +1,9 @@
 import type { CatalogElement } from './catalog-view.ts';
 export interface PrivateStagingBrowserPorts {
-  readonly request: (path: string, init?: RequestInit) => Promise<Response>;
+  readonly request: (
+    path: string,
+    init?: RequestInit & { cache?: 'no-store' },
+  ) => Promise<Response>;
   readonly now?: () => number;
 }
 /** Separate cookie-session consumer. No bearer, storage, global grant API or mutations. */
@@ -33,11 +36,13 @@ export function mountPrivateStagingBrowser(
   async function call(path: string, init: RequestInit = {}) {
     return request(path, {
       ...init,
+      method: 'GET',
+      cache: 'no-store',
       signal: abort.signal,
       credentials: 'same-origin',
       mode: 'same-origin',
       redirect: 'error',
-      headers: { accept: 'application/json', ...init.headers },
+      headers: { accept: 'application/json', 'x-og-staging-read': '1', ...init.headers },
     });
   }
   function button(label: string, action: () => void) {

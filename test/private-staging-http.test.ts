@@ -24,20 +24,49 @@ test('separate staging shell/build has no default-public entry or bearer grant',
       return new Response(null, { status: 401 });
     },
   });
-  const shell = await handler(new Request('https://private-bff.example/management/staging'));
+  const shell = await handler(
+    new Request('https://private-bff.example/management/staging', {
+      headers: {
+        host: 'private-bff.example',
+        'sec-fetch-site': 'none',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      },
+    }),
+  );
   assert.equal(shell.status, 200);
-  assert.equal(shell.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(shell.headers.get('referrer-policy'), 'strict-origin');
   assert.match(await shell.text(), /staging-app.js/u);
   assert.match(shell.headers.get('content-security-policy')!, /form-action 'self'/u);
   assert.equal(
-    (await handler(new Request('https://private-bff.example/management/staging-app.js'))).status,
+    (
+      await handler(
+        new Request('https://private-bff.example/management/staging-app.js', {
+          headers: {
+            host: 'private-bff.example',
+            'sec-fetch-site': 'same-origin',
+            'sec-fetch-mode': 'cors',
+            'sec-fetch-dest': 'script',
+          },
+        }),
+      )
+    ).status,
     200,
   );
   assert.equal(
     (await handler(new Request('https://wrong.example/management/staging'))).status,
     400,
   );
-  assert.equal((await handler(new Request('https://private-bff.example/management'))).status, 401);
+  assert.equal(
+    (
+      await handler(
+        new Request('https://private-bff.example/management', {
+          headers: { host: 'private-bff.example' },
+        }),
+      )
+    ).status,
+    401,
+  );
   assert.equal(api, 1);
 });
 
@@ -132,4 +161,47 @@ test('private socket commit denial removes pending private bytes and session coo
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test('package A document and module guards are separate, with one HTML-only referrer exception', async () => {
+  const handler = createPrivateStagingBrowserHandler({
+    origin: 'https://private-bff.example',
+    javascript: 'export {};',
+    application: async () => new Response(null, { status: 401 }),
+  });
+  const request = (path: string, headers: Record<string, string>) =>
+    handler(
+      new Request(`https://private-bff.example${path}`, {
+        headers: { host: 'private-bff.example', ...headers },
+      }),
+    );
+  const navigation = {
+    'sec-fetch-site': 'none',
+    'sec-fetch-mode': 'navigate',
+    'sec-fetch-dest': 'document',
+  };
+  const module = {
+    'sec-fetch-site': 'same-origin',
+    'sec-fetch-mode': 'cors',
+    'sec-fetch-dest': 'script',
+  };
+  const shell = await request('/management/staging', navigation);
+  assert.equal(shell.status, 200);
+  assert.equal(shell.headers.get('referrer-policy'), 'strict-origin');
+  const script = await request('/management/staging-app.js', module);
+  assert.equal(script.status, 200);
+  assert.equal(script.headers.get('referrer-policy'), 'no-referrer');
+  const unsupported = await request('/management/staging', {});
+  assert.equal(unsupported.status, 403);
+  assert.ok(!(await unsupported.text()).includes('staging-app.js'));
+  for (const headers of [
+    { ...module, 'sec-fetch-site': 'cross-site' },
+    { ...module, 'sec-fetch-mode': 'no-cors' },
+    { ...module, origin: 'null' },
+    { ...module, origin: 'https://other.example' },
+  ])
+    assert.equal((await request('/management/staging-app.js', headers)).status, 403);
+  const denied = await request('/management/staging', { ...navigation, origin: 'null' });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get('referrer-policy'), 'no-referrer');
 });

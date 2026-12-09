@@ -10,6 +10,230 @@ import {
 import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
 import { createSsoAccessTokenFixture } from './sso-access-token-fixture.ts';
 
+const readMetadata = {
+  host: 'private-bff.example',
+  'sec-fetch-site': 'same-origin',
+  'sec-fetch-mode': 'same-origin',
+  'sec-fetch-dest': 'empty',
+  'x-og-staging-read': '1',
+  accept: 'application/json',
+};
+
+test('package A accepts absent or exact Origin only with the complete read guard', async () => {
+  const f = await fixture();
+  try {
+    for (const headers of [
+      readMetadata,
+      { ...readMetadata, origin: 'https://private-bff.example' },
+    ]) {
+      const response = await f.bff.handle(
+        new Request('https://private-bff.example/management/auth/bootstrap', { headers }),
+      );
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+    }
+    const noSession = await f.bff.handle(
+      new Request('https://private-bff.example/management/auth/session', { headers: readMetadata }),
+    );
+    assert.equal(noSession.status, 401);
+    assert.equal(f.calls(), 0);
+  } finally {
+    f.bff.dispose();
+  }
+});
+
+test('package A rejects incomplete, combined and mismatched provenance before control or data dispatch', async () => {
+  const f = await fixture();
+  try {
+    const valid = { ...readMetadata, origin: 'https://private-bff.example' };
+    const variants: Headers[] = [];
+    for (const [name, wrong] of Object.entries({
+      'sec-fetch-site': ['same-site', 'cross-site', 'none', 'same-origin, same-origin'],
+      'sec-fetch-mode': ['cors', 'no-cors', 'navigate', 'same-origin, same-origin'],
+      'sec-fetch-dest': ['document', 'script', 'image', 'iframe', 'empty, empty'],
+      'x-og-staging-read': ['0', '1, 1'],
+      accept: ['*/*', 'application/json, application/json'],
+      origin: [
+        '',
+        'null',
+        'https://other.example',
+        'https://private-bff.example, https://private-bff.example',
+      ],
+    })) {
+      if (name !== 'origin') {
+        const missing = new Headers(valid);
+        missing.delete(name);
+        variants.push(missing);
+      }
+      for (const value of wrong) {
+        const headers = new Headers(valid);
+        headers.set(name, value);
+        variants.push(headers);
+      }
+    }
+    const user = new Headers(valid);
+    user.set('sec-fetch-user', '?1');
+    variants.push(user);
+    for (const path of [
+      '/management/auth/bootstrap',
+      '/management/auth/session',
+      '/management/v1/me',
+      '/management/v1/models',
+      '/management/v1/models/chat',
+    ])
+      for (const headers of variants) {
+        const response = await f.bff.handle(
+          new Request(`https://private-bff.example${path}`, { headers }),
+        );
+        assert.equal(response.status, 403, `${path}: ${JSON.stringify([...headers])}`);
+        assert.equal(response.headers.has('set-cookie'), false);
+        assert.equal(response.headers.has('access-control-allow-origin'), false);
+      }
+    assert.equal(f.calls(), 0);
+  } finally {
+    f.bff.dispose();
+  }
+});
+
+test('package A native login, callback and fetch mutations require their own exact metadata', async () => {
+  for (const path of ['login', 'callback', 'cancel', 'logout']) {
+    const f = await fixture();
+    try {
+      const login = await f.start();
+      const headers: Record<string, string> = {
+        'sec-fetch-site': 'same-origin',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-dest': 'empty',
+      };
+      if (path !== 'login') headers['x-csrf-token'] = login.csrf;
+      const response =
+        path === 'callback'
+          ? await f.callback(login.state, headers)
+          : await f.request(
+              `/management/auth/${path}`,
+              'POST',
+              path === 'login' ? new URLSearchParams({ csrf: login.csrf }).toString() : '',
+              {
+                ...headers,
+                ...(path === 'login'
+                  ? { 'content-type': 'application/x-www-form-urlencoded' }
+                  : {}),
+              },
+            );
+      assert.equal(response.status, 403, path);
+    } finally {
+      f.bff.dispose();
+    }
+  }
+});
+
+test('package A rejects each missing or duplicate POST metadata field before exchange', async () => {
+  for (const action of ['login', 'callback', 'cancel', 'logout']) {
+    const f = await fixture();
+    try {
+      const { csrf, state } = await f.start();
+      const native = action === 'login' || action === 'callback';
+      const valid = new Headers({
+        host: 'private-bff.example',
+        origin: action === 'callback' ? new URL(f.f.issuer).origin : 'https://private-bff.example',
+        'sec-fetch-site': action === 'callback' ? 'cross-site' : 'same-origin',
+        'sec-fetch-mode': native ? 'navigate' : 'same-origin',
+        'sec-fetch-dest': native ? 'document' : 'empty',
+        cookie: [...f.jar].map(([k, v]) => `${k}=${v}`).join('; '),
+      });
+      const body =
+        action === 'callback'
+          ? new URLSearchParams({ code: 'synthetic-code', state, iss: f.f.issuer }).toString()
+          : action === 'login'
+            ? new URLSearchParams({ csrf }).toString()
+            : '';
+      if (native) valid.set('content-type', 'application/x-www-form-urlencoded');
+      else valid.set('x-csrf-token', csrf);
+      for (const field of ['sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest'])
+        for (const mode of ['missing', 'wrong', 'duplicate']) {
+          const headers = new Headers(valid);
+          if (mode === 'missing') headers.delete(field);
+          else if (mode === 'wrong') headers.set(field, 'unexpected');
+          else headers.append(field, headers.get(field) ?? '');
+          const response = await f.bff.handle(
+            new Request(`https://private-bff.example/management/auth/${action}`, {
+              method: 'POST',
+              headers,
+              body,
+            }),
+          );
+          assert.equal(response.status, 403, `${action}: ${field} ${mode}`);
+        }
+      assert.equal(f.exchanges(), 0);
+      assert.equal(f.calls(), 0);
+    } finally {
+      f.bff.dispose();
+    }
+  }
+});
+
+test('package A never grants authority to exact metadata on noncanonical or mixed requests', async () => {
+  const f = await fixture();
+  try {
+    for (const path of [
+      '/management/auth/bootstrap?',
+      '/management/auth/bootstrap?x=1',
+      '/management/auth/bootstrap/',
+      '/management/auth/%62ootstrap',
+      '/management/v1/principal',
+      '/management/v1/models/%63hat',
+      '/management/v1/models/a%2Fb',
+      '/management/v1/models/a%5Cb',
+    ])
+      assert.equal(
+        (
+          await f.bff.handle(
+            new Request(`https://private-bff.example${path}`, { headers: readMetadata }),
+          )
+        ).status,
+        404,
+      );
+    for (const field of [
+      { host: 'wrong.example' },
+      { host: '' },
+      { authorization: 'Bearer synthetic' },
+      { 'content-length': '1' },
+      { 'content-length': '0, 0' },
+      { 'transfer-encoding': 'chunked' },
+      { forwarded: 'host=private-bff.example' },
+    ])
+      assert.equal(
+        (
+          await f.bff.handle(
+            new Request('https://private-bff.example/management/auth/bootstrap', {
+              headers: { ...readMetadata, ...field },
+            }),
+          )
+        ).status,
+        400,
+      );
+    for (const method of ['HEAD', 'OPTIONS', 'POST']) {
+      const response = await f.bff.handle(
+        new Request('https://private-bff.example/management/auth/bootstrap', {
+          method,
+          headers: readMetadata,
+        }),
+      );
+      assert.equal(response.status, 404);
+      assert.equal(response.headers.has('access-control-allow-origin'), false);
+    }
+    const forged = await f.bff.handle(
+      new Request('https://private-bff.example/management/auth/session', {
+        headers: { ...readMetadata, cookie: '__Host-og-session=forged' },
+      }),
+    );
+    assert.equal(forged.status, 401);
+    assert.equal(f.calls(), 0);
+  } finally {
+    f.bff.dispose();
+  }
+});
+
 async function fixture(
   build: (
     ports: PrivateStagingBffPorts,
@@ -20,6 +244,7 @@ async function fixture(
   let mono = 0;
   let nonce = '';
   let calls = 0;
+  let exchanges = 0;
   let denied = false;
   let exchangeGate: Promise<void> = Promise.resolve();
   const origin = 'https://private-bff.example';
@@ -33,6 +258,7 @@ async function fixture(
     tokenEndpoint: `${f.issuer}/token`,
     clientSecret: () => 'synthetic-secret',
     tokenRequest: async (_url, init) => {
+      exchanges++;
       await exchangeGate;
       assert.equal(init.redirect, 'error');
       const params = new URLSearchParams(String(init.body));
@@ -65,7 +291,23 @@ async function fixture(
     const response = await bff.handle(
       new Request(origin + path, {
         method,
-        headers: { origin, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...headers },
+        headers: {
+          ...(method === 'GET'
+            ? readMetadata
+            : {
+                host: 'private-bff.example',
+                'sec-fetch-site': path.endsWith('/callback') ? 'cross-site' : 'same-origin',
+                'sec-fetch-mode':
+                  path.endsWith('/callback') || path.endsWith('/login')
+                    ? 'navigate'
+                    : 'same-origin',
+                'sec-fetch-dest':
+                  path.endsWith('/callback') || path.endsWith('/login') ? 'document' : 'empty',
+              }),
+          ...(method === 'POST' ? { origin } : {}),
+          cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+          ...headers,
+        },
         ...(body === undefined ? {} : { body }),
       }),
     );
@@ -82,7 +324,12 @@ async function fixture(
   async function start() {
     const boot = await request('/management/auth/bootstrap');
     const { csrf } = (await boot.json()) as { csrf: string };
-    const login = await request('/management/auth/login', 'POST', '', { 'x-csrf-token': csrf });
+    const login = await request(
+      '/management/auth/login',
+      'POST',
+      new URLSearchParams({ csrf }).toString(),
+      { 'content-type': 'application/x-www-form-urlencoded' },
+    );
     assert.equal(login.status, 303);
     const url = new URL(login.headers.get('location')!);
     nonce = url.searchParams.get('nonce')!;
@@ -112,6 +359,7 @@ async function fixture(
     callback,
     jar,
     calls: () => calls,
+    exchanges: () => exchanges,
     deny: () => {
       denied = true;
     },
@@ -171,6 +419,10 @@ test('strict callback issuer/state/cookie and read path boundaries reject before
               new Request('https://private-bff.example/management/auth/callback', {
                 method: 'POST',
                 headers: {
+                  host: 'private-bff.example',
+                  'sec-fetch-site': 'cross-site',
+                  'sec-fetch-mode': 'navigate',
+                  'sec-fetch-dest': 'document',
                   cookie: `__Host-og-login=${f.jar.get('__Host-og-login')}`,
                   'content-type': 'application/x-www-form-urlencoded',
                 },
@@ -480,7 +732,7 @@ test('malformed fresh principal and a remap during a model read suppress private
   }
 });
 
-test('browser-shaped absent GET Origin and null POST Origin remain denied without fallback', async () => {
+test('missing GET metadata and null POST Origin remain denied without fallback', async () => {
   const f = await fixture();
   try {
     for (const path of [
@@ -491,7 +743,13 @@ test('browser-shaped absent GET Origin and null POST Origin remain denied withou
       // Node Request does not supply a browser Origin automatically. This asserts
       // server denial only; it is not an observed native browser result.
       assert.equal(
-        (await f.bff.handle(new Request(`https://private-bff.example${path}`))).status,
+        (
+          await f.bff.handle(
+            new Request(`https://private-bff.example${path}`, {
+              headers: { host: 'private-bff.example' },
+            }),
+          )
+        ).status,
         403,
       );
     }

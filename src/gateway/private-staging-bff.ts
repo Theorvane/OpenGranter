@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createPrivateStagingTokenValidator } from '../identity/private-staging-tokens.ts';
 import type { SsoAccessTokenConfiguration } from '../identity/rfc9068-sso-access-tokens.ts';
+import { stagingMetadata, stagingReadProvenance } from './private-staging-provenance.ts';
 
 export interface PrivateStagingBffPorts extends SsoAccessTokenConfiguration {
   readonly origin: string;
@@ -302,7 +303,7 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
       const url = new URL(request.url);
       if (
         url.origin !== app ||
-        (request.headers.has('host') && request.headers.get('host') !== appUrl.host) ||
+        request.headers.get('host') !== appUrl.host ||
         request.headers.has('forwarded') ||
         [...request.headers.keys()].some((name) => name.startsWith('x-forwarded-'))
       )
@@ -319,14 +320,24 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
       const post = ['login', 'cancel', 'logout'].some((name) => path === base + name);
       const read = readPath(path);
       if (
-        url.search ||
-        url.hash ||
+        url.href.includes('?') ||
+        url.href.includes('#') ||
         !(callback || post || read || path === `${base}bootstrap` || path === `${base}session`)
       )
         return failure(404);
       if (request.method !== (callback || post ? 'POST' : 'GET')) return failure(404);
       if (request.signal.aborted) return failure(400);
-      if (request.headers.get('origin') !== (callback ? issuerOrigin : app)) {
+      const provenance =
+        request.method === 'GET'
+          ? stagingReadProvenance(request.headers, app)
+          : request.headers.get('origin') === (callback ? issuerOrigin : app) &&
+            stagingMetadata(
+              request.headers,
+              callback ? 'cross-site' : 'same-origin',
+              callback || path === `${base}login` ? 'navigate' : 'same-origin',
+              callback || path === `${base}login` ? 'document' : 'empty',
+            );
+      if (!provenance) {
         if (callbackKey) {
           const tx = transactions.get(callbackKey);
           if (tx) invalidate(tx.control);
@@ -358,6 +369,7 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
       }
       if (post) {
         if (!control) return failure(403);
+        if (path === `${base}login` && request.headers.has('x-csrf-token')) return failure(403);
         let csrf = request.headers.get('x-csrf-token');
         const generation = control.generation;
         const bytes = await bounded(
@@ -377,6 +389,7 @@ export function createPrivateStagingBff(ports: PrivateStagingBffPorts) {
             return failure(400);
           csrf = form.get('csrf');
         }
+        if (path === `${base}login` && bytes.length === 0) return failure(403);
         if (
           path === `${base}login`
             ? control.csrf !== csrf

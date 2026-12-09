@@ -13,6 +13,10 @@
 
 ## Design
 
+Package A continuation approved on Orca item 932 e11618, from tested local remap fix b7fc6e2c. Apply the independently specified exact GET provenance AND guard (Host/HTTPS/canonical route; no query/body/bearer; single same-origin Site/Mode, empty Dest, marker 1, JSON Accept, no Sec-Fetch-User; Origin absent or exact only). Preserve cookie/generation/fresh identity/IAM/audit. Native login, callback and cancel/logout retain their distinct exact Origin, metadata and CSRF/state requirements. Only the successful GET `/management/staging` HTML receives strict-origin; errors, module, redirects and APIs retain no-referrer. Static navigation/module rules remain separate and never grant API authority.
+
+Write positive absent-Origin read and exhaustive metadata/Origin denial tests first, then implement the smallest guard and client marker/cache change. Add static and native POST class negatives before their changes. Run the existing Chrome CDP fixture pattern in an isolated loopback-only probe where supported; no TLS bypass or issuer/account provisioning, and no claim of deployed acceptance. Record unsupported local browser capabilities explicitly. No publication or endpoint exposure is authorized.
+
 - Normative owner-approved local v2 is recorded in contracts/private-staging-bff.md. Reuse unchanged RFC9068 verifier and trusted existing management request handlers; additional authenticated BFF claims validation narrows client/audience/lifetime and validates ID token.
 - Dedicated TLS origins, minimal pinned public RSA snapshot, dual clocks, one process bounded memory, cancellation generations and bounded buffered reads.
 - An opt-in composition is preferred to modifying public bearer semantics or the public bundle. Installed Keycloak configuration, private DNS/TLS, immutable artifacts and actual browser acceptance remain external gates.
@@ -50,3 +54,13 @@ The P1 missing GET Origin and no-referrer/null POST Origin findings remain desig
 - RED: browser rejected a verified fractional-millisecond NumericDate deadline. GREEN: finite deadlines work without extending expiry.
 - Targeted command: `node --experimental-strip-types --test test/private-staging*.test.ts test/node-request*.test.ts` (52 passed, zero skips). Full `npm run check` and exact candidate evidence are recorded in the local delivery report before publication.
 - Existing catalog bundle is unchanged: SHA256 `feb5cccf7e7ecbfb97cd739f7889e30696a18cff05ff79a65c16679de3c88de5`, 29,458 bytes. No actual issuer, browser TLS or provider acceptance is claimed.
+
+## Package A verification (e11618)
+
+The earlier P1 design hold is superseded only by Package A's reviewed narrow GET guard and HTML-only strict-origin exception. Login/cancel/logout and callback retain exact Origin and all existing CSRF/transaction checks. No CSP change is approved.
+
+- RED: /tmp/1126-package-a-red.log reproduces absent-Origin read denial, missing-metadata read acceptance and old HTML referrer policy. /tmp/1126-package-a-post-red.log reproduces native login accepted with wrong metadata.
+- GREEN: 63 targeted boundary tests pass, including every read route, missing/wrong/duplicate metadata and Origin, canonical target/body/Host/bearer denials, POST class separation, stale remap and existing cryptographic/session/IAM/audit cases. Type checking passes.
+- Opt-in native command: CHROMIUM_PATH=<local Chromium executable> node --experimental-strip-types scripts/check-private-staging-provenance-browser.ts. It creates and removes an isolated profile and two inert loopback servers, with no credentials, tokens or issuer. Chrome 158 emits absent Origin on the exact GET; strict-origin gives exact Origin and origin-only Referer for native POST. The no-referrer native form baseline emits null; same-origin fetch POST unexpectedly retains exact Origin, recorded without generalizing to other browsers.
+- The unchanged form-action 'self' blocks an inert cross-origin 303 after native form POST. Escalated to PM; no CSP relaxation, endpoint exposure or login acceptance claim. TLS, issuer token profile, callback Origin/cookies, ingress, schema and final browser login remain actual acceptance gates.
+- Final full `npm run check`: 11,725 tests, 11,692 passed, 33 skipped, zero failures; type checking, lint, planning/links/contracts/fixture secret scan and six pinned OpenRouter schemas pass. Native inert probe also passes its provenance assertions while recording the blocked redirect as an unresolved acceptance gate.

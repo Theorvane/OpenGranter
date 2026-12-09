@@ -1,4 +1,5 @@
 import { createNodeRequestServer } from './node-request-server.ts';
+import { stagingMetadata, stagingOptionalOrigin } from './private-staging-provenance.ts';
 
 const html =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OpenGranter private staging</title></head><body><main id="app">Private staging requires synthetic sign-in.</main><script type="module" src="/management/staging-app.js"></script></body></html>';
@@ -20,17 +21,6 @@ export function createPrivateStagingBrowserHandler(options: PrivateStagingBrowse
   )
     throw new Error('Invalid private staging configuration');
   return async (request: Request) => {
-    const url = new URL(request.url);
-    if (
-      url.origin !== origin ||
-      (request.headers.has('host') && request.headers.get('host') !== approved.host) ||
-      request.headers.has('forwarded') ||
-      [...request.headers.keys()].some((name) => name.startsWith('x-forwarded-'))
-    )
-      return new Response(null, { status: 400, headers: { 'cache-control': 'no-store' } });
-    const staticPath =
-      url.pathname === '/management/staging' || url.pathname === '/management/staging-app.js';
-    if (!staticPath) return application(request);
     const headers = {
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
@@ -38,17 +28,44 @@ export function createPrivateStagingBrowserHandler(options: PrivateStagingBrowse
       'content-security-policy':
         "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     };
+    const url = new URL(request.url);
+    if (
+      url.origin !== origin ||
+      request.headers.get('host') !== approved.host ||
+      request.headers.has('forwarded') ||
+      [...request.headers.keys()].some((name) => name.startsWith('x-forwarded-'))
+    )
+      return new Response(null, { status: 400, headers });
+    const staticPath =
+      url.pathname === '/management/staging' || url.pathname === '/management/staging-app.js';
+    if (!staticPath) return application(request);
     if (
       request.method !== 'GET' ||
-      url.search ||
+      url.href.includes('?') ||
+      url.href.includes('#') ||
       request.body ||
+      request.headers.has('transfer-encoding') ||
+      ![null, '0'].includes(request.headers.get('content-length')) ||
       request.headers.has('authorization')
     )
       return new Response(null, { status: 404, headers });
     const script = url.pathname.endsWith('.js');
+    const site = request.headers.get('sec-fetch-site');
+    const permitted = script
+      ? stagingMetadata(request.headers, 'same-origin', 'cors', 'script')
+      : site !== null &&
+        ['none', 'same-origin', 'same-site', 'cross-site'].includes(site) &&
+        stagingMetadata(request.headers, site, 'navigate', 'document') &&
+        (!request.headers.has('sec-fetch-user') || request.headers.get('sec-fetch-user') === '?1');
+    if (!permitted || !stagingOptionalOrigin(request.headers, origin))
+      return new Response(script ? '' : 'Unsupported private staging browser.', {
+        status: 403,
+        headers,
+      });
     return new Response(script ? javascript : html, {
       headers: {
         ...headers,
+        'referrer-policy': script ? 'no-referrer' : 'strict-origin',
         'content-type': script ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8',
       },
     });
@@ -58,7 +75,15 @@ export function createPrivateStagingBrowserHandler(options: PrivateStagingBrowse
 export function createPrivateStagingBrowserServer(options: PrivateStagingBrowserOptions) {
   return createNodeRequestServer(
     createPrivateStagingBrowserHandler(options),
-    () => new Response(null, { status: 503, headers: { 'cache-control': 'no-store' } }),
+    () =>
+      new Response(null, {
+        status: 503,
+        headers: {
+          'cache-control': 'no-store',
+          'referrer-policy': 'no-referrer',
+          'x-content-type-options': 'nosniff',
+        },
+      }),
     { origin: options.origin, beforeCommit: options.beforeCommit ?? (() => true) },
   );
 }
