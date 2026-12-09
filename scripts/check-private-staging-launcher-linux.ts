@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { rootCertificates } from 'node:tls';
+import { privateStagingAuditDurabilitySql } from '../src/gateway/private-staging-audit-durability.ts';
 import {
   preparePrivateStagingLauncher,
   privateStagingDependencyDigest,
@@ -43,7 +44,20 @@ const names = [
   'fixtures/app.js',
   'fixtures/jwks.json',
   'fixtures/schema.json',
+  'fixtures/deployment.json',
 ];
+const deployment = {
+  version: 1,
+  purpose: 'private-synthetic-staging-932',
+  reviewReference: 'synthetic-only',
+  origin: 'https://login.sanhouse.kr',
+  callback: 'https://login.sanhouse.kr/management/auth/callback',
+  dedicatedHost: true,
+  ownershipReceiptSha256: 'a'.repeat(64),
+};
+const deploymentBytes = JSON.stringify(deployment),
+  deploymentSha256 = privateStagingDigest(deploymentBytes);
+await writeFile(root + '/fixtures/deployment.json', deploymentBytes);
 async function walk(dir: string) {
   for (const entry of await readdir(root + '/' + dir, { withFileTypes: true })) {
     const path = dir + '/' + entry.name;
@@ -60,7 +74,9 @@ await writeFile(root + '/fixtures/manifest.json', manifestBytes);
 const config = {
   purpose: 'private-synthetic-staging-932',
   reviewReference: 'synthetic-only',
-  origin: 'https://og-login.sanhouse.kr',
+  origin: deployment.origin,
+  callback: deployment.callback,
+  deployment: { path: 'fixtures/deployment.json', sha256: deploymentSha256 },
   issuer: 'https://og-issuer.handgarden.kr/realms/opengranter-staging-932',
   clientId: 'opengranter-staging-bff',
   audience: 'opengranter-staging-management',
@@ -97,11 +113,32 @@ const config = {
 const bytes = JSON.stringify(config),
   path = root + '/fixtures/operator.json';
 await writeFile(path, bytes);
-const prepared = await preparePrivateStagingLauncher(root, path, privateStagingDigest(bytes));
+const prepared = await preparePrivateStagingLauncher(
+  root,
+  path,
+  privateStagingDigest(bytes),
+  deploymentSha256,
+);
+await assert.rejects(
+  preparePrivateStagingLauncher(root, path, privateStagingDigest(bytes), 'b'.repeat(64)),
+  /Private staging launcher unavailable/u,
+);
+const conflicting = JSON.stringify({
+  ...config,
+  origin: 'https://og-login.sanhouse.kr',
+  callback: 'https://og-login.sanhouse.kr/management/auth/callback',
+});
+await writeFile(path, conflicting);
+await assert.rejects(
+  preparePrivateStagingLauncher(root, path, privateStagingDigest(conflicting), deploymentSha256),
+  /Private staging launcher unavailable/u,
+);
+await writeFile(path, bytes);
 let closed = 0,
   exchanges = 0;
 const db = config.database;
 const query = async (sql: string) => {
+  if (sql === privateStagingAuditDurabilitySql) return { rows: [{ allowed: true }] };
   if (sql === 'SET TRANSACTION READ ONLY') return { rows: [] };
   if (sql.startsWith('SELECT current_database()'))
     return {
@@ -164,7 +201,7 @@ try {
         port,
         path: '/management/auth/session',
         headers: {
-          host: 'og-login.sanhouse.kr',
+          host: 'login.sanhouse.kr',
           'sec-fetch-site': 'same-origin',
           'sec-fetch-mode': 'same-origin',
           'sec-fetch-dest': 'empty',
@@ -188,7 +225,7 @@ assert.equal(closed, 1);
 assert.equal(exchanges, 0);
 await writeFile(root + '/fixtures/app.js', 'tampered');
 await assert.rejects(
-  preparePrivateStagingLauncher(root, path, privateStagingDigest(bytes)),
+  preparePrivateStagingLauncher(root, path, privateStagingDigest(bytes), deploymentSha256),
   /Private staging launcher unavailable/u,
 );
 console.log(

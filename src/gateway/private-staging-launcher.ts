@@ -9,6 +9,10 @@ import { z } from 'zod';
 import { createPrivateStagingTokenValidator } from '../identity/private-staging-tokens.ts';
 import type { PostgresConnection } from '../storage/postgres-connection.ts';
 import { createPostgresPrivateStagingBrowserServer } from './postgres-private-staging-bff.ts';
+import {
+  createPrivateStagingDurableClient,
+  verifyPrivateStagingAuditDurability,
+} from './private-staging-audit-durability.ts';
 import type { PrivateStagingBffPorts } from './private-staging-bff.ts';
 
 const unavailable = () => new Error('Private staging launcher unavailable');
@@ -24,51 +28,82 @@ const privateIp = z
   .refine(
     (value) => isIP(value) === 4 && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u.test(value),
   );
-const operator = z.strictObject({
-  purpose: z.literal('private-synthetic-staging-932'),
-  reviewReference: z.string().min(1).max(256),
-  origin: z.literal('https://og-login.sanhouse.kr'),
-  issuer: z.literal('https://og-issuer.handgarden.kr/realms/opengranter-staging-932'),
-  clientId: z.literal('opengranter-staging-bff'),
-  audience: z.literal('opengranter-staging-management'),
-  host: z.literal('172.29.49.5'),
-  port: z.number().int().min(1024).max(65535),
-  tokenPeer: z.literal('172.29.49.4'),
-  runtime: z.strictObject({
-    node: z.string().regex(/^v22\.\d+\.\d+$/u),
-    platform: z.literal('linux'),
-    arch: z.literal('x64'),
-    nodeSha256: sha,
-    lockSha256: sha,
-    dependencyTreeSha256: sha,
-    caSha256: sha,
-    imageDigest: sha,
-  }),
-  manifest: z.strictObject({ path: file, sha256: sha }),
-  browser: file,
-  jwks: file,
-  schema: file,
-  database: z
-    .strictObject({
-      host: privateIp,
-      tlsServername: z
-        .string()
-        .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/u),
-      port: z.number().int().min(1).max(65535),
-      name,
-      role: name,
-      oid: z.number().int().positive(),
-      serverVersion: z.number().int().min(140000),
-      passwordFile: secret,
-      dedicatedReview: z.string().min(1).max(256),
-    })
-    .refine(
-      (value) =>
-        !['postgres', 'keycloak', 'template0', 'template1'].includes(value.name) &&
-        !['postgres', 'keycloak'].includes(value.role),
-    ),
-  clientSecretFile: secret,
+const bffOrigin = z.string().refine((value) => {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      url.origin === value &&
+      !url.port &&
+      url.hostname.length <= 253 &&
+      isIP(url.hostname) === 0 &&
+      url.hostname.includes('.') &&
+      url.hostname
+        .split('.')
+        .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(label))
+    );
+  } catch {
+    return false;
+  }
 });
+const operator = z
+  .strictObject({
+    purpose: z.literal('private-synthetic-staging-932'),
+    reviewReference: z.string().min(1).max(256),
+    origin: bffOrigin,
+    callback: z.string(),
+    deployment: z.strictObject({ path: file, sha256: sha }),
+    issuer: z.literal('https://og-issuer.handgarden.kr/realms/opengranter-staging-932'),
+    clientId: z.literal('opengranter-staging-bff'),
+    audience: z.literal('opengranter-staging-management'),
+    host: z.literal('172.29.49.5'),
+    port: z.number().int().min(1024).max(65535),
+    tokenPeer: z.literal('172.29.49.4'),
+    runtime: z.strictObject({
+      node: z.string().regex(/^v22\.\d+\.\d+$/u),
+      platform: z.literal('linux'),
+      arch: z.literal('x64'),
+      nodeSha256: sha,
+      lockSha256: sha,
+      dependencyTreeSha256: sha,
+      caSha256: sha,
+      imageDigest: sha,
+    }),
+    manifest: z.strictObject({ path: file, sha256: sha }),
+    browser: file,
+    jwks: file,
+    schema: file,
+    database: z
+      .strictObject({
+        host: privateIp,
+        tlsServername: z
+          .string()
+          .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/u),
+        port: z.number().int().min(1).max(65535),
+        name,
+        role: name,
+        oid: z.number().int().positive(),
+        serverVersion: z.number().int().min(140000),
+        passwordFile: secret,
+        dedicatedReview: z.string().min(1).max(256),
+      })
+      .refine(
+        (value) =>
+          !['postgres', 'keycloak', 'template0', 'template1'].includes(value.name) &&
+          !['postgres', 'keycloak'].includes(value.role),
+      ),
+    clientSecretFile: secret,
+  })
+  .refine((value) => {
+    try {
+      return (
+        value.callback === value.origin + '/management/auth/callback' &&
+        new URL(value.origin).hostname !== new URL(value.issuer).hostname
+      );
+    } catch {
+      return false;
+    }
+  });
 export type PrivateStagingOperatorConfig = z.infer<typeof operator>;
 export function parsePrivateStagingOperatorConfig(value: unknown): PrivateStagingOperatorConfig {
   const parsed = operator.safeParse(value);
@@ -77,6 +112,41 @@ export function parsePrivateStagingOperatorConfig(value: unknown): PrivateStagin
 }
 export const privateStagingDigest = (value: string | Uint8Array) =>
   createHash('sha256').update(value).digest('hex');
+const deploymentContract = z.strictObject({
+  version: z.literal(1),
+  purpose: z.literal('private-synthetic-staging-932'),
+  reviewReference: z.string().min(1).max(256),
+  origin: bffOrigin,
+  callback: z.string(),
+  dedicatedHost: z.literal(true),
+  ownershipReceiptSha256: sha,
+});
+/** Two externally reviewed pins select one exact origin/callback, never aliases. */
+export function validatePrivateStagingDeployment(
+  config: PrivateStagingOperatorConfig,
+  bytes: Uint8Array,
+  independentSha256: string,
+): void {
+  try {
+    if (
+      !sha.safeParse(independentSha256).success ||
+      independentSha256 !== config.deployment.sha256 ||
+      privateStagingDigest(bytes) !== independentSha256
+    )
+      throw unavailable();
+    const contract = deploymentContract.parse(
+      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
+    );
+    if (
+      contract.origin !== config.origin ||
+      contract.callback !== config.callback ||
+      contract.callback !== contract.origin + '/management/auth/callback'
+    )
+      throw unavailable();
+  } catch {
+    throw unavailable();
+  }
+}
 export async function privateStagingDependencyDigest(root: string): Promise<string> {
   if (!(await lstat(root)).isDirectory()) throw unavailable();
   const entries: { path: string; sha256: string }[] = [];
@@ -170,6 +240,8 @@ export interface PreparedPrivateStagingLauncher {
   readonly javascript: string;
   readonly jwks: unknown;
   readonly schema: SchemaManifest;
+  readonly deployment: Uint8Array;
+  readonly deploymentSha256: string;
 }
 
 /** Out-of-band reviewed config SHA is the trust root, not a self-approval field. */
@@ -177,6 +249,7 @@ export async function preparePrivateStagingLauncher(
   root: string,
   configPath: string,
   expected: string,
+  independentDeploymentSha256: string,
 ): Promise<PreparedPrivateStagingLauncher> {
   try {
     root = await realpath(root);
@@ -184,6 +257,11 @@ export async function preparePrivateStagingLauncher(
     const bytes = await readPrivateStagingFile(configPath, 65536);
     if (privateStagingDigest(bytes) !== expected) throw unavailable();
     const config = parsePrivateStagingOperatorConfig(JSON.parse(bytes.toString('utf8')));
+    if (
+      !sha.safeParse(independentDeploymentSha256).success ||
+      config.deployment.sha256 !== independentDeploymentSha256
+    )
+      throw unavailable();
     if (
       privateStagingDigest(JSON.stringify(rootCertificates)) !== config.runtime.caSha256 ||
       (await privateStagingDependencyDigest(resolve(root, 'node_modules'))) !==
@@ -230,6 +308,7 @@ export async function preparePrivateStagingLauncher(
       config.browser,
       config.jwks,
       config.schema,
+      config.deployment.path,
     ])
       if (!contents.has(required)) throw unavailable();
     async function closure(directory: string) {
@@ -244,11 +323,15 @@ export async function preparePrivateStagingLauncher(
       throw unavailable();
     const schema = schemaManifest.parse(JSON.parse(contents.get(config.schema)!.toString('utf8')));
     if (schema.checks.some((check, index) => check.id !== schemaIds[index])) throw unavailable();
+    const deployment = contents.get(config.deployment.path)!;
+    validatePrivateStagingDeployment(config, deployment, independentDeploymentSha256);
     return {
       config,
       javascript: new TextDecoder('utf-8', { fatal: true }).decode(contents.get(config.browser)!),
       jwks: JSON.parse(contents.get(config.jwks)!.toString('utf8')),
       schema,
+      deployment: Buffer.from(deployment),
+      deploymentSha256: independentDeploymentSha256,
     };
   } catch {
     throw unavailable();
@@ -262,6 +345,7 @@ export async function verifyPrivateStagingDatabase(
 ) {
   await connection.transaction(async (tx) => {
     await tx.query('SET TRANSACTION READ ONLY', []);
+    await verifyPrivateStagingAuditDurability(tx);
     const identity = await tx.query(
       `SELECT current_database() AS database,current_user AS role,session_user AS session_role,inet_server_addr()::text AS address,inet_server_port() AS port,(SELECT oid::int FROM pg_catalog.pg_database WHERE datname=current_database()) AS database_oid,current_setting('server_version_num')::int AS server_version,(SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls FROM pg_catalog.pg_roles WHERE rolname=current_user`,
       [],
@@ -345,9 +429,15 @@ export async function startPrivateStagingLauncher(
       config: parsePrivateStagingOperatorConfig(prepared.config),
       jwks: structuredClone(prepared.jwks),
       schema: schemaManifest.parse(prepared.schema),
+      deployment: Uint8Array.from(prepared.deployment),
     };
     if (prepared.schema.checks.some((check, index) => check.id !== schemaIds[index]))
       throw unavailable();
+    validatePrivateStagingDeployment(
+      prepared.config,
+      prepared.deployment,
+      prepared.deploymentSha256,
+    );
     createPrivateStagingTokenValidator({ ...prepared.config, jwks: prepared.jwks, now: Date.now });
     if (ports.signal?.aborted) throw unavailable();
     connection = await ports.openConnection();
@@ -361,7 +451,7 @@ export async function startPrivateStagingLauncher(
     const { config } = prepared;
     owned = createPostgresPrivateStagingBrowserServer({
       ...config,
-      client: connection,
+      client: createPrivateStagingDurableClient(connection),
       jwks: prepared.jwks,
       javascript: prepared.javascript,
       now: Date.now,

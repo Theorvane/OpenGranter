@@ -9,10 +9,11 @@ import { createPostgresConnection } from '../src/storage/postgres-connection.ts'
 
 // Explicit separate process. No environment-selected module or gateway fallback.
 try {
-  const [configPath, sha256, ...extra] = process.argv.slice(2);
+  const [configPath, sha256, deploymentSha256, ...extra] = process.argv.slice(2);
   if (
     !configPath ||
     !sha256 ||
+    !deploymentSha256 ||
     extra.length ||
     process.getuid?.() === 0 ||
     process.execArgv.some((value) => value !== '--experimental-strip-types') ||
@@ -31,6 +32,7 @@ try {
     fileURLToPath(new URL('../', import.meta.url)),
     configPath,
     sha256,
+    deploymentSha256,
   );
   const readSecret = async (path: string) => {
     const bytes = await readPrivateStagingFile(path, 4096, true);
@@ -76,7 +78,7 @@ try {
         connectionTimeoutMillis: 10000,
         statement_timeout: 10000,
         query_timeout: 10000,
-        options: '-c search_path=pg_catalog,public',
+        options: '-c search_path=pg_catalog,public -c synchronous_commit=on',
       });
     },
     readClientSecret: () => readSecret(prepared.config.clientSecretFile),

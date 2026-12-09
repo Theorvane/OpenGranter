@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { buildManagementBrowser } from './build-management-browser.ts';
@@ -48,8 +48,11 @@ export async function packagePrivateStaging(
   tree: string,
 ) {
   try {
-    const root = resolve(source);
-    const output = resolve(destination);
+    const sourcePath = resolve(source);
+    if (!(await lstat(sourcePath)).isDirectory()) throw Error();
+    const root = await realpath(sourcePath);
+    if (root !== sourcePath) throw Error();
+    const output = resolve(await realpath(dirname(resolve(destination))), basename(destination));
     if (
       !/^[a-f0-9]{40}$/u.test(commit) ||
       !/^[a-f0-9]{40}$/u.test(tree) ||
@@ -65,7 +68,38 @@ export async function packagePrivateStaging(
     )
       throw Error();
     const selected: string[] = [];
+    async function confined(path: string, directory: boolean) {
+      const parts = path.split('/');
+      let current = root;
+      for (let index = 0; index < parts.length; index++) {
+        const part = parts[index]!;
+        if (!part || part === '.' || part === '..') throw Error();
+        current = resolve(current, part);
+        const stat = await lstat(current);
+        if (
+          stat.isSymbolicLink() ||
+          (await realpath(current)) !== current ||
+          !current.startsWith(root + '/')
+        )
+          throw Error();
+        if (index < parts.length - 1 || directory) {
+          if (!stat.isDirectory()) throw Error();
+        } else if (!stat.isFile()) throw Error();
+      }
+      return current;
+    }
+    const explicit = [
+      'package.json',
+      'package-lock.json',
+      'scripts/start-private-staging.ts',
+      'scripts/package-private-staging.ts',
+      'scripts/build-management-browser.ts',
+    ];
+    // Validate every selected root and explicit parent before walking or building.
+    for (const directory of ['src', 'migrations', 'contracts/sql']) await confined(directory, true);
+    for (const path of explicit) await confined(path, false);
     async function walk(path: string) {
+      await confined(path, true);
       for (const entry of await readdir(resolve(root, path), { withFileTypes: true })) {
         const next = path + '/' + entry.name;
         if (entry.isDirectory()) await walk(next);
@@ -74,17 +108,10 @@ export async function packagePrivateStaging(
       }
     }
     for (const directory of ['src', 'migrations', 'contracts/sql']) await walk(directory);
-    selected.push(
-      'package.json',
-      'package-lock.json',
-      'scripts/start-private-staging.ts',
-      'scripts/package-private-staging.ts',
-      'scripts/build-management-browser.ts',
-    );
+    selected.push(...explicit);
     const entries: { path: string; bytes: Buffer }[] = [];
     for (const path of selected.sort()) {
-      if (!(await lstat(resolve(root, path))).isFile()) throw Error();
-      entries.push({ path, bytes: await readFile(resolve(root, path)) });
+      entries.push({ path, bytes: await readFile(await confined(path, false)) });
     }
     const javascript = await buildManagementBrowser({
       root,
