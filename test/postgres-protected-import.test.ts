@@ -25,7 +25,9 @@ for (const prior of [0, 16]) {
   test(`additive017 from${prior} preserves prior history and provisions only inactive empty tables`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '017',
+      );
       assert.equal(sources.length, 17);
       if (prior) await applyPostgresMigrations(db, sources.slice(0, prior), () => 1);
       const before = prior
@@ -761,7 +763,9 @@ test('017 reports the failing rows check without exposing its descriptor', async
 test('017 explicit revocations override PUBLIC default object grants without changing legacy schema usage', async () => {
   const db = await openMigrationTestDatabase();
   try {
-    const sources = await loadPostgresMigrationSources();
+    const sources = (await loadPostgresMigrationSources()).filter(
+      (source) => source.version <= '017',
+    );
     await applyPostgresMigrations(db, sources.slice(0, 16), () => 1);
     const current = (await db.query('SELECT current_schema() AS name')).rows[0] as { name: string };
     assert.match(current.name, /^[a-zA-Z0-9_]+$/u);
@@ -810,7 +814,9 @@ for (const mode of ['column-read', 'schema-create']) {
   test(`017 denies effective PUBLIC ${mode} without altering existing grants`, async () => {
     const db = await openMigrationTestDatabase();
     try {
-      const sources = await loadPostgresMigrationSources();
+      const sources = (await loadPostgresMigrationSources()).filter(
+        (source) => source.version <= '017',
+      );
       await applyPostgresMigrations(db, sources, () => 1);
       if (mode === 'column-read')
         await db.exec('GRANT SELECT(payload) ON protected_import_rows TO PUBLIC');

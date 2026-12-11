@@ -1,0 +1,171 @@
+import { createServer, type Server } from 'node:http';
+import { managementOrigin } from './builtin-management-http.ts';
+
+interface RouteLimit {
+  readonly method: 'GET' | 'POST';
+  readonly maxBytes: number;
+  readonly allowEmptyBody?: boolean;
+  readonly bodyKind?: 'json' | 'form';
+}
+
+const routeLimits = new Map<string, RouteLimit>([
+  ['/management', { method: 'GET', maxBytes: 0 }],
+  ['/management.js', { method: 'GET', maxBytes: 0 }],
+  ['/management.css', { method: 'GET', maxBytes: 0 }],
+  ['/management/auth/bootstrap', { method: 'GET', maxBytes: 0 }],
+  ['/management/auth/session', { method: 'GET', maxBytes: 0 }],
+  ['/management/v1/me', { method: 'GET', maxBytes: 0 }],
+  ['/management/v1/models', { method: 'GET', maxBytes: 0 }],
+  ['/management/auth/login', { method: 'POST', maxBytes: 4096, bodyKind: 'json' }],
+  ['/management/auth/logout', { method: 'POST', maxBytes: 4096, bodyKind: 'json' }],
+  ['/management/auth/signup', { method: 'POST', maxBytes: 4096, bodyKind: 'json' }],
+  [
+    '/management/auth/sso/cancel',
+    { method: 'POST', maxBytes: 4096, allowEmptyBody: true, bodyKind: 'json' },
+  ],
+  ['/management/auth/sso/login', { method: 'POST', maxBytes: 4096, bodyKind: 'form' }],
+  ['/management/auth/sso/callback', { method: 'POST', maxBytes: 32768, bodyKind: 'form' }],
+]);
+
+function validContentType(kind: 'json' | 'form', value: string | undefined): boolean {
+  if (kind === 'json') return value === 'application/json';
+  return (
+    value === 'application/x-www-form-urlencoded' ||
+    (value !== undefined && /^application\/x-www-form-urlencoded;\s*charset=utf-8$/iu.test(value))
+  );
+}
+
+/** Separate bounded buffered socket bridge; legacy streaming adapter remains unchanged. */
+export function createBuiltinManagementServer(
+  originInput: string,
+  handle: (request: Request) => Promise<Response>,
+  canCommit: (response: Response) => boolean,
+): Server {
+  if (typeof canCommit !== 'function') throw new Error('Private management commit guard required');
+  const origin = managementOrigin(originInput);
+  const host = new URL(origin).host;
+  let pending = 0;
+  const server = createServer(
+    { maxHeaderSize: 8192, requestTimeout: 15000, headersTimeout: 10000 },
+    async (incoming, outgoing) => {
+      let counted = false;
+      const abort = new AbortController();
+      const cancel = () => abort.abort();
+      outgoing.once('close', cancel);
+      const deadline = setTimeout(() => {
+        cancel();
+        incoming.destroy();
+      }, 15000);
+      try {
+        const counts = new Map<string, number>();
+        for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
+          const name = incoming.rawHeaders[index]?.toLowerCase() ?? '';
+          counts.set(name, (counts.get(name) ?? 0) + 1);
+        }
+        const path = incoming.url ?? '';
+        const route = routeLimits.get(path);
+        const length = incoming.headers['content-length'];
+        const contentType = incoming.headers['content-type'];
+        const mutation = incoming.method === 'POST';
+
+        let bodyValid = false;
+        let expectedBytes = 0;
+        if (route && incoming.method === route.method) {
+          if (!mutation) {
+            bodyValid = length === undefined || length === '0';
+          } else if (route.allowEmptyBody && (length === undefined || length === '0')) {
+            bodyValid =
+              contentType === undefined || validContentType(route.bodyKind ?? 'json', contentType);
+            expectedBytes = 0;
+          } else if (
+            typeof length === 'string' &&
+            /^[1-9][0-9]{0,4}$/u.test(length) &&
+            Number(length) <= route.maxBytes &&
+            validContentType(route.bodyKind ?? 'json', contentType)
+          ) {
+            bodyValid = true;
+            expectedBytes = Number(length);
+          }
+        }
+
+        if (
+          pending >= 64 ||
+          !route ||
+          !bodyValid ||
+          incoming.headers.host !== host ||
+          [...counts.values()].some((count) => count !== 1) ||
+          incoming.headers['transfer-encoding'] !== undefined ||
+          incoming.headers.authorization !== undefined
+        ) {
+          outgoing.shouldKeepAlive = false;
+          outgoing.writeHead(403, {
+            'cache-control': 'no-store',
+            'content-type': 'application/json',
+            'x-content-type-options': 'nosniff',
+          });
+          outgoing.end('{"error":"forbidden"}');
+          return;
+        }
+        pending++;
+        counted = true;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        if (mutation && expectedBytes > 0) {
+          for await (const chunk of incoming.iterator({ destroyOnReturn: false })) {
+            const bytes = Buffer.from(chunk as Uint8Array);
+            size += bytes.length;
+            if (size > route.maxBytes) throw new Error();
+            chunks.push(bytes);
+          }
+          if (size !== expectedBytes) throw new Error();
+        }
+        const headers = new Headers();
+        for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
+          const name = incoming.rawHeaders[index];
+          const value = incoming.rawHeaders[index + 1];
+          if (name && value !== undefined) headers.append(name, value);
+        }
+        const result = await handle(
+          new Request(`${origin}${path}`, {
+            method: incoming.method ?? 'GET',
+            headers,
+            signal: abort.signal,
+            ...(mutation && expectedBytes > 0 ? { body: Buffer.concat(chunks, size) } : {}),
+          }),
+        );
+        // Every supported response is deliberately small, non-streaming and private.
+        const body = await result.text();
+        if (abort.signal.aborted || Buffer.byteLength(body) > 1024 * 1024 || !canCommit(result))
+          throw new Error();
+        outgoing.statusCode = result.status;
+        const setCookies = result.headers.getSetCookie();
+        result.headers.forEach((value, name) => {
+          if (name.toLowerCase() !== 'set-cookie') outgoing.setHeader(name, value);
+        });
+        if (setCookies.length > 0) outgoing.setHeader('set-cookie', setCookies);
+        outgoing.setHeader('cache-control', 'no-store');
+        outgoing.setHeader('x-content-type-options', 'nosniff');
+        outgoing.end(body);
+      } catch {
+        if (!outgoing.destroyed && !outgoing.headersSent) {
+          for (const name of outgoing.getHeaderNames()) outgoing.removeHeader(name);
+          outgoing.shouldKeepAlive = false;
+          outgoing.writeHead(503, {
+            'cache-control': 'no-store',
+            'content-type': 'application/json',
+            'x-content-type-options': 'nosniff',
+          });
+          outgoing.end('{"error":"unavailable"}');
+        } else outgoing.destroy();
+      } finally {
+        clearTimeout(deadline);
+        outgoing.removeListener('close', cancel);
+        if (counted) pending--;
+      }
+    },
+  );
+  server.maxConnections = 64;
+  server.maxHeadersCount = 64;
+  server.keepAliveTimeout = 1000;
+  return server;
+}

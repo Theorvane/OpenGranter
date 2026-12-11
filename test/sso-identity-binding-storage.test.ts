@@ -106,8 +106,8 @@ test('SSO binding keys enforce uniqueness/FK/restricted deletion and bounded non
 });
 test('trusted migration bundle includes the new SSO binding migration without editing historical sources', async () => {
   const sources = await loadPostgresMigrationSources();
-  assert.equal(sources.length, 17);
-  assert.equal(sources.at(-1)?.version, '017');
+  assert.equal(sources.length, 18);
+  assert.equal(sources.at(-1)?.version, '018');
   assert.match(
     sources.find((source) => source.version === '011')?.sql ?? '',
     /CREATE TABLE iam_sso_identity_bindings/u,
@@ -128,5 +128,9 @@ test('trusted migration bundle includes the new SSO binding migration without ed
     sources.find((source) => source.version === '016')?.sql ?? '',
     /CREATE TABLE reservation_principals/u,
   );
-  assert.match(sources.at(-1)?.sql ?? '', /CREATE TABLE protected_import_namespaces/u);
+  assert.match(
+    sources.find((source) => source.version === '017')?.sql ?? '',
+    /CREATE TABLE protected_import_namespaces/u,
+  );
+  assert.match(sources.at(-1)?.sql ?? '', /CREATE TABLE management_credentials/u);
 });

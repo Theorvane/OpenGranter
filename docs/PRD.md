@@ -1684,3 +1684,9 @@ Audit offers a separate six-column metadata download for the current page. It us
 ## Retry an unavailable model lookup (#784)
 
 The Models catalog can retry a temporarily unavailable list or the same model detail. The retry uses a fresh request under the current grant, and controls from earlier renders are disabled.
+
+## Private management built-in authentication (#1128 / THE-170)
+
+The separate `start-private-management.ts` launcher defaults to built-in browser authentication without an issuer or Keycloak. Operators enroll existing active human principals; no default credentials, public signup or IAM grants are created. Passwords use versioned salted scrypt; opaque sessions have bounded capacity, login throttling, idle/absolute expiry, logout and restart invalidation. Credentials and required audit are durable; each authenticated read resolves fresh IAM. The initial browser surface provides own identity and the IAM-filtered model catalog only.
+
+Explicit `oidc` selects the existing supported **Bearer API**, without authentication fallback. Interactive OIDC remains separate draft #1127. Existing public/proxy, bearer management and standalone SSO launchers retain their behavior. Trusted configuration supplies the HTTPS management origin. No provisioning, external exposure, provider work, deployment, cutover or merge is implied. See [contract](../contracts/builtin-management-auth.md) and [plan](plans/1128-builtin-management-auth.md).
