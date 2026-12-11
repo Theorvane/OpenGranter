@@ -1,8 +1,13 @@
 import { validateBuiltinManagementSsoOrigin } from '../gateway/builtin-management-sso-config.ts';
 import { managementStylesheet } from './builtin-management-css.ts';
+import { mountManagementDashboard } from './builtin-management-dashboard.ts';
+
+/** Serialized typed source; the runtime strips erasable types, so this is plain JavaScript. */
+const dashboardSource = mountManagementDashboard.toString();
 
 const script = `(function () {
   const svgNs = 'http://www.w3.org/2000/svg';
+  const mountManagementDashboard = ${dashboardSource};
   const tabsContainer = document.getElementById('auth-tabs');
   const tabStandard = document.getElementById('tab-standard');
   const tabSso = document.getElementById('tab-sso');
@@ -39,14 +44,13 @@ const script = `(function () {
   const ssoCsrfInput = document.getElementById('sso-csrf-input');
   const ssoContinueBtn = document.getElementById('sso-continue-btn');
 
+  const loginStage = document.getElementById('login-stage');
   const loginView = document.getElementById('login-view');
   const sessionView = document.getElementById('session-view');
-  const principalName = document.getElementById('principal-name');
-  const principalMethod = document.getElementById('principal-method');
-  const modelsCountBadge = document.getElementById('models-count-badge');
-  const modelsList = document.getElementById('models-list');
   const sessionStatus = document.getElementById('session-status');
-  const signoutBtn = document.getElementById('signout-btn');
+  const dashboardRoot = document.getElementById('dashboard-root');
+  const footerSession = document.getElementById('footer-session');
+  let signingOut = false;
 
   let csrf = '';
   let standardAvailable = true;
@@ -247,56 +251,6 @@ const script = `(function () {
     }
   }
 
-  function renderModels(items) {
-    const list = Array.isArray(items) ? items : [];
-    const count = list.length;
-    modelsCountBadge.className = count > 0 ? 'badge badge-pass' : 'badge badge-muted';
-    modelsCountBadge.textContent = count === 1 ? '1 Model' : count + ' Models';
-
-    if (count === 0) {
-      const row = document.createElement('li');
-      row.className = 'model-row';
-      const info = document.createElement('div');
-      const name = document.createElement('div');
-      name.className = 'model-name';
-      name.textContent = 'No permitted models';
-      const detail = document.createElement('div');
-      detail.className = 'model-route';
-      detail.textContent = 'No active models are currently permitted for this principal.';
-      info.appendChild(name);
-      info.appendChild(detail);
-      const badge = document.createElement('span');
-      badge.className = 'badge badge-muted';
-      badge.textContent = 'Empty';
-      row.appendChild(info);
-      row.appendChild(badge);
-      modelsList.replaceChildren(row);
-      return;
-    }
-
-    const rows = [];
-    for (const model of list) {
-      const row = document.createElement('li');
-      row.className = 'model-row';
-      const info = document.createElement('div');
-      const name = document.createElement('div');
-      name.className = 'model-name';
-      name.textContent = typeof model.id === 'string' ? model.id : '';
-      const detail = document.createElement('div');
-      detail.className = 'model-route';
-      detail.textContent = 'Owner: ' + (typeof model.owned_by === 'string' && model.owned_by ? model.owned_by : 'opengranter');
-      info.appendChild(name);
-      info.appendChild(detail);
-      const badge = document.createElement('span');
-      badge.className = 'badge badge-pass';
-      badge.textContent = 'Allowed';
-      row.appendChild(info);
-      row.appendChild(badge);
-      rows.push(row);
-    }
-    modelsList.replaceChildren(...rows);
-  }
-
   function applyCapabilities(payload) {
     applyMethods(payload && payload.methods);
     signupAvailable = Boolean(payload && payload.signup && payload.signup.enabled);
@@ -327,14 +281,70 @@ const script = `(function () {
     }
   }
 
+  function dashboardRequest(path, init) {
+    const post = Boolean(init && init.method === 'POST');
+    return fetch(path, {
+      method: post ? 'POST' : 'GET',
+      mode:'same-origin',
+      credentials:'same-origin',
+      cache:'no-store',
+      headers:{
+        'x-opengranter-management':'1',
+        accept: path.includes('format=csv') ? 'text/csv' : 'application/json',
+        ...(post?{'content-type':'application/json','x-csrf-token':csrf}:{}),
+      },
+      ...(post?{body:JSON.stringify(init.body)}:{}),
+    });
+  }
+
+  function downloadText(filename, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+  }
+
+  const dashboard = mountManagementDashboard({
+    document: document,
+    root: dashboardRoot,
+    request: dashboardRequest,
+    now: function () { return Date.now(); },
+    unauthorized: function () {
+      void refresh().catch(showUnavailable);
+    },
+    signOut: function () {
+      void signOut();
+    },
+    download: downloadText,
+    copy: function (text) {
+      return navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error());
+    },
+  });
+
+  function showSignedOut() {
+    csrf = '';
+    dashboard.close();
+    clearSessionStatus();
+    sessionView.classList.add('is-hidden');
+    loginStage.classList.remove('is-hidden');
+    loginView.classList.remove('is-hidden');
+    footerSession.textContent = 'Signed out';
+  }
+
+  function showUnavailable() {
+    showSignedOut();
+    renderErrorInto(standardStatus, 'Management unavailable.');
+  }
+
   async function refresh() {
     const result = await api('/management/auth/session');
     if (result.status === 401) {
-      csrf = '';
-      modelsList.replaceChildren();
-      clearSessionStatus();
-      sessionView.classList.add('is-hidden');
-      loginView.classList.remove('is-hidden');
+      showSignedOut();
       await loadCapabilities();
       return;
     }
@@ -342,20 +352,33 @@ const script = `(function () {
     const session = await result.json();
     csrf = session.csrf;
 
-    const [meRes, catalogRes] = await Promise.all([
-      api('/management/v1/me'),
-      api('/management/v1/models'),
-    ]);
-    if (!meRes.ok || !catalogRes.ok) throw new Error();
+    const meRes = await api('/management/v1/me');
+    if (meRes.status === 401) {
+      showSignedOut();
+      await loadCapabilities();
+      return;
+    }
+    if (!meRes.ok) throw new Error();
     const me = await meRes.json();
-    const catalog = await catalogRes.json();
+    const caps = session.capabilities && typeof session.capabilities === 'object' ? session.capabilities : {};
 
-    principalName.textContent = typeof me.principalId === 'string' ? me.principalId : session.principalId;
-    principalMethod.textContent = session.authMethod === 'sso' ? 'AUTH: SSO' : 'AUTH: STANDARD';
-    renderModels(catalog.data);
     clearSessionStatus();
+    loginStage.classList.add('is-hidden');
     loginView.classList.add('is-hidden');
     sessionView.classList.remove('is-hidden');
+    footerSession.textContent = 'Session active';
+    dashboard.open({
+      principalId: typeof me.principalId === 'string' ? me.principalId : String(session.principalId),
+      authMethod: session.authMethod === 'sso' ? 'sso' : 'standard',
+      capabilities: {
+        usage: caps.usage === true,
+        audit: caps.audit === true,
+        routingConfiguration: caps.routingConfiguration === true,
+        approvedRegistry: caps.approvedRegistry === true,
+        tokenWrites: caps.tokenWrites === true,
+        routingWrites: caps.routingWrites === true,
+      },
+    });
   }
 
   tabStandard.addEventListener('click', function () {
@@ -435,7 +458,7 @@ const script = `(function () {
       const result = await api('/management/auth/login', { account, password, csrf: control.csrf });
       if (!result.ok) throw new Error();
       await refresh();
-      signoutBtn.focus();
+      document.getElementById('signout-btn')?.focus();
     } catch {
       renderErrorInto(standardStatus, 'Sign-in unavailable. Check credentials or try again later.');
       void loadCapabilities();
@@ -585,8 +608,13 @@ const script = `(function () {
     }
   });
 
-  signoutBtn.addEventListener('click', async function () {
-    signoutBtn.disabled = true;
+  window.addEventListener('pagehide', function () {
+    dashboard.clearSecrets();
+  });
+
+  async function signOut() {
+    if (signingOut) return;
+    signingOut = true;
     clearSessionStatus();
     try {
       const result = await api('/management/auth/logout', { csrf });
@@ -600,15 +628,11 @@ const script = `(function () {
     } catch {
       renderErrorInto(sessionStatus, 'Sign-out could not be confirmed. Refresh to check the session.');
     } finally {
-      signoutBtn.disabled = false;
+      signingOut = false;
     }
-  });
+  }
 
-  refresh().catch(function () {
-    sessionView.classList.add('is-hidden');
-    loginView.classList.remove('is-hidden');
-    renderErrorInto(standardStatus, 'Management unavailable.');
-  });
+  refresh().catch(showUnavailable);
 })();
 `;
 
@@ -623,7 +647,7 @@ const document = `<!DOCTYPE html>
 <body>
   <div class="canvas-glows" aria-hidden="true"></div>
 
-  <main class="stage">
+  <main class="stage" id="login-stage">
     <!-- LOGIN SCREEN -->
     <section class="card" id="login-view" aria-labelledby="login-title">
       <header class="brand-row">
@@ -926,64 +950,19 @@ const document = `<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- POST-LOGIN MINIMAL SUMMARY SHELL -->
-    <section class="card is-hidden" id="session-view" aria-labelledby="session-title">
-      <header class="brand-row">
-        <div class="brand-lockup">
-          <div class="emblem" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round">
-              <circle cx="12" cy="12" r="9" stroke-dasharray="5 3.5" />
-              <circle cx="12" cy="12" r="6" stroke-dasharray="3.5 3" />
-              <circle cx="12" cy="12" r="3" stroke-dasharray="2 2.5" />
-            </svg>
-          </div>
-          <span class="wordmark">OpenGranter</span>
-        </div>
-        <span class="badge badge-pass">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#3b8251" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-          Active Session
-        </span>
-      </header>
-
-      <h1 class="title" id="session-title">Management Session</h1>
-
-      <!-- Signed-in Principal Header / Badge -->
-      <div class="principal-header">
-        <div>
-          <div class="principal-id" id="principal-name"></div>
-          <div class="principal-meta" id="principal-method">AUTH: STANDARD</div>
-        </div>
-        <span class="badge badge-secure">Principal</span>
-      </div>
-
-      <!-- Permitted Models List -->
-      <div class="form-panel">
-        <span class="tick tick-tl" aria-hidden="true"></span>
-        <span class="tick tick-tr" aria-hidden="true"></span>
-        <span class="tick tick-bl" aria-hidden="true"></span>
-        <span class="tick tick-br" aria-hidden="true"></span>
-
-        <div class="badge-row">
-          <span class="badge badge-secure">Permitted Models</span>
-          <span class="badge badge-muted" id="models-count-badge">0 Models</span>
-        </div>
-
-        <ul class="models-list" id="models-list" aria-label="Permitted models"></ul>
-
-        <div class="status-area is-hidden" id="session-status" role="status" aria-live="polite"></div>
-      </div>
-
-      <button type="button" class="btn-secondary" id="signout-btn">Sign out</button>
-    </section>
   </main>
 
-  <!-- Bottom Monospace Status Line -->
-  <footer class="status-bar" aria-label="System status">
+  <!-- POST-LOGIN UNIFIED ADMIN DASHBOARD (rendered by /management.js with textContent only) -->
+  <div class="console is-hidden" id="session-view" aria-label="Management dashboard">
+    <div class="status-area is-hidden" id="session-status" role="status" aria-live="polite"></div>
+    <div class="console-root" id="dashboard-root"></div>
+  </div>
+
+  <!-- Bottom Monospace Status Line: page facts only, never inferred system health -->
+  <footer class="status-bar" aria-label="Console status">
     <span class="status-item">
       <span class="status-dot" aria-hidden="true"></span>
-      <span>Secure Connection</span>
+      <span>Strict CSP · Same-origin</span>
     </span>
 
     <span class="status-item">
@@ -993,7 +972,7 @@ const document = `<!DOCTYPE html>
 
     <span class="status-item">
       <span class="status-dot" aria-hidden="true"></span>
-      <span>All Systems Operational</span>
+      <span id="footer-session">Signed out</span>
     </span>
   </footer>
 

@@ -343,6 +343,19 @@ test('browser document uses same-origin script and stylesheet with strict CSP, z
     source,
     /innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|issuer|keycloak/iu,
   );
+  // Unified dashboard: shipped inside the same three assets, parseable, no style or eval sinks.
+  assert.doesNotThrow(() => new Function(source));
+  assert.match(source, /mountManagementDashboard/u);
+  assert.match(source, /'x-csrf-token':csrf/u);
+  assert.match(source, /\/management\/v1\/routing-configurations\/read/u);
+  assert.doesNotMatch(source, /\.style\b|setAttribute\('style'|eval\(|document\.write/u);
+  assert.doesNotMatch(htmlSource, /\son[a-z]+=/iu);
+  assert.doesNotMatch(htmlSource, /All Systems Operational/u);
+  assert.match(htmlSource, /id="footer-session">Signed out</u);
+  assert.match(cssSource, /\.console-shell/u);
+  assert.match(cssSource, /\.seg-1, \.swatch-1/u);
+  for (const asset of [htmlSource, cssSource, source])
+    assert.ok(Buffer.byteLength(asset) < 1024 * 1024);
 });
 
 test('management.css enforces strict same-origin style provenance and denies mismatches', async () => {

@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  type DashboardEnv,
+  type DashboardSession,
+  mountManagementDashboard,
+} from '../src/management/builtin-management-dashboard.ts';
+
+type Listener = (event: { preventDefault(): void; readonly key?: string }) => void;
+
+class FakeNode {
+  readonly tag: string;
+  readonly namespace: string | undefined;
+  textContent: string | null = null;
+  value = '';
+  disabled = false;
+  type = '';
+  attributes: Record<string, string> = {};
+  children: (FakeNode | string)[] = [];
+  listeners: Record<string, Listener[]> = {};
+  focused = false;
+  constructor(tag: string, namespace?: string) {
+    this.tag = tag;
+    this.namespace = namespace;
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
+  }
+  removeAttribute(name: string) {
+    delete this.attributes[name];
+  }
+  append(...nodes: (FakeNode | string)[]) {
+    this.children.push(...nodes);
+  }
+  replaceChildren(...nodes: FakeNode[]) {
+    this.children = nodes;
+  }
+  addEventListener(type: string, listener: Listener) {
+    this.listeners[type] = [...(this.listeners[type] ?? []), listener];
+  }
+  focus() {
+    this.focused = true;
+  }
+  fire(type: string) {
+    for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {} });
+  }
+}
+
+function all(root: FakeNode): FakeNode[] {
+  return [root, ...root.children.flatMap((child) => (typeof child === 'string' ? [] : all(child)))];
+}
+function content(root: FakeNode): string {
+  return all(root)
+    .flatMap((node) => [
+      node.textContent ?? '',
+      ...node.children.filter((c): c is string => typeof c === 'string'),
+    ])
+    .join(' ');
+}
+function byText(root: FakeNode, tag: string, label: string): FakeNode {
+  const found = all(root).find((node) => node.tag === tag && node.textContent === label);
+  assert.ok(found, `missing <${tag}> "${label}"`);
+  return found;
+}
+function nav(root: FakeNode, view: string): FakeNode {
+  const found = all(root).find((node) => node.attributes['data-view'] === view);
+  assert.ok(found, `missing nav ${view}`);
+  return found;
+}
+const flush = async () => {
+  for (let index = 0; index < 8; index++) await new Promise((resolve) => setImmediate(resolve));
+};
+
+type Reply = { status: number; body?: unknown; text?: string };
+
+function harness(
+  routes: Record<string, Reply | ((body: unknown) => Reply)>,
+  capabilities: Partial<DashboardSession['capabilities']> = {},
+) {
+  const root = new FakeNode('div');
+  const calls: { path: string; body: unknown }[] = [];
+  const events: string[] = [];
+  const downloads: { filename: string; text: string }[] = [];
+  const env: DashboardEnv = {
+    document: {
+      createElement: (tag) => new FakeNode(tag),
+      createElementNS: (namespace, tag) => new FakeNode(tag, namespace),
+    },
+    root,
+    async request(path, init) {
+      calls.push({ path, body: init?.body });
+      const key = Object.keys(routes).find(
+        (route) => path === route || path.startsWith(`${route}?`),
+      );
+      const route = key === undefined ? { status: 404 } : routes[key];
+      const reply = typeof route === 'function' ? route(init?.body) : (route ?? { status: 404 });
+      return {
+        status: reply.status,
+        ok: reply.status >= 200 && reply.status < 300,
+        json: async () => reply.body,
+        text: async () => reply.text ?? '',
+        headers: { get: () => null },
+      };
+    },
+    now: () => Date.UTC(2026, 11, 12),
+    unauthorized: () => events.push('unauthorized'),
+    signOut: () => events.push('signout'),
+    download: (filename, text) => downloads.push({ filename, text }),
+    copy: async () => {},
+  };
+  const dashboard = mountManagementDashboard(env);
+  const session: DashboardSession = {
+    principalId: 'human:ops',
+    authMethod: 'standard',
+    capabilities: {
+      usage: true,
+      audit: true,
+      routingConfiguration: true,
+      approvedRegistry: false,
+      tokenWrites: false,
+      routingWrites: false,
+      ...capabilities,
+    },
+  };
+  return { root, calls, events, downloads, dashboard, session };
+}
+
+const usageRow = (provider: string, tokens: number | undefined, amount: string) => ({
+  requestId: `req-${provider}-${tokens}`,
+  occurredAt: Date.UTC(2026, 11, 1),
+  modelAlias: 'chat',
+  actualInferenceProviderId: provider,
+  outcome: 'succeeded',
+  usage: tokens === undefined ? { status: 'missing' } : { status: 'reported', totalTokens: tokens },
+  estimatedCost: { amountDecimal: amount, currency: 'USD' },
+  possiblyBilled: false,
+  possibleDuplicate: false,
+});
+
+const baseRoutes = {
+  '/management/v1/models': {
+    status: 200,
+    body: { object: 'list', data: [{ id: 'chat', name: 'Chat', context_length: 128000 }] },
+  },
+  '/management/v1/usage': {
+    status: 200,
+    body: {
+      object: 'list',
+      data: [
+        usageRow('openai', 300, '0.10'),
+        usageRow('anthropic', 100, '0.05'),
+        usageRow('openai', undefined, '0.01'),
+      ],
+      has_more: false,
+      next_cursor: null,
+    },
+  },
+  '/management/v1/routing-configurations/read': {
+    status: 200,
+    body: { publication: { revision: 2, generation: 3 } },
+  },
+};
+
+test('dashboard renders six sections, the principal, and honest capability boundaries', async () => {
+  const h = harness(baseRoutes);
+  h.dashboard.open(h.session);
+  await flush();
+  for (const view of ['overview', 'models', 'routing', 'tokens', 'history', 'account'])
+    nav(h.root, view);
+  const principal = all(h.root).find((node) => node.attributes.id === 'principal-name');
+  assert.equal(principal?.textContent, 'human:ops');
+  assert.ok(all(h.root).some((node) => node.attributes.id === 'signout-btn'));
+  const visible = content(h.root);
+  assert.match(visible, /Organization quota/);
+  assert.match(visible, /No quota, plan or spend-limit API exists/);
+  assert.match(visible, /Proxy-token inventory: not available/);
+  assert.match(visible, /Routing writes: not configured/);
+  assert.match(visible, /Published rev 2/);
+  assert.match(visible, /Runtime activation: not wired/);
+  assert.match(visible, /0\.16 USD/);
+});
+
+test('overview provider bar uses SVG geometry with classes and excludes missing usage', async () => {
+  const h = harness(baseRoutes);
+  h.dashboard.open(h.session);
+  await flush();
+  const rects = all(h.root).filter((node) => node.tag === 'rect');
+  assert.equal(rects.length, 2);
+  for (const rect of rects) {
+    assert.equal(rect.namespace, 'http://www.w3.org/2000/svg');
+    assert.match(rect.attributes.class ?? '', /^seg seg-\d$/);
+    assert.equal(rect.attributes.style, undefined);
+  }
+  assert.deepEqual(
+    rects.map((rect) => rect.attributes.class),
+    ['seg seg-1', 'seg seg-2'],
+  );
+  assert.equal(Number(rects[0]?.attributes.width) + Number(rects[1]?.attributes.width) + 2, 1000);
+  const visible = content(h.root);
+  assert.match(visible, /400 observed tokens/);
+  assert.match(visible, /1 records without reported usage are excluded/);
+});
+
+test('a denied card stays isolated and a 401 hands control back to the login shell', async () => {
+  const h = harness({ ...baseRoutes, '/management/v1/models': { status: 403 } });
+  h.dashboard.open(h.session);
+  await flush();
+  const visible = content(h.root);
+  assert.match(visible, /Denied/);
+  assert.match(visible, /400 observed tokens/);
+  assert.deepEqual(h.events, []);
+
+  const expired = harness({ ...baseRoutes, '/management/v1/usage': { status: 401 } });
+  expired.dashboard.open(expired.session);
+  await flush();
+  assert.deepEqual(expired.events, ['unauthorized']);
+});
+
+test('missing backends render not-available states and never call their routes', async () => {
+  const h = harness(baseRoutes, { usage: false, audit: false, routingConfiguration: false });
+  h.dashboard.open(h.session);
+  await flush();
+  assert.deepEqual(
+    h.calls.map((call) => call.path),
+    ['/management/v1/models'],
+  );
+  nav(h.root, 'tokens').fire('click');
+  assert.match(
+    content(h.root),
+    /Token issue and revoke need OPENGRANTER_MANAGEMENT_TOKEN_WRITES=1/,
+  );
+  assert.equal(
+    all(h.root).some((node) => node.textContent === 'Review issuance'),
+    false,
+  );
+  nav(h.root, 'routing').fire('click');
+  assert.match(content(h.root), /Not available/);
+  nav(h.root, 'history').fire('click');
+  await flush();
+  assert.match(content(h.root), /usage history is not configured on this runtime/);
+});
+
+test('a token is issued after confirmation and cleared when the view changes', async () => {
+  const h = harness(
+    {
+      ...baseRoutes,
+      '/management/v1/proxy-tokens': () => ({
+        status: 201,
+        body: { credentialId: 'cred-1', token: 'ogp_secret_value' },
+      }),
+    },
+    { tokenWrites: true },
+  );
+  h.dashboard.open(h.session);
+  await flush();
+  nav(h.root, 'tokens').fire('click');
+  const principalInput = all(h.root).find(
+    (node) =>
+      node.tag === 'input' && node.attributes.placeholder === 'principal ID, e.g. service:ci',
+  );
+  assert.ok(principalInput);
+  principalInput.value = 'service:ci';
+  const form = all(h.root).find(
+    (node) => node.tag === 'form' && content(node).includes('Review issuance'),
+  );
+  assert.ok(form);
+  form.fire('submit');
+  assert.equal(
+    h.calls.some((call) => call.path === '/management/v1/proxy-tokens'),
+    false,
+  );
+  byText(h.root, 'button', 'Confirm issuance').fire('click');
+  await flush();
+  const issue = h.calls.find((call) => call.path === '/management/v1/proxy-tokens');
+  assert.deepEqual(issue?.body, {
+    principalId: 'service:ci',
+    expiresAt: Date.UTC(2026, 11, 12) + 7 * 86_400_000,
+  });
+  assert.match(content(h.root), /ogp_secret_value/);
+  nav(h.root, 'overview').fire('click');
+  nav(h.root, 'tokens').fire('click');
+  assert.doesNotMatch(content(h.root), /ogp_secret_value/);
+});
+
+test('history exports the current page through the host download', async () => {
+  const h = harness({
+    ...baseRoutes,
+    '/management/v1/usage': (body) =>
+      body === undefined
+        ? { status: 200, body: baseRoutes['/management/v1/usage'].body, text: 'a,b\n1,2\n' }
+        : { status: 400 },
+  });
+  h.dashboard.open(h.session);
+  await flush();
+  nav(h.root, 'history').fire('click');
+  await flush();
+  byText(h.root, 'button', 'Export current page CSV').fire('click');
+  await flush();
+  assert.deepEqual(h.downloads, [{ filename: 'usage-current-page.csv', text: 'a,b\n1,2\n' }]);
+  assert.ok(h.calls.some((call) => call.path.includes('format=csv')));
+  h.dashboard.close();
+  assert.deepEqual(h.root.children, []);
+});
+
+test('the dashboard source serializes to plain JavaScript without unsafe DOM sinks', () => {
+  const source = mountManagementDashboard.toString();
+  assert.doesNotThrow(() => new Function(`return (${source});`));
+  assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|\.style\b|eval\(/);
+  assert.doesNotMatch(source, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+});
