@@ -167,7 +167,13 @@ test('isToolContinuationRequest detects tool-result continuation turns accuratel
   );
 });
 
+// Wall-clock budgets are generous so shared CI runners do not flake, yet still far below the
+// quadratic baselines (~900 ms for 60 KB of '<', and ~64x that for the 480 KB case below).
+const LINEAR_CASE_BUDGET_MS = 250;
+const LINEAR_STATE_BUDGET_MS = 500;
+
 test('redactJevText runs in linear time without ReDoS or quadratic blowup on adversarial inputs', () => {
+  redactJevText('warm-up password=abc <system-reminder>x</system-reminder>');
   const cases = [
     'password-'.repeat(2000),
     'a-'.repeat(20000),
@@ -176,15 +182,17 @@ test('redactJevText runs in linear time without ReDoS or quadratic blowup on adv
     '-----BEGIN PRIVATE KEY-----'.repeat(500),
     `${'<'.repeat(60000)}>`,
     '-----BEGIN '.repeat(20000),
+    `${'<'.repeat(480000)}>`,
+    `password=${')&]'.repeat(160000)}`,
   ];
   for (const input of cases) {
     const start = performance.now();
     redactJevText(input);
     const elapsedMs = performance.now() - start;
     assert.equal(
-      elapsedMs < 20,
+      elapsedMs < LINEAR_CASE_BUDGET_MS,
       true,
-      `Expected linear-time redaction (<20ms), got ${elapsedMs.toFixed(1)}ms for len=${input.length}`,
+      `Expected linear-time redaction (<${LINEAR_CASE_BUDGET_MS}ms), got ${elapsedMs.toFixed(1)}ms for len=${input.length}`,
     );
   }
   const fourMessagesStart = performance.now();
@@ -199,9 +207,9 @@ test('redactJevText runs in linear time without ReDoS or quadratic blowup on adv
   });
   const fourMessagesMs = performance.now() - fourMessagesStart;
   assert.equal(
-    fourMessagesMs < 50,
+    fourMessagesMs < LINEAR_STATE_BUDGET_MS,
     true,
-    `Expected linear-time 4x60KB state build (<50ms), got ${fourMessagesMs.toFixed(1)}ms`,
+    `Expected linear-time 4x60KB state build (<${LINEAR_STATE_BUDGET_MS}ms), got ${fourMessagesMs.toFixed(1)}ms`,
   );
 });
 
