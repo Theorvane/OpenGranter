@@ -4,6 +4,7 @@ import { managementOrigin } from './builtin-management-http.ts';
 const paths = new Set([
   '/management',
   '/management.js',
+  '/management.css',
   '/management/auth/bootstrap',
   '/management/auth/login',
   '/management/auth/logout',

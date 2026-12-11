@@ -20,6 +20,16 @@ const idleMs = 15 * 60 * 1000;
 const absoluteMs = 8 * 60 * 60 * 1000;
 const controlMs = 5 * 60 * 1000;
 const capacity = 1024;
+/** Phase 1 unconfigured SSO seam paths; always fail closed without side effects or fallback. */
+const ssoSeamPaths = new Set([
+  '/management/auth/sso/login',
+  '/management/auth/sso/callback',
+  '/management/auth/sso/cancel',
+]);
+const bootstrapMethods = Object.freeze({
+  standard: Object.freeze({ enabled: true }),
+  sso: Object.freeze({ enabled: false }),
+});
 const token = () => randomBytes(32).toString('base64url');
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 interface Session {
@@ -206,6 +216,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
     ) => store.audit(operation, outcome, principalId, requestId, policyVersions);
     try {
       const url = new URL(request.url);
+      if (ssoSeamPaths.has(url.pathname)) return error(404);
       const routes: Record<string, ManagementAuthOperation> = {
         '/management/auth/bootstrap': 'session',
         '/management/auth/session': 'session',
@@ -260,7 +271,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         const control: Session = { csrf, birth: wall, monoBirth: mono, wall, mono };
         const key = digest(raw);
         sessions.set(key, control);
-        const result = response(200, { csrf });
+        const result = response(200, { csrf, methods: bootstrapMethods });
         result.headers.set('set-cookie', cookie(raw, 300));
         return protect(
           result,
