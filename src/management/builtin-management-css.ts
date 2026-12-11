@@ -480,8 +480,90 @@ body {
   color: var(--ink-muted);
 }
 
+.status-msg.is-success {
+  color: var(--state-pass-text);
+}
+
 .status-area.is-empty {
   min-height: 22px;
+}
+
+.field-hint {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink-muted);
+}
+
+.bootstrap-banner {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
+}
+
+.bootstrap-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bootstrap-banner-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.bootstrap-banner-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--ink-muted);
+}
+
+#bootstrap-signup-form .form-panel {
+  margin-top: 12px;
+  padding: 10px 14px 12px;
+}
+
+#bootstrap-signup-form .badge-row {
+  margin-bottom: 8px;
+}
+
+#bootstrap-signup-form .field-group {
+  gap: 8px;
+}
+
+#bootstrap-signup-form .field {
+  gap: 4px;
+}
+
+#bootstrap-signup-form .input {
+  height: 36px;
+}
+
+#bootstrap-signup-form .status-area {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+#bootstrap-signup-form .status-area.is-empty {
+  min-height: 10px;
+}
+
+#bootstrap-signup-form .btn-primary {
+  margin-top: 10px;
+  height: 38px;
+}
+
+#bootstrap-signup-form .btn-secondary {
+  margin-top: 8px;
+  height: 36px;
 }
 
 /* SSO Panel Content */

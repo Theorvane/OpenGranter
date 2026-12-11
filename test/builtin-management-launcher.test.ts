@@ -152,6 +152,50 @@ test('actual builtin process starts without issuer/Keycloak and owns clean shutd
   assert.ok(queries.every((sql) => sql.startsWith('SELECT')));
 });
 
+test('actual builtin process rejects malformed bootstrapSignup ports before opening DB or listening', async () => {
+  const signals = new EventEmitter();
+  const reports: string[] = [];
+  const exits: number[] = [];
+  let opened = 0;
+  await runManagementService({
+    env: {
+      OPENGRANTER_MANAGEMENT_BOOTSTRAP_MODULE: '/trusted/synthetic-bootstrap.ts',
+      OPENGRANTER_MANAGEMENT_PORT: '49181',
+    },
+    signals,
+    report: (message) => {
+      reports.push(message);
+    },
+    exit: (code) => {
+      exits.push(code);
+    },
+    loadModule: async () => ({
+      createBuiltinManagementPorts: () => ({
+        origin: 'https://management.synthetic.test',
+        openConnection: () => {
+          opened++;
+          return {
+            query: async () => ({ rows: [] }),
+            transaction: async () => {
+              throw new Error('No provisioning');
+            },
+            close: async () => {},
+          };
+        },
+        bootstrapSignup: {
+          tokenSha256: new Uint8Array(32), // all-zero invalid digest
+          openBootstrapConnection: () => {
+            throw new Error('Never opened');
+          },
+        },
+      }),
+    }),
+  });
+  assert.equal(opened, 0);
+  assert.deepEqual(exits, [1]);
+  assert.deepEqual(reports, ['Gateway startup unavailable']);
+});
+
 test('missing durable startup schema closes owned connection and external binding opens nothing', async () => {
   let opened = 0,
     closed = 0;
@@ -182,6 +226,17 @@ test('missing durable startup schema closes owned connection and external bindin
   assert.equal(opened, 1);
   assert.equal(closed, 1);
   await assert.rejects(startBuiltinManagementRuntime({ ...ports, host: '0.0.0.0' }));
+  assert.equal(opened, 1);
+  // Malformed bootstrapSignup port fails closed before opening runtime connection
+  await assert.rejects(
+    startBuiltinManagementRuntime({
+      ...ports,
+      bootstrapSignup: {
+        tokenSha256: new Uint8Array(16),
+        openBootstrapConnection: ports.openConnection,
+      },
+    }),
+  );
   assert.equal(opened, 1);
 });
 
@@ -214,6 +269,8 @@ test('browser document uses same-origin script and stylesheet with strict CSP, z
     /toggle-sso-config|quick-session-toggle|request-access-link|OIDC_ISSUER_URL|OIDC_CLIENT_ID|gpt-4\.1-mini|claude-3\.7-sonnet|llama-3\.3-70b-instruct|op-admin@internal|https?:\/\//iu,
   );
   assert.match(htmlSource, /id="standard-status-badge"[^>]*>[\s\S]*Enabled/u);
+  assert.match(htmlSource, /id="bootstrap-banner"[^>]*class="[^"]*\bis-hidden\b/u);
+  assert.match(htmlSource, /id="bootstrap-signup-form"[^>]*class="[^"]*\bis-hidden\b/u);
   assert.doesNotMatch(htmlSource, />\s*Passed\s*</u);
 
   const css = managementBrowserResponse(
@@ -273,6 +330,7 @@ test('browser document uses same-origin script and stylesheet with strict CSP, z
   assert.match(source, /mode:'same-origin'/u);
   assert.match(source, /'x-opengranter-management':'1'/u);
   assert.match(source, /\/management\/auth\/bootstrap/u);
+  assert.match(source, /\/management\/auth\/signup/u);
   assert.match(source, /\/management\/v1\/me/u);
   assert.match(source, /\/management\/v1\/models/u);
   assert.doesNotMatch(
@@ -375,6 +433,30 @@ test('separate socket boundary uses trusted origin and rejects noncanonical targ
   try {
     assert.equal(await get('/management/v1/me'), 200);
     assert.equal(await get('/management.css'), 200);
+    // 10th allowlisted path: /management/auth/signup accepts POST with bounded Content-Length
+    const signupStatus = await new Promise<number>((resolve, reject) => {
+      const payload = '{"account":"owner"}';
+      const req = request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: '/management/auth/signup',
+          method: 'POST',
+          headers: {
+            host: 'management.synthetic.test',
+            'content-type': 'application/json',
+            'content-length': String(Buffer.byteLength(payload)),
+          },
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        },
+      );
+      req.on('error', reject);
+      req.end(payload);
+    });
+    assert.equal(signupStatus, 200);
     for (const path of [
       '/management/v1/me?',
       '/management/v1/me#x',
@@ -394,7 +476,7 @@ test('separate socket boundary uses trusted origin and rejects noncanonical targ
       }),
       403,
     );
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));

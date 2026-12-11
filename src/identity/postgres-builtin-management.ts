@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PolicyVersion } from '../policy/evaluate-attachments.ts';
+import type { PostgresConnection } from '../storage/postgres-connection.ts';
 import { validManagementPasswordRecord } from './builtin-management-password.ts';
 import type { IdentitySnapshotSqlClient } from './postgres-snapshots.ts';
 
@@ -26,20 +27,114 @@ const durableAudit = `current_setting('synchronous_commit') <> 'off' AND EXISTS 
   SELECT 1 FROM pg_class WHERE oid='management_auth_audit'::regclass
   AND relkind='r' AND relpersistence='p'
 )`;
-export function createBuiltinManagementStore(client: IdentitySnapshotSqlClient) {
-  const unavailable = () => new Error('Management authentication store unavailable');
-  function identifier(value: unknown): value is string {
-    return (
-      typeof value === 'string' &&
-      value.length > 0 &&
-      value.length <= 256 &&
-      !Array.from(value).some((character) => {
-        const code = character.charCodeAt(0);
-        return code < 32 || code === 127;
-      })
-    );
+const storeUnavailable = () => new Error('Management authentication store unavailable');
+function validIdentifier(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    !Array.from(value).some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
+  );
+}
+
+export type BootstrapFirstOwnerResult =
+  | { readonly status: 'enrolled'; readonly principalId: string }
+  | { readonly status: 'already_initialized' }
+  | { readonly status: 'principal_conflict' };
+
+class BootstrapAlreadyInitialized extends Error {}
+class BootstrapPrincipalConflict extends Error {}
+
+/**
+ * Single atomic advisory-locked transaction for temporary 0-account first-owner enrollment.
+ * Verifies durable synchronous commit and logged ordinary audit table on the commit connection.
+ */
+export async function bootstrapFirstOwner(
+  writer: Pick<PostgresConnection, 'transaction'>,
+  account: string,
+  passwordRecord: string,
+  requestId: string,
+): Promise<BootstrapFirstOwnerResult> {
+  const principalId = `human:${account}`;
+  if (
+    !validManagementAccount(account) ||
+    !validIdentifier(principalId) ||
+    !validIdentifier(requestId) ||
+    !validManagementPasswordRecord(passwordRecord)
+  ) {
+    throw storeUnavailable();
   }
+  try {
+    return await writer.transaction(async (tx) => {
+      await tx.query(
+        "SELECT pg_advisory_xact_lock(hashtext('opengranter_builtin_first_owner_bootstrap'))",
+        [],
+      );
+      const state = await tx.query(
+        `SELECT (${durableAudit}) AS durable,
+          EXISTS (SELECT 1 FROM management_credentials) AS has_credentials,
+          EXISTS (SELECT 1 FROM iam_principals WHERE principal_id=$1) AS has_principal`,
+        [principalId],
+      );
+      const row = state.rows[0] as Record<string, unknown> | undefined;
+      if (
+        state.rows.length !== 1 ||
+        !row ||
+        typeof row.durable !== 'boolean' ||
+        typeof row.has_credentials !== 'boolean' ||
+        typeof row.has_principal !== 'boolean'
+      ) {
+        throw storeUnavailable();
+      }
+      if (!row.durable) throw storeUnavailable();
+      if (row.has_credentials) throw new BootstrapAlreadyInitialized();
+      if (row.has_principal) throw new BootstrapPrincipalConflict();
+      await tx.query(
+        "INSERT INTO iam_principals(principal_id, kind, active) VALUES ($1, 'human', true)",
+        [principalId],
+      );
+      await tx.query(
+        'INSERT INTO management_credentials(account_name, principal_id, password_record, revision) VALUES ($1, $2, $3, $4)',
+        [account, principalId, passwordRecord, randomUUID()],
+      );
+      const auditResult = await tx.query(
+        `INSERT INTO management_auth_audit(request_id, operation, outcome, principal_id)
+         SELECT $1, 'enroll', 'allowed', $2 WHERE ${durableAudit}
+         RETURNING event_id`,
+        [requestId, principalId],
+      );
+      if (auditResult.rows.length !== 1) throw storeUnavailable();
+      return { status: 'enrolled', principalId } as const;
+    });
+  } catch (error) {
+    if (error instanceof BootstrapAlreadyInitialized) return { status: 'already_initialized' };
+    if (error instanceof BootstrapPrincipalConflict) return { status: 'principal_conflict' };
+    throw storeUnavailable();
+  }
+}
+
+export function createBuiltinManagementStore(client: IdentitySnapshotSqlClient) {
+  const unavailable = storeUnavailable;
+  const identifier = validIdentifier;
   return {
+    async hasCredentials(): Promise<boolean> {
+      try {
+        const result = await client.query(
+          'SELECT EXISTS (SELECT 1 FROM management_credentials) AS has_credentials',
+          [],
+        );
+        const row = result.rows[0] as Record<string, unknown> | undefined;
+        if (result.rows.length !== 1 || !row || typeof row.has_credentials !== 'boolean') {
+          throw unavailable();
+        }
+        return row.has_credentials;
+      } catch {
+        throw unavailable();
+      }
+    },
     async credential(account: string): Promise<ManagementCredential | undefined> {
       if (!validManagementAccount(account)) return undefined;
       try {

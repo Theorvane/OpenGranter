@@ -1,12 +1,17 @@
 import { once } from 'node:events';
 import { managementBrowserResponse } from '../management/builtin-management-browser.ts';
 import type { PostgresConnection } from '../storage/postgres-connection.ts';
+import {
+  type BuiltinManagementBootstrapSignupPort,
+  isValidBootstrapSignupPort,
+} from './builtin-management-bootstrap-config.ts';
 import { createBuiltinManagementHandler, managementOrigin } from './builtin-management-http.ts';
 import { createBuiltinManagementServer } from './builtin-management-server.ts';
 
 export interface BuiltinManagementBootstrapPorts {
   readonly openConnection: () => PostgresConnection | Promise<PostgresConnection>;
   readonly origin: string;
+  readonly bootstrapSignup?: BuiltinManagementBootstrapSignupPort;
 }
 export async function startBuiltinManagementRuntime(
   ports: BuiltinManagementBootstrapPorts & {
@@ -18,8 +23,15 @@ export async function startBuiltinManagementRuntime(
   const origin = managementOrigin(ports.origin);
   if (!['127.0.0.1', '::1'].includes(ports.host))
     throw new Error('Private management requires loopback binding');
+  if (ports.bootstrapSignup !== undefined && !isValidBootstrapSignupPort(ports.bootstrapSignup))
+    throw new Error('Invalid management bootstrap signup configuration');
   const client = await ports.openConnection();
-  const handle = createBuiltinManagementHandler({ client, origin, now: ports.now });
+  const handle = createBuiltinManagementHandler({
+    client,
+    origin,
+    now: ports.now,
+    ...(ports.bootstrapSignup ? { bootstrapSignup: ports.bootstrapSignup } : {}),
+  });
   const server = createBuiltinManagementServer(
     origin,
     async (request) => managementBrowserResponse(request, origin) ?? (await handle(request)),

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { request as nodeRequest } from 'node:http';
@@ -8,6 +9,8 @@ import { createBuiltinManagementHandler } from '../src/gateway/builtin-managemen
 import { createBuiltinManagementServer } from '../src/gateway/builtin-management-server.ts';
 import { hashManagementPassword } from '../src/identity/builtin-management-password.ts';
 import { createBuiltinManagementStore } from '../src/identity/postgres-builtin-management.ts';
+import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
+import type { MigrationTransaction } from '../src/storage/postgres-migrations.ts';
 
 const origin = 'https://management.synthetic.test';
 const password = 'isolated synthetic account password';
@@ -498,14 +501,41 @@ test('bootstrap reports non-secret auth method capabilities while preserving csr
     const response = await f.request('/management/auth/bootstrap');
     assert.equal(response.status, 200);
     const payload = (await response.json()) as Record<string, unknown>;
-    assert.deepEqual(Object.keys(payload).sort(), ['csrf', 'methods']);
+    assert.deepEqual(Object.keys(payload).sort(), ['csrf', 'methods', 'signup']);
     assert.equal(typeof payload.csrf, 'string');
     assert.ok((payload.csrf as string).length >= 32);
     assert.deepEqual(payload.methods, {
       standard: { enabled: true },
       sso: { enabled: false },
     });
+    assert.deepEqual(payload.signup, { enabled: false });
     assert.doesNotMatch(JSON.stringify(payload), /issuer|client_id|secret|keycloak|http/iu);
+
+    // Disabled by default: POST /management/auth/signup fails closed with zero cookie/session mutation or DB writes
+    const beforeAudit = (await f.db.query('SELECT count(*)::int AS c FROM management_auth_audit'))
+      .rows[0] as { c: number };
+    const beforeCreds = (await f.db.query('SELECT count(*)::int AS c FROM management_credentials'))
+      .rows[0] as { c: number };
+    const cookie = response.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const denied = await f.request('/management/auth/signup', 'POST', cookie, {
+      account: 'owner.new',
+      password: 'synthetic owner password 123',
+      bootstrapToken: 'synthetic-bootstrap-token-32-bytes-minimum-01',
+      csrf: payload.csrf,
+    });
+    assert.equal(denied.status, 404);
+    assert.equal(denied.headers.get('cache-control'), 'no-store');
+    assert.equal(denied.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(denied.headers.has('set-cookie'), false);
+    assert.deepEqual(await denied.json(), { error: 'not_found' });
+    assert.deepEqual(
+      (await f.db.query('SELECT count(*)::int AS c FROM management_auth_audit')).rows[0],
+      beforeAudit,
+    );
+    assert.deepEqual(
+      (await f.db.query('SELECT count(*)::int AS c FROM management_credentials')).rows[0],
+      beforeCreds,
+    );
   } finally {
     await f.db.close();
   }
@@ -555,5 +585,374 @@ test('unconfigured /management/auth/sso/* seam fails closed without cookie, sess
     assert.equal((await f.request('/management/v1/me', 'GET', control.cookie)).status, 401);
   } finally {
     await f.db.close();
+  }
+});
+
+async function bootstrapFixture(options?: { readonly preEnroll?: boolean }) {
+  const db = new PGlite();
+  for (const file of [
+    '004_iam_snapshots.sql',
+    '005_model_catalog.sql',
+    '006_optional_managed_jev.sql',
+    '010_model_discovery_metadata.sql',
+    '018_builtin_management.sql',
+  ])
+    await db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+  const client = { query: (sql: string, params: readonly unknown[]) => db.query(sql, [...params]) };
+  if (options?.preEnroll) {
+    await db.exec("INSERT INTO iam_principals VALUES ('human:pre.owner','human',true)");
+    await createBuiltinManagementStore(client).enroll(
+      'pre.owner',
+      'human:pre.owner',
+      await hashManagementPassword(password),
+      'pre-setup',
+    );
+  }
+  const bootstrapToken = 'synthetic-bootstrap-token-32-bytes-minimum-99';
+  let writerOpens = 0;
+  let writerCloses = 0;
+  const openBootstrapConnection = (): PostgresConnection => {
+    writerOpens++;
+    return {
+      query: (sql, params) => db.query(sql, [...params]),
+      transaction: <T>(callback: (tx: MigrationTransaction) => Promise<T>) =>
+        db.transaction((tx) =>
+          callback({
+            query: (sql: string, params: readonly unknown[] = []) => tx.query(sql, [...params]),
+            exec: (sql: string) => tx.query(sql),
+          }),
+        ),
+      close: async () => {
+        writerCloses++;
+      },
+    };
+  };
+  let now = 100000;
+  let mono = 100000;
+  const handle = createBuiltinManagementHandler({
+    client,
+    origin,
+    now: () => now,
+    monotonic: () => mono,
+    bootstrapSignup: {
+      tokenSha256: createHash('sha256').update(bootstrapToken, 'utf8').digest(),
+      openBootstrapConnection,
+    },
+  });
+  const request = (
+    path: string,
+    method = 'GET',
+    cookie = '',
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ) =>
+    handle(
+      new Request(`${origin}${path}`, {
+        method,
+        headers: {
+          host: new URL(origin).host,
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'same-origin',
+          'sec-fetch-dest': 'empty',
+          'x-opengranter-management': '1',
+          accept: 'application/json',
+          ...(method === 'POST' ? { 'content-type': 'application/json', origin } : {}),
+          ...(cookie ? { cookie } : {}),
+          ...extra,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+  const bootstrap = async () => {
+    const res = await request('/management/auth/bootstrap');
+    assert.equal(res.status, 200);
+    const payload = (await res.json()) as {
+      csrf: string;
+      methods: { standard: { enabled: boolean }; sso: { enabled: boolean } };
+      signup: { enabled: boolean };
+    };
+    return {
+      cookie: res.headers.get('set-cookie')?.split(';')[0] ?? '',
+      payload,
+    };
+  };
+  return {
+    db,
+    bootstrapToken,
+    handle,
+    request,
+    bootstrap,
+    stats: () => ({ writerOpens, writerCloses }),
+    advance: (ms: number) => {
+      now += ms;
+      mono += ms;
+    },
+  };
+}
+
+test('gated 0-account bootstrap signup enforces provenance, schema, CSRF, password, and atomic auto-disable', async () => {
+  const f = await bootstrapFixture();
+  try {
+    // 0-account precondition: signup.enabled === true and bootstrap writer has NOT been opened yet
+    const initial = await f.bootstrap();
+    assert.deepEqual(initial.payload.signup, { enabled: true });
+    assert.equal(f.stats().writerOpens, 0);
+
+    // Bad provenance fails closed (403)
+    for (const headers of [
+      { origin: 'https://evil.synthetic.test' },
+      { host: 'evil.synthetic.test' },
+      { 'sec-fetch-site': 'cross-site' },
+      { 'sec-fetch-dest': 'document' },
+      { 'x-opengranter-management': '0' },
+    ]) {
+      const bad = await f.request(
+        '/management/auth/signup',
+        'POST',
+        initial.cookie,
+        {
+          account: 'owner.one',
+          password: 'synthetic first owner password',
+          bootstrapToken: f.bootstrapToken,
+          csrf: initial.payload.csrf,
+        },
+        headers,
+      );
+      assert.equal(bad.status, 403);
+    }
+
+    // Extra JSON fields fail closed (403) and consume control cookie
+    const extraField = await f.request('/management/auth/signup', 'POST', initial.cookie, {
+      account: 'owner.one',
+      password: 'synthetic first owner password',
+      bootstrapToken: f.bootstrapToken,
+      csrf: initial.payload.csrf,
+      role: 'admin',
+    });
+    assert.equal(extraField.status, 403);
+
+    // Reusing consumed control cookie fails closed (401)
+    const replay = await f.request('/management/auth/signup', 'POST', initial.cookie, {
+      account: 'owner.one',
+      password: 'synthetic first owner password',
+      bootstrapToken: f.bootstrapToken,
+      csrf: initial.payload.csrf,
+    });
+    assert.equal(replay.status, 401);
+
+    // Wrong CSRF fails closed (403)
+    const cWrongCsrf = await f.bootstrap();
+    const wrongCsrf = await f.request('/management/auth/signup', 'POST', cWrongCsrf.cookie, {
+      account: 'owner.one',
+      password: 'synthetic first owner password',
+      bootstrapToken: f.bootstrapToken,
+      csrf: 'wrong-csrf-token',
+    });
+    assert.equal(wrongCsrf.status, 403);
+
+    // Weak/short password fails closed (400) without opening writer
+    const cShortPw = await f.bootstrap();
+    const shortPw = await f.request('/management/auth/signup', 'POST', cShortPw.cookie, {
+      account: 'owner.one',
+      password: 'too-short',
+      bootstrapToken: f.bootstrapToken,
+      csrf: cShortPw.payload.csrf,
+    });
+    assert.equal(shortPw.status, 400);
+    assert.equal(f.stats().writerOpens, 0);
+
+    // Wrong bootstrap token fails closed (401) without opening writer or leaking secret
+    const cBadToken = await f.bootstrap();
+    const badTokenValue = 'wrong-synthetic-bootstrap-token-value-123456';
+    const badToken = await f.request('/management/auth/signup', 'POST', cBadToken.cookie, {
+      account: 'owner.one',
+      password: 'synthetic first owner password',
+      bootstrapToken: badTokenValue,
+      csrf: cBadToken.payload.csrf,
+    });
+    assert.equal(badToken.status, 401);
+    assert.doesNotMatch(await badToken.text(), new RegExp(badTokenValue, 'u'));
+    assert.equal(f.stats().writerOpens, 0);
+
+    // Atomic 0-account first-owner signup succeeds (201), clears control cookie, closes writer, and auto-disables
+    const cValid = await f.bootstrap();
+    const ownerPassword = 'synthetic first owner secret password';
+    const created = await f.request('/management/auth/signup', 'POST', cValid.cookie, {
+      account: 'owner.one',
+      password: ownerPassword,
+      bootstrapToken: f.bootstrapToken,
+      csrf: cValid.payload.csrf,
+    });
+    assert.equal(created.status, 201);
+    assert.match(created.headers.get('set-cookie') ?? '', /Max-Age=0/u);
+    assert.deepEqual(await created.json(), { enrolled: true, principalId: 'human:owner.one' });
+    assert.equal(f.stats().writerOpens, 1);
+    assert.equal(f.stats().writerCloses, 1);
+
+    // Signup immediately disabled on next bootstrap
+    const after = await f.bootstrap();
+    assert.deepEqual(after.payload.signup, { enabled: false });
+
+    // Second signup attempt fails closed (403) without ever opening writer again
+    const second = await f.request('/management/auth/signup', 'POST', after.cookie, {
+      account: 'owner.two',
+      password: 'another synthetic owner password',
+      bootstrapToken: f.bootstrapToken,
+      csrf: after.payload.csrf,
+    });
+    assert.equal(second.status, 403);
+    assert.equal(f.stats().writerOpens, 1);
+
+    // Owner immediately signs in via Standard login -> /me -> /models -> logout
+    const cLogin = await f.bootstrap();
+    const loggedIn = await f.request('/management/auth/login', 'POST', cLogin.cookie, {
+      account: 'owner.one',
+      password: ownerPassword,
+      csrf: cLogin.payload.csrf,
+    });
+    assert.equal(loggedIn.status, 200);
+    const sessionCookie = loggedIn.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const sessionBody = (await loggedIn.json()) as { principalId: string; csrf: string };
+    assert.equal(sessionBody.principalId, 'human:owner.one');
+    assert.deepEqual(await (await f.request('/management/v1/me', 'GET', sessionCookie)).json(), {
+      principalId: 'human:owner.one',
+    });
+    assert.deepEqual(
+      await (await f.request('/management/v1/models', 'GET', sessionCookie)).json(),
+      { object: 'list', data: [] },
+    );
+    assert.equal(
+      (
+        await f.request('/management/auth/logout', 'POST', sessionCookie, {
+          csrf: sessionBody.csrf,
+        })
+      ).status,
+      200,
+    );
+
+    // Zero secret leakage in audit table
+    const audit = await f.db.query('SELECT * FROM management_auth_audit');
+    assert.doesNotMatch(
+      JSON.stringify(audit.rows),
+      new RegExp(`${f.bootstrapToken}|${badTokenValue}|${ownerPassword}|scrypt`, 'u'),
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('bootstrap gate auto-closes permanently when credentials already exist or after 5 invalid token attempts', async () => {
+  // Pre-existing account closes gate immediately on first bootstrap
+  const existing = await bootstrapFixture({ preEnroll: true });
+  try {
+    const boot = await existing.bootstrap();
+    assert.deepEqual(boot.payload.signup, { enabled: false });
+    const denied = await existing.request('/management/auth/signup', 'POST', boot.cookie, {
+      account: 'owner.second',
+      password: 'synthetic second owner password',
+      bootstrapToken: existing.bootstrapToken,
+      csrf: boot.payload.csrf,
+    });
+    assert.equal(denied.status, 403);
+    assert.equal(existing.stats().writerOpens, 0);
+  } finally {
+    await existing.db.close();
+  }
+
+  // 5 invalid bootstrapToken attempts permanently lock the gate and audit throttled/denied
+  const locked = await bootstrapFixture();
+  try {
+    for (let i = 0; i < 4; i++) {
+      const c = await locked.bootstrap();
+      assert.equal(c.payload.signup.enabled, true);
+      const res = await locked.request('/management/auth/signup', 'POST', c.cookie, {
+        account: 'owner.one',
+        password: 'synthetic first owner password',
+        bootstrapToken: 'invalid-synthetic-token-00000000000000000',
+        csrf: c.payload.csrf,
+      });
+      assert.equal(res.status, 401);
+    }
+    const c5 = await locked.bootstrap();
+    const res5 = await locked.request('/management/auth/signup', 'POST', c5.cookie, {
+      account: 'owner.one',
+      password: 'synthetic first owner password',
+      bootstrapToken: 'invalid-synthetic-token-00000000000000000',
+      csrf: c5.payload.csrf,
+    });
+    assert.equal(res5.status, 429);
+
+    // Gate is now permanently closed even for the valid token
+    const cAfter = await locked.bootstrap();
+    assert.deepEqual(cAfter.payload.signup, { enabled: false });
+    const resAfter = await locked.request('/management/auth/signup', 'POST', cAfter.cookie, {
+      account: 'owner.one',
+      password: 'synthetic first owner password',
+      bootstrapToken: locked.bootstrapToken,
+      csrf: cAfter.payload.csrf,
+    });
+    assert.equal(resAfter.status, 403);
+    assert.equal(locked.stats().writerOpens, 0);
+
+    const outcomes = await locked.db.query<{ outcome: string }>(
+      "SELECT outcome FROM management_auth_audit WHERE operation='enroll' ORDER BY event_id ASC",
+    );
+    assert.ok(outcomes.rows.some((r) => r.outcome === 'throttled'));
+    assert.ok(outcomes.rows.filter((r) => r.outcome === 'denied').length >= 5);
+  } finally {
+    await locked.db.close();
+  }
+});
+
+test('concurrent signup race enrolls at most one owner and synchronous_commit=off fails closed', async () => {
+  const asyncFixture = await bootstrapFixture();
+  try {
+    const c = await asyncFixture.bootstrap();
+    await asyncFixture.db.exec('SET synchronous_commit=off');
+    const res = await asyncFixture.request('/management/auth/signup', 'POST', c.cookie, {
+      account: 'owner.async',
+      password: 'synthetic async owner password',
+      bootstrapToken: asyncFixture.bootstrapToken,
+      csrf: c.payload.csrf,
+    });
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.has('set-cookie'), false);
+    assert.equal(
+      (await asyncFixture.db.query('SELECT * FROM management_credentials')).rows.length,
+      0,
+    );
+    assert.equal((await asyncFixture.db.query('SELECT * FROM iam_principals')).rows.length, 0);
+  } finally {
+    await asyncFixture.db.close();
+  }
+
+  const raceFixture = await bootstrapFixture();
+  try {
+    const [c1, c2] = await Promise.all([raceFixture.bootstrap(), raceFixture.bootstrap()]);
+    const [r1, r2] = await Promise.all([
+      raceFixture.request('/management/auth/signup', 'POST', c1.cookie, {
+        account: 'owner.race1',
+        password: 'synthetic race owner password 1',
+        bootstrapToken: raceFixture.bootstrapToken,
+        csrf: c1.payload.csrf,
+      }),
+      raceFixture.request('/management/auth/signup', 'POST', c2.cookie, {
+        account: 'owner.race2',
+        password: 'synthetic race owner password 2',
+        bootstrapToken: raceFixture.bootstrapToken,
+        csrf: c2.payload.csrf,
+      }),
+    ]);
+    assert.deepEqual(
+      [r1.status, r2.status].sort((a, b) => a - b),
+      [201, 403],
+    );
+    assert.equal(
+      (await raceFixture.db.query('SELECT * FROM management_credentials')).rows.length,
+      1,
+    );
+    assert.deepEqual((await raceFixture.bootstrap()).payload.signup, { enabled: false });
+  } finally {
+    await raceFixture.db.close();
   }
 });

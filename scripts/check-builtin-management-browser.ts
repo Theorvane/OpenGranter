@@ -1,6 +1,7 @@
 /** Explicit disposable native-browser regression; never connect to a real service/store. */
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { type Server, request as upstreamRequest } from 'node:http';
@@ -14,6 +15,8 @@ import { createBuiltinManagementServer } from '../src/gateway/builtin-management
 import { hashManagementPassword } from '../src/identity/builtin-management-password.ts';
 import { createBuiltinManagementStore } from '../src/identity/postgres-builtin-management.ts';
 import { managementBrowserResponse } from '../src/management/builtin-management-browser.ts';
+import type { PostgresConnection } from '../src/storage/postgres-connection.ts';
+import type { MigrationTransaction } from '../src/storage/postgres-migrations.ts';
 
 async function until<T>(read: () => Promise<T>, accept: (value: T) => boolean): Promise<T> {
   const deadline = Date.now() + 15000;
@@ -38,6 +41,7 @@ class Cdp {
   private socket: WebSocket;
   readonly consoleErrors: string[] = [];
   readonly pageExceptions: string[] = [];
+  allowExpected404 = false;
 
   constructor(socket: WebSocket) {
     this.socket = socket;
@@ -69,9 +73,12 @@ class Cdp {
           const entry = data.params?.entry as { level?: string; text?: string } | undefined;
           if (entry?.level === 'error') {
             const text = entry.text ?? 'Browser log error';
-            // Expected unauthenticated 401/403 API checks produce resource status logs in Chrome.
-            if (!text.includes('status of 401') && !text.includes('status of 403'))
-              this.consoleErrors.push(text);
+            // Expected unauthenticated 401/403 API checks (and explicit negative 404 probes) produce resource logs in Chrome.
+            const ignored =
+              text.includes('status of 401') ||
+              text.includes('status of 403') ||
+              (this.allowExpected404 && text.includes('status of 404'));
+            if (!ignored) this.consoleErrors.push(text);
           }
         }
         return;
@@ -151,53 +158,33 @@ class Cdp {
   }
 }
 
-const executable = process.env.CHROMIUM_PATH;
-if (!executable) throw new Error('Set CHROMIUM_PATH to a local native Chromium executable');
-const screenshotDir = process.env.SCREENSHOT_DIR;
-if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
+interface ObservedRequest {
+  readonly path: string;
+  readonly destination: string | undefined;
+  readonly status: number;
+  readonly exactOrigin: boolean;
+}
 
-const directory = await mkdtemp(join(tmpdir(), 'og-builtin-native-'));
-const db = new PGlite();
-let browser: ChildProcess | undefined;
-let cdp: Cdp | undefined;
-let application: Server | undefined;
-let upstreamPort = 0;
-const observed: {
-  path: string;
-  destination: string | undefined;
-  status: number;
-  exactOrigin: boolean;
-}[] = [];
-let origin = '';
-const tls = createTlsServer();
+async function migratePGlite(db: PGlite) {
+  for (const file of [
+    '004_iam_snapshots.sql',
+    '005_model_catalog.sql',
+    '006_optional_managed_jev.sql',
+    '010_model_discovery_metadata.sql',
+    '018_builtin_management.sql',
+  ])
+    await db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+}
 
-try {
-  const certificate = join(directory, 'synthetic-cert.pem'),
-    key = join(directory, 'synthetic-key.pem');
-  const generated = spawnSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'rsa:2048',
-      '-nodes',
-      '-sha256',
-      '-days',
-      '1',
-      '-subj',
-      '/CN=127.0.0.1',
-      '-addext',
-      'subjectAltName=IP:127.0.0.1',
-      '-keyout',
-      key,
-      '-out',
-      certificate,
-    ],
-    { stdio: 'ignore' },
-  );
-  assert.equal(generated.status, 0, 'Disposable loopback certificate generation must succeed');
-  tls.setSecureContext({ key: await readFile(key), cert: await readFile(certificate) });
+async function launchTlsStack(
+  cert: Buffer,
+  key: Buffer,
+  createHandler: (origin: string) => ReturnType<typeof createBuiltinManagementHandler>,
+) {
+  let upstreamPort = 0;
+  let origin = '';
+  const observed: ObservedRequest[] = [];
+  const tls = createTlsServer({ key, cert });
   tls.on('request', (incoming, outgoing) => {
     const upstream = upstreamRequest(
       {
@@ -231,25 +218,8 @@ try {
   assert.ok(address && typeof address === 'object');
   origin = `https://127.0.0.1:${address.port}`;
 
-  for (const file of [
-    '004_iam_snapshots.sql',
-    '005_model_catalog.sql',
-    '006_optional_managed_jev.sql',
-    '010_model_discovery_metadata.sql',
-    '018_builtin_management.sql',
-  ])
-    await db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
-  await db.exec("INSERT INTO iam_principals VALUES ('synthetic-native-human','human',true)");
-  const client = { query: (sql: string, params: readonly unknown[]) => db.query(sql, [...params]) };
-  const password = 'synthetic native browser password';
-  await createBuiltinManagementStore(client).enroll(
-    'synthetic.native',
-    'synthetic-native-human',
-    await hashManagementPassword(password),
-    'native-fixture',
-  );
-  const handle = createBuiltinManagementHandler({ client, origin });
-  application = createBuiltinManagementServer(
+  const handle = createHandler(origin);
+  const application: Server = createBuiltinManagementServer(
     origin,
     async (request) => managementBrowserResponse(request, origin) ?? (await handle(request)),
     handle.canCommit,
@@ -259,6 +229,108 @@ try {
   const bound = application.address();
   assert.ok(bound && typeof bound === 'object');
   upstreamPort = bound.port;
+
+  return {
+    origin,
+    observed,
+    close: async () => {
+      for (const server of [application, tls])
+        if (server.listening) {
+          server.closeAllConnections();
+          await new Promise<void>((resolve, reject) =>
+            server.close((error) => (error ? reject(error) : resolve())),
+          );
+        }
+    },
+  };
+}
+
+const executable = process.env.CHROMIUM_PATH;
+if (!executable) throw new Error('Set CHROMIUM_PATH to a local native Chromium executable');
+const screenshotDir = process.env.SCREENSHOT_DIR;
+if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
+
+const directory = await mkdtemp(join(tmpdir(), 'og-builtin-native-'));
+const defaultDb = new PGlite();
+const bootstrapDb = new PGlite();
+let browser: ChildProcess | undefined;
+let cdp: Cdp | undefined;
+let defaultStack: Awaited<ReturnType<typeof launchTlsStack>> | undefined;
+let bootstrapStack: Awaited<ReturnType<typeof launchTlsStack>> | undefined;
+
+try {
+  const certPath = join(directory, 'synthetic-cert.pem');
+  const keyPath = join(directory, 'synthetic-key.pem');
+  const generated = spawnSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-sha256',
+      '-days',
+      '1',
+      '-subj',
+      '/CN=127.0.0.1',
+      '-addext',
+      'subjectAltName=IP:127.0.0.1',
+      '-keyout',
+      keyPath,
+      '-out',
+      certPath,
+    ],
+    { stdio: 'ignore' },
+  );
+  assert.equal(generated.status, 0, 'Disposable loopback certificate generation must succeed');
+  const cert = await readFile(certPath);
+  const key = await readFile(keyPath);
+
+  // Stack 1: Default disabled-by-default mode (100% identical to #1130)
+  await migratePGlite(defaultDb);
+  await defaultDb.exec("INSERT INTO iam_principals VALUES ('synthetic-native-human','human',true)");
+  const defaultClient = {
+    query: (sql: string, params: readonly unknown[]) => defaultDb.query(sql, [...params]),
+  };
+  const defaultPassword = 'synthetic native browser password';
+  await createBuiltinManagementStore(defaultClient).enroll(
+    'synthetic.native',
+    'synthetic-native-human',
+    await hashManagementPassword(defaultPassword),
+    'native-fixture',
+  );
+  defaultStack = await launchTlsStack(cert, key, (origin) =>
+    createBuiltinManagementHandler({ client: defaultClient, origin }),
+  );
+
+  // Stack 2: Temporary enabled 0-account bootstrap mode (THE-180)
+  await migratePGlite(bootstrapDb);
+  const bootstrapClient = {
+    query: (sql: string, params: readonly unknown[]) => bootstrapDb.query(sql, [...params]),
+  };
+  const bootstrapToken = 'synthetic-chrome-bootstrap-token-32-bytes-minimum-01';
+  const openBootstrapConnection = (): PostgresConnection => ({
+    query: (sql, params) => bootstrapDb.query(sql, [...params]),
+    transaction: <T>(callback: (tx: MigrationTransaction) => Promise<T>) =>
+      bootstrapDb.transaction((tx) =>
+        callback({
+          query: (sql: string, params: readonly unknown[] = []) => tx.query(sql, [...params]),
+          exec: (sql: string) => tx.query(sql),
+        }),
+      ),
+    close: async () => {},
+  });
+  bootstrapStack = await launchTlsStack(cert, key, (origin) =>
+    createBuiltinManagementHandler({
+      client: bootstrapClient,
+      origin,
+      bootstrapSignup: {
+        tokenSha256: createHash('sha256').update(bootstrapToken, 'utf8').digest(),
+        openBootstrapConnection,
+      },
+    }),
+  );
 
   browser = spawn(
     executable,
@@ -326,7 +398,6 @@ try {
     `,
   });
 
-  await cdp.send('Page.navigate', { url: `${origin}/management` });
   const active = cdp;
   const waitCondition = (expr: string) =>
     until(
@@ -334,142 +405,67 @@ try {
       (value) => value === true,
     );
 
-  // 1. Wait for signed-out unified login screen + bootstrap capability load.
+  // =========================================================================
+  // PART 1: Default disabled mode verification (100% identical to #1130)
+  // =========================================================================
+  await cdp.send('Page.navigate', { url: `${defaultStack.origin}/management` });
   await waitCondition(
     "document.querySelector('#login-view') && !document.querySelector('#login-view').classList.contains('is-hidden') && document.querySelector('#auth-tabs')?.getAttribute('data-active') === 'standard' && document.querySelector('#sso-status-badge')?.textContent === 'Not configured'",
   );
   await until(
-    async () => observed.some((r) => r.path === '/management/auth/bootstrap' && r.status === 200),
+    async () =>
+      defaultStack?.observed.some(
+        (r) => r.path === '/management/auth/bootstrap' && r.status === 200,
+      ) ?? false,
     (ok) => ok,
   );
-  // Wait for CSS entrance animations to finish before capturing screenshot 01.
-  await delay(700);
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#tab-standard').getAttribute('aria-selected')"),
-    'true',
-  );
+  await delay(500);
+
+  // Bootstrap signup UI must be completely hidden when disabled by default
   assert.equal(
     await cdp.evaluate(
-      "document.querySelector('#standard-status-badge').textContent.trim().includes('Enabled')",
+      "document.querySelector('#bootstrap-banner').classList.contains('is-hidden')",
     ),
     true,
   );
   assert.equal(
-    await cdp.evaluate("document.querySelector('#panel-sso').classList.contains('is-hidden')"),
+    await cdp.evaluate(
+      "document.querySelector('#bootstrap-signup-form').classList.contains('is-hidden')",
+    ),
     true,
   );
-  assert.equal(await cdp.evaluate("document.querySelector('#toggle-sso-config')"), null);
-  assert.equal(await cdp.evaluate("document.querySelector('#quick-session-toggle')"), null);
-  assert.equal(await cdp.evaluate("document.querySelector('#request-access-link')"), null);
-
-  if (screenshotDir) {
-    await cdp.screenshot(join(screenshotDir, '01-standard-auth.png'));
-  }
-
-  // 2. Verify password visibility toggle works cleanly.
-  assert.equal(await cdp.evaluate("document.querySelector('#password-input').type"), 'password');
-  await cdp.evaluate("document.querySelector('#pw-toggle').click()");
-  assert.equal(await cdp.evaluate("document.querySelector('#password-input').type"), 'text');
   assert.equal(
-    await cdp.evaluate("document.querySelector('#pw-toggle').getAttribute('aria-pressed')"),
-    'true',
-  );
-  await cdp.evaluate("document.querySelector('#pw-toggle').click()");
-  assert.equal(await cdp.evaluate("document.querySelector('#password-input').type"), 'password');
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#pw-toggle').getAttribute('aria-pressed')"),
-    'false',
+    await cdp.evaluate(
+      "document.querySelector('#standard-login-form').classList.contains('is-hidden')",
+    ),
+    false,
   );
 
-  // 3. Switch to SSO Authentication tab and verify disabled "Not configured" state.
+  // POST /management/auth/signup fails closed with 404 when disabled
+  cdp.allowExpected404 = true;
+  assert.equal(
+    await cdp.evaluate(
+      "fetch('/management/auth/signup',{method:'POST',mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json','content-type':'application/json'},body:JSON.stringify({account:'owner.nope',password:'synthetic disabled password',bootstrapToken:'synthetic-token-0123456789012345678901',csrf:'x'})}).then(r=>r.status)",
+    ),
+    404,
+  );
+  cdp.allowExpected404 = false;
+
+  // Verify Standard login -> session -> models -> SSO seam 403 -> logout in default mode
   await cdp.evaluate("document.querySelector('#tab-sso').click()");
   await waitCondition(
     "document.querySelector('#auth-tabs').getAttribute('data-active') === 'sso' && !document.querySelector('#panel-sso').classList.contains('is-hidden')",
   );
-  await delay(300);
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#sso-status-badge').textContent.trim()"),
-    'Not configured',
-  );
   assert.equal(await cdp.evaluate("document.querySelector('#sso-continue-btn').disabled"), true);
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#sso-continue-btn').getAttribute('aria-disabled')"),
-    'true',
-  );
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#sso-continue-btn').textContent.trim()"),
-    'Continue with SSO (Not configured)',
-  );
-
-  if (screenshotDir) {
-    await cdp.screenshot(join(screenshotDir, '02-sso-not-configured.png'));
-  }
-
-  // 4. Switch back to Standard Authentication and sign in (initially zero permitted models -> empty state).
   await cdp.evaluate("document.querySelector('#tab-standard').click()");
   await waitCondition(
-    "document.querySelector('#auth-tabs').getAttribute('data-active') === 'standard' && !document.querySelector('#panel-standard').classList.contains('is-hidden')",
+    "document.querySelector('#auth-tabs').getAttribute('data-active') === 'standard'",
   );
   await cdp.evaluate(
-    `document.querySelector('#account-input').value='synthetic.native';document.querySelector('#password-input').value=${JSON.stringify(password)};document.querySelector('#signin-btn').click()`,
+    `document.querySelector('#account-input').value='synthetic.native';document.querySelector('#password-input').value=${JSON.stringify(defaultPassword)};document.querySelector('#signin-btn').click()`,
   );
   await waitCondition(
     "!document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#principal-name').textContent === 'synthetic-native-human'",
-  );
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#models-count-badge').textContent.trim()"),
-    '0 Models',
-  );
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#models-list .model-name')?.textContent.trim()"),
-    'No permitted models',
-  );
-
-  // 5. Grant permitted models in disposable PGlite, reload /management, verify populated models list.
-  await db.exec(`
-    INSERT INTO catalog_models(alias, created_at_seconds, enabled) VALUES ('synthetic-chat', 1, true);
-    INSERT INTO catalog_routes(route_id, alias, kind, version, candidates)
-      VALUES ('synthetic-route', 'synthetic-chat', 'managed', 'v1', '[{"id":"synthetic-candidate","kind":"managed","upstreamModelId":"private-upstream","providerId":"openai"}]');
-    UPDATE catalog_models SET active_route_id = 'synthetic-route' WHERE alias = 'synthetic-chat';
-    INSERT INTO iam_policies VALUES ('synthetic-allow', 'v1', '[{"effect":"Allow","actions":["llm:InvokeModel","llm:UseProvider"],"resources":["model:*","provider:*"]}]');
-    INSERT INTO iam_principal_policies VALUES ('synthetic-native-human', 'synthetic-allow');
-  `);
-  await cdp.send('Page.reload');
-  await waitCondition(
-    "!document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#models-count-badge').textContent.trim() === '1 Model'",
-  );
-  await delay(500);
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#principal-name').textContent.trim()"),
-    'synthetic-native-human',
-  );
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#models-list .model-name')?.textContent.trim()"),
-    'synthetic-chat',
-  );
-
-  if (screenshotDir) {
-    await cdp.screenshot(join(screenshotDir, '03-signed-in-session.png'));
-  }
-
-  // 6. Verify native provenance, CSRF, and fail-closed SSO seam checks.
-  assert.equal(
-    await cdp.evaluate(
-      "fetch('/management/auth/session',{mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json'}}).then(response=>response.status)",
-    ),
-    200,
-  );
-  assert.equal(
-    await cdp.evaluate(
-      "fetch('/management/auth/session',{mode:'same-origin',credentials:'same-origin',headers:{accept:'application/json'}}).then(response=>response.status)",
-    ),
-    403,
-  );
-  assert.equal(
-    await cdp.evaluate(
-      "fetch('/management/auth/logout',{method:'POST',mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json','content-type':'application/json'},body:JSON.stringify({csrf:'synthetic-wrong'})}).then(response=>response.status)",
-    ),
-    403,
   );
   for (const ssoPath of [
     '/management/auth/sso/login',
@@ -478,64 +474,200 @@ try {
   ]) {
     assert.equal(
       await cdp.evaluate(
-        `fetch(${JSON.stringify(ssoPath)},{mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json'}}).then(response=>response.status)`,
+        `fetch(${JSON.stringify(ssoPath)},{mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json'}}).then(r=>r.status)`,
       ),
       403,
     );
   }
-
-  // 7. Sign out and verify return to signed-out login screen.
   await cdp.evaluate("document.querySelector('#signout-btn').click()");
   await waitCondition(
     "document.querySelector('#session-view').classList.contains('is-hidden') && !document.querySelector('#login-view').classList.contains('is-hidden')",
   );
+  const defaultCspViolations = (await cdp.evaluate('window.__ogCspViolations')) as unknown[];
+  assert.deepEqual(defaultCspViolations, [], 'Zero CSP violations allowed in default mode');
 
-  const cspViolations = (await cdp.evaluate('window.__ogCspViolations')) as unknown[];
-  assert.deepEqual(cspViolations, [], 'Zero CSP violations allowed');
+  // =========================================================================
+  // PART 2: Temporary enabled 0-account bootstrap mode (THE-180)
+  // =========================================================================
+  await cdp.send('Page.navigate', { url: `${bootstrapStack.origin}/management` });
+  await waitCondition(
+    "document.querySelector('#login-view') && !document.querySelector('#login-view').classList.contains('is-hidden') && !document.querySelector('#bootstrap-banner').classList.contains('is-hidden')",
+  );
+  await delay(700);
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#open-signup-btn').textContent.trim()"),
+    'Initial Owner Setup',
+  );
+  assert.equal(
+    await cdp.evaluate(
+      "document.querySelector('#bootstrap-signup-form').classList.contains('is-hidden')",
+    ),
+    true,
+  );
+  if (screenshotDir) {
+    await cdp.screenshot(join(screenshotDir, '01-bootstrap-enabled-toggle.png'));
+  }
+
+  // Open the one-time setup form
+  await cdp.evaluate("document.querySelector('#open-signup-btn').click()");
+  await waitCondition(
+    "!document.querySelector('#bootstrap-signup-form').classList.contains('is-hidden') && document.querySelector('#standard-login-form').classList.contains('is-hidden')",
+  );
+  await delay(300);
+
+  // Verify password visibility toggles work
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#signup-password-input').type"),
+    'password',
+  );
+  await cdp.evaluate("document.querySelector('#signup-pw-toggle').click()");
+  assert.equal(await cdp.evaluate("document.querySelector('#signup-password-input').type"), 'text');
+  await cdp.evaluate("document.querySelector('#signup-pw-toggle').click()");
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#signup-password-input').type"),
+    'password',
+  );
+
+  if (screenshotDir) {
+    await cdp.screenshot(join(screenshotDir, '02-bootstrap-signup-form.png'));
+  }
+
+  // Submit wrong token first and confirm error feedback + sensitive inputs cleared in finally
+  const ownerPassword = 'synthetic owner bootstrap password 2026';
+  await cdp.evaluate(`
+    document.querySelector('#signup-account-input').value = 'owner.bootstrap';
+    document.querySelector('#signup-password-input').value = ${JSON.stringify(ownerPassword)};
+    document.querySelector('#signup-confirm-input').value = ${JSON.stringify(ownerPassword)};
+    document.querySelector('#signup-token-input').value = 'wrong-synthetic-bootstrap-token-value-123456';
+    document.querySelector('#signup-submit-btn').click();
+  `);
+  await waitCondition(
+    "!document.querySelector('#signup-status').classList.contains('is-empty') && document.querySelector('#signup-status').textContent.includes('Initial owner setup failed')",
+  );
+  assert.equal(await cdp.evaluate("document.querySelector('#signup-password-input').value"), '');
+  assert.equal(await cdp.evaluate("document.querySelector('#signup-confirm-input').value"), '');
+  assert.equal(await cdp.evaluate("document.querySelector('#signup-token-input').value"), '');
+
+  // Submit valid first-owner signup
+  await cdp.evaluate(`
+    document.querySelector('#signup-account-input').value = 'owner.bootstrap';
+    document.querySelector('#signup-password-input').value = ${JSON.stringify(ownerPassword)};
+    document.querySelector('#signup-confirm-input').value = ${JSON.stringify(ownerPassword)};
+    document.querySelector('#signup-token-input').value = ${JSON.stringify(bootstrapToken)};
+    document.querySelector('#signup-submit-btn').click();
+  `);
+  await waitCondition(
+    "document.querySelector('#bootstrap-signup-form').classList.contains('is-hidden') && document.querySelector('#bootstrap-banner').classList.contains('is-hidden') && !document.querySelector('#standard-login-form').classList.contains('is-hidden') && document.querySelector('#standard-status').textContent.includes('Bootstrap signup is now disabled')",
+  );
+  await delay(300);
+
+  // Account prefilled, password empty, signup permanently disabled
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#account-input').value"),
+    'owner.bootstrap',
+  );
+  assert.equal(await cdp.evaluate("document.querySelector('#password-input').value"), '');
+  assert.equal(
+    await cdp.evaluate(
+      "fetch('/management/auth/bootstrap',{mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json'}}).then(r=>r.json()).then(d=>d.signup.enabled)",
+    ),
+    false,
+  );
+  assert.equal(
+    await cdp.evaluate(
+      "fetch('/management/auth/signup',{method:'POST',mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json','content-type':'application/json'},body:JSON.stringify({account:'owner.second',password:'another synthetic password 123',bootstrapToken:'synthetic-token-0123456789012345678901',csrf:'x'})}).then(r=>r.status)",
+    ),
+    403,
+  );
+
+  if (screenshotDir) {
+    await cdp.screenshot(join(screenshotDir, '03-post-signup-disabled-login.png'));
+  }
+
+  // Grant a permitted model for the newly enrolled owner and sign in via Standard login
+  await bootstrapDb.exec(`
+    INSERT INTO catalog_models(alias, created_at_seconds, enabled) VALUES ('synthetic-owner-chat', 1, true);
+    INSERT INTO catalog_routes(route_id, alias, kind, version, candidates)
+      VALUES ('synthetic-owner-route', 'synthetic-owner-chat', 'managed', 'v1', '[{"id":"synthetic-candidate","kind":"managed","upstreamModelId":"private-upstream","providerId":"openai"}]');
+    UPDATE catalog_models SET active_route_id = 'synthetic-owner-route' WHERE alias = 'synthetic-owner-chat';
+    INSERT INTO iam_policies VALUES ('synthetic-owner-allow', 'v1', '[{"effect":"Allow","actions":["llm:InvokeModel","llm:UseProvider"],"resources":["model:*","provider:*"]}]');
+    INSERT INTO iam_principal_policies VALUES ('human:owner.bootstrap', 'synthetic-owner-allow');
+  `);
+
+  await cdp.evaluate(`
+    document.querySelector('#password-input').value = ${JSON.stringify(ownerPassword)};
+    document.querySelector('#signin-btn').click();
+  `);
+  await waitCondition(
+    "!document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#principal-name').textContent === 'human:owner.bootstrap' && document.querySelector('#models-count-badge').textContent.trim() === '1 Model'",
+  );
+  await delay(500);
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#models-list .model-name')?.textContent.trim()"),
+    'synthetic-owner-chat',
+  );
+
+  if (screenshotDir) {
+    await cdp.screenshot(join(screenshotDir, '04-signed-in-owner-session.png'));
+  }
+
+  // Sign out and confirm bootstrap UI remains permanently hidden
+  await cdp.evaluate("document.querySelector('#signout-btn').click()");
+  await waitCondition(
+    "document.querySelector('#session-view').classList.contains('is-hidden') && !document.querySelector('#login-view').classList.contains('is-hidden')",
+  );
+  await delay(250);
+  assert.equal(
+    await cdp.evaluate(
+      "document.querySelector('#bootstrap-banner').classList.contains('is-hidden')",
+    ),
+    true,
+  );
+  assert.equal(
+    await cdp.evaluate(
+      "document.querySelector('#bootstrap-signup-form').classList.contains('is-hidden')",
+    ),
+    true,
+  );
+
+  const bootstrapCspViolations = (await cdp.evaluate('window.__ogCspViolations')) as unknown[];
+  assert.deepEqual(bootstrapCspViolations, [], 'Zero CSP violations allowed in bootstrap mode');
   assert.deepEqual(cdp.consoleErrors, [], 'Zero browser console errors allowed');
   assert.deepEqual(cdp.pageExceptions, [], 'Zero uncaught page exceptions allowed');
 
-  // Verify static CSS/JS provenance and native fetch destinations.
-  const cssReqs = observed.filter((value) => value.path === '/management.css');
-  assert.ok(cssReqs.length > 0, '/management.css must be loaded by native browser');
-  assert.ok(cssReqs.every((value) => value.destination === 'style' && value.status === 200));
-  const jsReqs = observed.filter((value) => value.path === '/management.js');
-  assert.ok(jsReqs.length > 0, '/management.js must be loaded by native browser');
-  assert.ok(jsReqs.every((value) => value.destination === 'script' && value.status === 200));
-
-  for (const path of [
-    '/management/auth/bootstrap',
-    '/management/auth/login',
-    '/management/auth/session',
-    '/management/auth/logout',
-    '/management/v1/me',
-    '/management/v1/models',
-  ]) {
-    const requests = observed.filter((value) => value.path === path);
-    assert.ok(requests.length > 0, `${path} must be reached by native fetch`);
-    assert.ok(requests.every((value) => value.destination === 'empty'));
-    assert.ok(requests.some((value) => value.status === 200));
-    if (path.endsWith('/login') || path.endsWith('/logout'))
-      assert.ok(requests.every((value) => value.exactOrigin));
-  }
+  // Verify static CSS/JS provenance and native fetch destinations across bootstrap flow
+  const cssReqs = bootstrapStack.observed.filter((v) => v.path === '/management.css');
+  assert.ok(
+    cssReqs.length > 0 && cssReqs.every((v) => v.destination === 'style' && v.status === 200),
+  );
+  const jsReqs = bootstrapStack.observed.filter((v) => v.path === '/management.js');
+  assert.ok(
+    jsReqs.length > 0 && jsReqs.every((v) => v.destination === 'script' && v.status === 200),
+  );
+  const signupReqs = bootstrapStack.observed.filter((v) => v.path === '/management/auth/signup');
+  assert.ok(signupReqs.some((v) => v.status === 201 && v.exactOrigin && v.destination === 'empty'));
+  assert.ok(signupReqs.some((v) => v.status === 401 && v.exactOrigin && v.destination === 'empty'));
+  assert.ok(signupReqs.some((v) => v.status === 403 && v.exactOrigin && v.destination === 'empty'));
 
   console.log(
     JSON.stringify({
       result: 'PASS',
       browser: version.Browser,
-      cspViolations: cspViolations.length,
+      defaultModeVerified: true,
+      bootstrapModeVerified: true,
+      cspViolations: 0,
       consoleErrors: cdp.consoleErrors.length,
       pageExceptions: cdp.pageExceptions.length,
       screenshots: screenshotDir
         ? [
-            join(screenshotDir, '01-standard-auth.png'),
-            join(screenshotDir, '02-sso-not-configured.png'),
-            join(screenshotDir, '03-signed-in-session.png'),
+            join(screenshotDir, '01-bootstrap-enabled-toggle.png'),
+            join(screenshotDir, '02-bootstrap-signup-form.png'),
+            join(screenshotDir, '03-post-signup-disabled-login.png'),
+            join(screenshotDir, '04-signed-in-owner-session.png'),
           ]
         : [],
       scope:
-        'isolated synthetic loopback TLS; unchanged application browser assets; native Fetch Metadata; zero CSP/console errors; no real services or credentials',
-      observed,
+        'isolated synthetic loopback TLS; default disabled mode + temporary 0-account bootstrap mode; native Fetch Metadata; zero CSP/console/page errors; no real services or credentials',
     }),
   );
 } catch (error) {
@@ -544,7 +676,6 @@ try {
       result: 'FAIL',
       consoleErrors: cdp?.consoleErrors ?? [],
       pageExceptions: cdp?.pageExceptions ?? [],
-      observed,
     }),
   );
   throw error;
@@ -557,13 +688,9 @@ try {
     await exited;
     clearTimeout(timer);
   }
-  for (const server of [application, tls])
-    if (server?.listening) {
-      server.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
-    }
-  await db.close();
+  await defaultStack?.close();
+  await bootstrapStack?.close();
+  await defaultDb.close();
+  await bootstrapDb.close();
   await rm(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }

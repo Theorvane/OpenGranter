@@ -8,12 +8,26 @@ const script = `(function () {
   const panelStandard = document.getElementById('panel-standard');
   const panelSso = document.getElementById('panel-sso');
 
+  const standardLoginForm = document.getElementById('standard-login-form');
   const standardStatusBadge = document.getElementById('standard-status-badge');
   const accountInput = document.getElementById('account-input');
   const passwordInput = document.getElementById('password-input');
   const pwToggle = document.getElementById('pw-toggle');
   const standardStatus = document.getElementById('standard-status');
   const signinBtn = document.getElementById('signin-btn');
+
+  const bootstrapBanner = document.getElementById('bootstrap-banner');
+  const openSignupBtn = document.getElementById('open-signup-btn');
+  const bootstrapSignupForm = document.getElementById('bootstrap-signup-form');
+  const signupAccountInput = document.getElementById('signup-account-input');
+  const signupPasswordInput = document.getElementById('signup-password-input');
+  const signupPwToggle = document.getElementById('signup-pw-toggle');
+  const signupConfirmInput = document.getElementById('signup-confirm-input');
+  const signupTokenInput = document.getElementById('signup-token-input');
+  const signupTokenToggle = document.getElementById('signup-token-toggle');
+  const signupStatus = document.getElementById('signup-status');
+  const signupSubmitBtn = document.getElementById('signup-submit-btn');
+  const signupBackBtn = document.getElementById('signup-back-btn');
 
   const ssoTabDot = document.getElementById('sso-tab-dot');
   const ssoStatusBadge = document.getElementById('sso-status-badge');
@@ -35,6 +49,10 @@ const script = `(function () {
   let csrf = '';
   let standardAvailable = true;
   let ssoAvailable = false;
+  let signupAvailable = false;
+  let signupViewOpen = false;
+  const accountPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+  const utf8Encoder = new TextEncoder();
 
   async function api(path, body) {
     return fetch(path, {
@@ -93,9 +111,26 @@ const script = `(function () {
     container.replaceChildren(badge, msg);
   }
 
+  function renderSuccessInto(container, message) {
+    container.classList.remove('is-empty', 'is-hidden');
+    const badge = document.createElement('span');
+    badge.className = 'badge badge-pass';
+    badge.appendChild(createCheckIcon());
+    badge.appendChild(document.createTextNode(' Ready'));
+    const msg = document.createElement('span');
+    msg.className = 'status-msg is-success';
+    msg.textContent = message;
+    container.replaceChildren(badge, msg);
+  }
+
   function clearStandardStatus() {
     standardStatus.classList.add('is-empty');
     standardStatus.replaceChildren();
+  }
+
+  function clearSignupStatus() {
+    signupStatus.classList.add('is-empty');
+    signupStatus.replaceChildren();
   }
 
   function clearSessionStatus() {
@@ -107,6 +142,51 @@ const script = `(function () {
     passwordInput.type = 'password';
     pwToggle.setAttribute('aria-pressed', 'false');
     pwToggle.setAttribute('aria-label', 'Show password');
+  }
+
+  function resetSignupSecretFields() {
+    signupPasswordInput.value = '';
+    signupConfirmInput.value = '';
+    signupTokenInput.value = '';
+    signupPasswordInput.type = 'password';
+    signupPwToggle.setAttribute('aria-pressed', 'false');
+    signupPwToggle.setAttribute('aria-label', 'Show password');
+    signupTokenInput.type = 'password';
+    signupTokenToggle.setAttribute('aria-pressed', 'false');
+    signupTokenToggle.setAttribute('aria-label', 'Show setup token');
+  }
+
+  function syncSignupVisibility() {
+    if (!signupAvailable) {
+      signupViewOpen = false;
+      resetSignupSecretFields();
+      clearSignupStatus();
+      bootstrapBanner.classList.add('is-hidden');
+      bootstrapSignupForm.classList.add('is-hidden');
+      standardLoginForm.classList.remove('is-hidden');
+      return;
+    }
+    bootstrapBanner.classList.toggle('is-hidden', signupViewOpen);
+    bootstrapSignupForm.classList.toggle('is-hidden', !signupViewOpen);
+    standardLoginForm.classList.toggle('is-hidden', signupViewOpen);
+  }
+
+  function openSignupView() {
+    if (!signupAvailable) return;
+    signupViewOpen = true;
+    clearStandardStatus();
+    clearSignupStatus();
+    passwordInput.value = '';
+    resetPasswordVisibility();
+    syncSignupVisibility();
+    signupAccountInput.focus();
+  }
+
+  function closeSignupView() {
+    signupViewOpen = false;
+    resetSignupSecretFields();
+    clearSignupStatus();
+    syncSignupVisibility();
   }
 
   function setActiveTab(tab) {
@@ -209,17 +289,29 @@ const script = `(function () {
     modelsList.replaceChildren(...rows);
   }
 
+  function applyCapabilities(payload) {
+    applyMethods(payload && payload.methods);
+    signupAvailable = Boolean(payload && payload.signup && payload.signup.enabled);
+    syncSignupVisibility();
+  }
+
   async function loadCapabilities() {
     try {
       const res = await api('/management/auth/bootstrap');
       if (!res.ok) {
-        applyMethods({ standard: { enabled: true }, sso: { enabled: false } });
+        applyCapabilities({
+          methods: { standard: { enabled: true }, sso: { enabled: false } },
+          signup: { enabled: false },
+        });
         return;
       }
       const payload = await res.json();
-      applyMethods(payload.methods);
+      applyCapabilities(payload);
     } catch {
-      applyMethods({ standard: { enabled: true }, sso: { enabled: false } });
+      applyCapabilities({
+        methods: { standard: { enabled: true }, sso: { enabled: false } },
+        signup: { enabled: false },
+      });
     }
   }
 
@@ -281,7 +373,30 @@ const script = `(function () {
     pwToggle.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
   });
 
-  panelStandard.addEventListener('submit', async function (event) {
+  signupPwToggle.addEventListener('click', function () {
+    const isPassword = signupPasswordInput.type === 'password';
+    signupPasswordInput.type = isPassword ? 'text' : 'password';
+    signupPwToggle.setAttribute('aria-pressed', String(isPassword));
+    signupPwToggle.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+  });
+
+  signupTokenToggle.addEventListener('click', function () {
+    const isPassword = signupTokenInput.type === 'password';
+    signupTokenInput.type = isPassword ? 'text' : 'password';
+    signupTokenToggle.setAttribute('aria-pressed', String(isPassword));
+    signupTokenToggle.setAttribute('aria-label', isPassword ? 'Hide setup token' : 'Show setup token');
+  });
+
+  openSignupBtn.addEventListener('click', function () {
+    openSignupView();
+  });
+
+  signupBackBtn.addEventListener('click', function () {
+    closeSignupView();
+    accountInput.focus();
+  });
+
+  standardLoginForm.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (!standardAvailable) {
       renderErrorInto(standardStatus, 'Standard authentication is disabled on this instance.');
@@ -303,7 +418,7 @@ const script = `(function () {
       const bootstrap = await api('/management/auth/bootstrap');
       if (!bootstrap.ok) throw new Error();
       const control = await bootstrap.json();
-      applyMethods(control.methods);
+      applyCapabilities(control);
       const result = await api('/management/auth/login', { account, password, csrf: control.csrf });
       if (!result.ok) throw new Error();
       await refresh();
@@ -314,6 +429,117 @@ const script = `(function () {
       passwordInput.value = '';
       resetPasswordVisibility();
       signinBtn.disabled = !standardAvailable;
+    }
+  });
+
+  bootstrapSignupForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!signupAvailable) {
+      closeSignupView();
+      renderErrorInto(standardStatus, 'Initial owner setup is disabled on this instance.');
+      return;
+    }
+    const account = signupAccountInput.value;
+    const password = signupPasswordInput.value;
+    const confirmPassword = signupConfirmInput.value;
+    const bootstrapToken = signupTokenInput.value;
+    const passwordBytes = utf8Encoder.encode(password).length;
+
+    if (!accountPattern.test(account)) {
+      renderErrorInto(
+        signupStatus,
+        'Account must be 1-64 lowercase letters, digits, dot, underscore, or hyphen starting with a letter or digit.',
+      );
+      signupAccountInput.focus();
+      return;
+    }
+    if (passwordBytes < 15 || passwordBytes > 1024 || password.includes('\\u0000')) {
+      renderErrorInto(signupStatus, 'Password must be 15 to 1024 UTF-8 bytes.');
+      signupPasswordInput.focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      renderErrorInto(signupStatus, 'Passwords do not match.');
+      signupConfirmInput.focus();
+      return;
+    }
+    if (bootstrapToken.length < 32) {
+      renderErrorInto(signupStatus, 'A valid one-time setup token is required.');
+      signupTokenInput.focus();
+      return;
+    }
+
+    signupSubmitBtn.disabled = true;
+    signupBackBtn.disabled = true;
+    clearSignupStatus();
+    resetSignupSecretFields();
+    try {
+      const bootstrap = await api('/management/auth/bootstrap');
+      if (!bootstrap.ok) throw new Error();
+      const control = await bootstrap.json();
+      applyCapabilities(control);
+      if (!signupAvailable) {
+        renderErrorInto(
+          standardStatus,
+          'Initial owner setup is no longer available. Sign in with an existing account.',
+        );
+        return;
+      }
+      const result = await api('/management/auth/signup', {
+        account,
+        password,
+        bootstrapToken,
+        csrf: control.csrf,
+      });
+      if (result.status === 201 || result.ok) {
+        signupAvailable = false;
+        signupViewOpen = false;
+        signupAccountInput.value = '';
+        syncSignupVisibility();
+        accountInput.value = account;
+        passwordInput.value = '';
+        resetPasswordVisibility();
+        renderSuccessInto(
+          standardStatus,
+          'Owner account created. Bootstrap signup is now disabled. Sign in with your new account.',
+        );
+        passwordInput.focus();
+        return;
+      }
+      if (result.status === 429) {
+        await loadCapabilities();
+        if (!signupAvailable) {
+          renderErrorInto(
+            standardStatus,
+            'Initial owner setup has been locked after repeated invalid attempts.',
+          );
+        } else {
+          renderErrorInto(signupStatus, 'Too many setup attempts. Wait before trying again.');
+        }
+        return;
+      }
+      if (result.status === 403) {
+        await loadCapabilities();
+        if (!signupAvailable) {
+          renderErrorInto(
+            standardStatus,
+            'Initial owner setup is disabled. Sign in with an existing account.',
+          );
+        } else {
+          renderErrorInto(signupStatus, 'Setup request rejected. Verify the one-time token and try again.');
+        }
+        return;
+      }
+      renderErrorInto(
+        signupStatus,
+        'Initial owner setup failed. Verify the account, password, and one-time setup token.',
+      );
+    } catch {
+      renderErrorInto(signupStatus, 'Initial owner setup unavailable. Try again later.');
+    } finally {
+      resetSignupSecretFields();
+      signupSubmitBtn.disabled = false;
+      signupBackBtn.disabled = false;
     }
   });
 
@@ -410,79 +636,209 @@ const document = `<!DOCTYPE html>
         </div>
 
         <!-- Panel 1: Standard Authentication (Active Default) -->
-        <form id="panel-standard" role="tabpanel" aria-labelledby="tab-standard" novalidate>
-          <div class="form-panel">
-            <span class="tick tick-tl" aria-hidden="true"></span>
-            <span class="tick tick-tr" aria-hidden="true"></span>
-            <span class="tick tick-bl" aria-hidden="true"></span>
-            <span class="tick tick-br" aria-hidden="true"></span>
+        <div id="panel-standard" role="tabpanel" aria-labelledby="tab-standard">
+          <form id="standard-login-form" novalidate>
+            <div class="form-panel">
+              <span class="tick tick-tl" aria-hidden="true"></span>
+              <span class="tick tick-tr" aria-hidden="true"></span>
+              <span class="tick tick-bl" aria-hidden="true"></span>
+              <span class="tick tick-br" aria-hidden="true"></span>
 
-            <div class="badge-row">
-              <span class="badge badge-secure">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#444444" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
-                </svg>
-                Secure Access
-              </span>
-              <span class="badge badge-pass" id="standard-status-badge">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#3b8251" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                Enabled
-              </span>
-            </div>
+              <div class="badge-row">
+                <span class="badge badge-secure">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#444444" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+                  </svg>
+                  Secure Access
+                </span>
+                <span class="badge badge-pass" id="standard-status-badge">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#3b8251" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Enabled
+                </span>
+              </div>
 
-            <div class="field-group">
-              <div class="field">
-                <label class="field-label" for="account-input">Account</label>
-                <div class="input-wrap">
-                  <input
-                    class="input"
-                    id="account-input"
-                    name="account"
-                    type="text"
-                    autocomplete="username"
-                    maxlength="64"
-                    placeholder="Enter your operator account"
-                    required
-                  >
+              <div class="field-group">
+                <div class="field">
+                  <label class="field-label" for="account-input">Account</label>
+                  <div class="input-wrap">
+                    <input
+                      class="input"
+                      id="account-input"
+                      name="account"
+                      type="text"
+                      autocomplete="username"
+                      maxlength="64"
+                      placeholder="Enter your operator account"
+                      required
+                    >
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="password-input">Password</label>
+                  <div class="input-wrap">
+                    <input
+                      class="input has-toggle"
+                      id="password-input"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      placeholder="Enter your password"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="pw-toggle"
+                      id="pw-toggle"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div class="field">
-                <label class="field-label" for="password-input">Password</label>
-                <div class="input-wrap">
-                  <input
-                    class="input has-toggle"
-                    id="password-input"
-                    name="password"
-                    type="password"
-                    autocomplete="current-password"
-                    placeholder="Enter your password"
-                    required
-                  >
-                  <button
-                    type="button"
-                    class="pw-toggle"
-                    id="pw-toggle"
-                    aria-label="Show password"
-                    aria-pressed="false"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
+              <!-- Inline Status & Error Feedback Area -->
+              <div class="status-area is-empty" id="standard-status" role="status" aria-live="polite"></div>
             </div>
 
-            <!-- Inline Status & Error Feedback Area -->
-            <div class="status-area is-empty" id="standard-status" role="status" aria-live="polite"></div>
-          </div>
+            <!-- Temporary 0-account bootstrap banner (hidden by default and after enrollment) -->
+            <div id="bootstrap-banner" class="bootstrap-banner is-hidden">
+              <div class="bootstrap-banner-copy">
+                <span class="bootstrap-banner-title">No owner account enrolled</span>
+                <span class="bootstrap-banner-sub">0-ACCOUNT WINDOW · ONE-TIME TOKEN REQUIRED</span>
+              </div>
+              <button type="button" class="inline-switch-btn" id="open-signup-btn">Initial Owner Setup</button>
+            </div>
 
-          <button type="submit" class="btn-primary" id="signin-btn">Sign in</button>
-        </form>
+            <button type="submit" class="btn-primary" id="signin-btn">Sign in</button>
+          </form>
+
+          <!-- One-Time Initial Owner Setup Form (hidden by default and permanently disabled after enrollment) -->
+          <form id="bootstrap-signup-form" class="is-hidden" novalidate>
+            <div class="form-panel">
+              <span class="tick tick-tl" aria-hidden="true"></span>
+              <span class="tick tick-tr" aria-hidden="true"></span>
+              <span class="tick tick-bl" aria-hidden="true"></span>
+              <span class="tick tick-br" aria-hidden="true"></span>
+
+              <div class="badge-row">
+                <span class="badge badge-secure">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#444444" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+                  </svg>
+                  Initial Owner Setup
+                </span>
+                <span class="badge badge-pass">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#3b8251" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  One-Time
+                </span>
+              </div>
+
+              <div class="field-group">
+                <div class="field">
+                  <label class="field-label" for="signup-account-input">Account</label>
+                  <div class="input-wrap">
+                    <input
+                      class="input"
+                      id="signup-account-input"
+                      name="account"
+                      type="text"
+                      autocomplete="username"
+                      maxlength="64"
+                      placeholder="owner.admin"
+                      required
+                    >
+                  </div>
+                  <span class="field-hint">Lowercase a-z, 0-9, ., _, - (starts with letter or digit)</span>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="signup-password-input">Password</label>
+                  <div class="input-wrap">
+                    <input
+                      class="input has-toggle"
+                      id="signup-password-input"
+                      name="password"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="At least 15 UTF-8 bytes"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="pw-toggle"
+                      id="signup-pw-toggle"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
+                  <span class="field-hint">15-1024 UTF-8 bytes</span>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="signup-confirm-input">Confirm Password</label>
+                  <div class="input-wrap">
+                    <input
+                      class="input"
+                      id="signup-confirm-input"
+                      name="confirmPassword"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="Re-enter your password"
+                      required
+                    >
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="signup-token-input">One-Time Setup Token</label>
+                  <div class="input-wrap">
+                    <input
+                      class="input has-toggle"
+                      id="signup-token-input"
+                      name="bootstrapToken"
+                      type="password"
+                      autocomplete="off"
+                      placeholder="Paste operator bootstrap token"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="pw-toggle"
+                      id="signup-token-toggle"
+                      aria-label="Show setup token"
+                      aria-pressed="false"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="status-area is-empty" id="signup-status" role="status" aria-live="polite"></div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="signup-submit-btn">Create owner account</button>
+            <button type="button" class="btn-secondary" id="signup-back-btn">Back to Sign in</button>
+          </form>
+        </div>
 
         <!-- Panel 2: SSO Authentication (OIDC / Keycloak) -->
         <div id="panel-sso" role="tabpanel" aria-labelledby="tab-sso" class="is-hidden">
