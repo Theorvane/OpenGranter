@@ -1,5 +1,17 @@
 # Architecture Draft
 
+## Offline protected import executable (#1124)
+
+The local entry point consumes one bounded stdin request and an explicit reviewed operator
+module. A `SET TRANSACTION READ ONLY` complete `001..018` migration-history check precedes
+the unchanged protected import bootstrap; the same exact history is re-verified inside every
+bootstrap transaction, including the serialized mutating store transaction that runs the
+017 reopen gate, so history changed after preflight fails closed. Signal handlers interrupt
+a blocked stdin read and stay attached until cleanup completes. Literal-true reference checks, existing
+authentication/human binding and current dual IAM permissions retain their authority; no
+migrations, trust, grants, secrets, routes or listeners are created by the executable. See the
+[operator contract](../contracts/protected-import-operator.md).
+
 ## Opt-in built-in private management (#1128 / THE-170)
 
 The separate private management executable chooses `builtin` by default and delegates explicit `oidc` to the unchanged bearer management service, labeled **Bearer API**. It imports none of draft #1127's interactive BFF code. Existing public/proxy and standalone SSO launchers retain their prior contracts. The new built-in composition owns one loopback socket and an autocommit PostgreSQL connection, validates installed credential/audit contracts before listening, and runs no DDL or enrollment at startup. Trusted configuration fixes its HTTPS origin and Host; forwarding headers are not authority.

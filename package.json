@@ -7,6 +7,7 @@
     "node": ">=22.14.0"
   },
   "scripts": {
+    "protected-import": "node --experimental-strip-types scripts/protected-import.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "lint": "biome check src test scripts package.json tsconfig.json tsconfig.ui.json biome.json components.json",
     "format": "biome check --write src test scripts package.json tsconfig.json biome.json",
