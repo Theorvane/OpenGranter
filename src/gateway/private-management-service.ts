@@ -4,6 +4,7 @@ import {
   type BuiltinManagementBootstrapPorts,
   startBuiltinManagementRuntime,
 } from './builtin-management-runtime.ts';
+import { validateBuiltinManagementSsoConfiguration } from './builtin-management-sso-config.ts';
 import type { OwnedGatewayProcessOptions } from './gateway-service.ts';
 import { runOwnedGatewayProcess } from './gateway-service.ts';
 import { runManagementService } from './management-service.ts';
@@ -25,12 +26,17 @@ function validPorts(value: unknown): value is BuiltinManagementBootstrapPorts {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
   try {
-    return (
-      typeof row.openConnection === 'function' &&
-      typeof row.origin === 'string' &&
-      managementOrigin(row.origin) === row.origin &&
-      (row.bootstrapSignup === undefined || isValidBootstrapSignupPort(row.bootstrapSignup))
-    );
+    if (
+      typeof row.openConnection !== 'function' ||
+      typeof row.origin !== 'string' ||
+      managementOrigin(row.origin) !== row.origin ||
+      (row.bootstrapSignup !== undefined && !isValidBootstrapSignupPort(row.bootstrapSignup))
+    )
+      return false;
+    if (row.sso !== undefined) {
+      validateBuiltinManagementSsoConfiguration(row.sso, row.origin);
+    }
+    return true;
   } catch {
     return false;
   }

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { CompactSign, exportJWK, generateKeyPair, type JWTHeaderParameters } from 'jose';
 import { createBuiltinManagementHandler } from '../src/gateway/builtin-management-http.ts';
 import { createBuiltinManagementServer } from '../src/gateway/builtin-management-server.ts';
 import { hashManagementPassword } from '../src/identity/builtin-management-password.ts';
@@ -163,6 +164,7 @@ interface ObservedRequest {
   readonly destination: string | undefined;
   readonly status: number;
   readonly exactOrigin: boolean;
+  readonly origin: string | undefined;
 }
 
 async function migratePGlite(db: PGlite) {
@@ -171,6 +173,7 @@ async function migratePGlite(db: PGlite) {
     '005_model_catalog.sql',
     '006_optional_managed_jev.sql',
     '010_model_discovery_metadata.sql',
+    '011_sso_identity_bindings.sql',
     '018_builtin_management.sql',
   ])
     await db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
@@ -180,6 +183,7 @@ async function launchTlsStack(
   cert: Buffer,
   key: Buffer,
   createHandler: (origin: string) => ReturnType<typeof createBuiltinManagementHandler>,
+  ssoIssuerOrigin?: string,
 ) {
   let upstreamPort = 0;
   let origin = '';
@@ -201,6 +205,7 @@ async function launchTlsStack(
             destination: incoming.headers['sec-fetch-dest'] as string | undefined,
             status: response.statusCode ?? 0,
             exactOrigin: incoming.headers.origin === origin,
+            origin: incoming.headers.origin as string | undefined,
           });
         outgoing.writeHead(response.statusCode ?? 503, response.headers);
         response.pipe(outgoing);
@@ -219,9 +224,11 @@ async function launchTlsStack(
   origin = `https://127.0.0.1:${address.port}`;
 
   const handle = createHandler(origin);
+  const browserOptions = ssoIssuerOrigin ? { ssoIssuerOrigin } : undefined;
   const application: Server = createBuiltinManagementServer(
     origin,
-    async (request) => managementBrowserResponse(request, origin) ?? (await handle(request)),
+    async (request) =>
+      managementBrowserResponse(request, origin, browserOptions) ?? (await handle(request)),
     handle.canCommit,
   );
   application.listen(0, '127.0.0.1');
@@ -249,14 +256,19 @@ const executable = process.env.CHROMIUM_PATH;
 if (!executable) throw new Error('Set CHROMIUM_PATH to a local native Chromium executable');
 const screenshotDir = process.env.SCREENSHOT_DIR;
 if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
+const ssoScreenshotDir = process.env.SSO_SCREENSHOT_DIR ?? screenshotDir;
+if (ssoScreenshotDir) await mkdir(ssoScreenshotDir, { recursive: true });
 
 const directory = await mkdtemp(join(tmpdir(), 'og-builtin-native-'));
 const defaultDb = new PGlite();
 const bootstrapDb = new PGlite();
+const ssoDb = new PGlite();
 let browser: ChildProcess | undefined;
 let cdp: Cdp | undefined;
 let defaultStack: Awaited<ReturnType<typeof launchTlsStack>> | undefined;
 let bootstrapStack: Awaited<ReturnType<typeof launchTlsStack>> | undefined;
+let ssoStack: Awaited<ReturnType<typeof launchTlsStack>> | undefined;
+const issuerTls = createTlsServer();
 
 try {
   const certPath = join(directory, 'synthetic-cert.pem');
@@ -330,6 +342,199 @@ try {
         openBootstrapConnection,
       },
     }),
+  );
+
+  // Stack 3: Phase 2 Configured OIDC/PKCE/form_post SSO mode (THE-178)
+  await migratePGlite(ssoDb);
+  await ssoDb.exec("INSERT INTO iam_principals VALUES ('synthetic-sso-human','human',true)");
+  const ssoClient = {
+    query: (sql: string, params: readonly unknown[]) => ssoDb.query(sql, [...params]),
+  };
+  const { privateKey: ssoPrivateKey, publicKey: ssoPublicKey } = await generateKeyPair('RS256', {
+    extractable: true,
+    modulusLength: 2048,
+  });
+  const exportedSsoKey = await exportJWK(ssoPublicKey);
+  assert.equal(exportedSsoKey.kty, 'RSA');
+  assert.ok(typeof exportedSsoKey.n === 'string' && typeof exportedSsoKey.e === 'string');
+  const ssoJwks = {
+    keys: [
+      {
+        kty: 'RSA',
+        kid: 'synthetic-sso-key-1',
+        n: exportedSsoKey.n,
+        e: exportedSsoKey.e,
+        alg: 'RS256',
+        use: 'sig',
+        key_ops: ['verify'],
+      },
+    ],
+  };
+  const ssoClientId = 'opengranter-native-sso-client';
+  const ssoClientSecret = 'synthetic-native-sso-client-secret';
+  const ssoAudience = 'urn:opengranter:management';
+  const ssoSubject = 'synthetic-native-sso-sub';
+  const issuedCodes = new Map<
+    string,
+    { nonce: string; challenge: string; redirectUri: string; authTime: number }
+  >();
+
+  let issuerOrigin = '';
+  let ssoIssuer = '';
+  issuerTls.setSecureContext({ key, cert });
+  issuerTls.on('request', (incoming, outgoing) => {
+    const reqUrl = new URL(incoming.url ?? '/', issuerOrigin);
+    if (
+      incoming.method === 'GET' &&
+      reqUrl.pathname === '/realms/synthetic/protocol/openid-connect/auth'
+    ) {
+      const state = reqUrl.searchParams.get('state') ?? '';
+      const nonce = reqUrl.searchParams.get('nonce') ?? '';
+      const challenge = reqUrl.searchParams.get('code_challenge') ?? '';
+      const redirectUri = reqUrl.searchParams.get('redirect_uri') ?? '';
+      assert.equal(reqUrl.searchParams.get('response_type'), 'code');
+      assert.equal(reqUrl.searchParams.get('response_mode'), 'form_post');
+      assert.equal(reqUrl.searchParams.get('code_challenge_method'), 'S256');
+      assert.equal(reqUrl.searchParams.get('client_id'), ssoClientId);
+      const code = `synthetic-code-${issuedCodes.size + 1}`;
+      issuedCodes.set(code, {
+        nonce,
+        challenge,
+        redirectUri,
+        authTime: Math.floor(Date.now() / 1000),
+      });
+      const esc = (v: string) =>
+        v.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+      const formPostHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic OIDC Issuer</title></head><body><form id="oidc-form-post" method="post" action="${esc(redirectUri)}"><input type="hidden" name="iss" value="${esc(ssoIssuer)}"><input type="hidden" name="state" value="${esc(state)}"><input type="hidden" name="code" value="${esc(code)}"><noscript><button type="submit">Continue</button></noscript></form><script>document.getElementById('oidc-form-post').submit();</script></body></html>`;
+      outgoing.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+      });
+      outgoing.end(formPostHtml);
+      return;
+    }
+    if (
+      incoming.method === 'POST' &&
+      reqUrl.pathname === '/realms/synthetic/protocol/openid-connect/token'
+    ) {
+      const chunks: Buffer[] = [];
+      incoming.on('data', (c) => chunks.push(Buffer.from(c)));
+      incoming.on('end', async () => {
+        try {
+          const expectedAuth = `Basic ${Buffer.from(`${encodeURIComponent(ssoClientId)}:${encodeURIComponent(ssoClientSecret)}`).toString('base64')}`;
+          assert.equal(incoming.headers.authorization, expectedAuth);
+          const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+          const code = form.get('code') ?? '';
+          const verifier = form.get('code_verifier') ?? '';
+          const grant = issuedCodes.get(code);
+          assert.ok(grant, 'Authorization code must exist');
+          issuedCodes.delete(code);
+          assert.equal(form.get('redirect_uri'), grant.redirectUri);
+          assert.equal(
+            createHash('sha256').update(verifier).digest('base64url'),
+            grant.challenge,
+            'PKCE S256 verifier must match challenge',
+          );
+          const nowSec = Math.floor(Date.now() / 1000);
+          const sign = (payload: Record<string, unknown>, header: JWTHeaderParameters) =>
+            new CompactSign(new TextEncoder().encode(JSON.stringify(payload)))
+              .setProtectedHeader(header)
+              .sign(ssoPrivateKey);
+          const accessToken = await sign(
+            {
+              iss: ssoIssuer,
+              sub: ssoSubject,
+              aud: ssoAudience,
+              iat: nowSec,
+              exp: nowSec + 240,
+              client_id: ssoClientId,
+              jti: `native-jti-${nowSec}`,
+              auth_time: grant.authTime,
+            },
+            { alg: 'RS256', typ: 'at+jwt', kid: 'synthetic-sso-key-1' },
+          );
+          const atHash = createHash('sha256')
+            .update(accessToken)
+            .digest()
+            .subarray(0, 16)
+            .toString('base64url');
+          const idToken = await sign(
+            {
+              iss: ssoIssuer,
+              sub: ssoSubject,
+              aud: ssoClientId,
+              azp: ssoClientId,
+              iat: nowSec,
+              exp: nowSec + 240,
+              auth_time: grant.authTime,
+              nonce: grant.nonce,
+              at_hash: atHash,
+            },
+            { alg: 'RS256', typ: 'JWT', kid: 'synthetic-sso-key-1' },
+          );
+          outgoing.writeHead(200, {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+          });
+          outgoing.end(
+            JSON.stringify({
+              token_type: 'Bearer',
+              access_token: accessToken,
+              id_token: idToken,
+              refresh_token: 'synthetic-refresh-token-discarded',
+            }),
+          );
+        } catch {
+          outgoing.writeHead(400, { 'content-type': 'application/json' });
+          outgoing.end('{"error":"invalid_grant"}');
+        }
+      });
+      return;
+    }
+    outgoing.writeHead(404);
+    outgoing.end();
+  });
+  issuerTls.listen(0, '127.0.0.1');
+  await once(issuerTls, 'listening');
+  const issuerAddr = issuerTls.address();
+  assert.ok(issuerAddr && typeof issuerAddr === 'object');
+  issuerOrigin = `https://127.0.0.1:${issuerAddr.port}`;
+  ssoIssuer = `${issuerOrigin}/realms/synthetic`;
+
+  await ssoDb.exec(`
+    INSERT INTO iam_sso_identity_bindings(issuer, subject, principal_id)
+      VALUES ('${ssoIssuer}', '${ssoSubject}', 'synthetic-sso-human');
+    INSERT INTO catalog_models(alias, created_at_seconds, enabled) VALUES ('synthetic-sso-chat', 2, true);
+    INSERT INTO catalog_routes(route_id, alias, kind, version, candidates)
+      VALUES ('synthetic-sso-route', 'synthetic-sso-chat', 'managed', 'v1', '[{"id":"sso-c1","kind":"managed","upstreamModelId":"private-upstream","providerId":"openai"}]');
+    UPDATE catalog_models SET active_route_id = 'synthetic-sso-route' WHERE alias = 'synthetic-sso-chat';
+    INSERT INTO iam_policies VALUES ('synthetic-sso-allow', 'v1', '[{"effect":"Allow","actions":["llm:InvokeModel","llm:UseProvider"],"resources":["model:synthetic-sso-chat","provider:openai"]}]');
+    INSERT INTO iam_principal_policies VALUES ('synthetic-sso-human', 'synthetic-sso-allow');
+  `);
+
+  ssoStack = await launchTlsStack(
+    cert,
+    key,
+    (origin) =>
+      createBuiltinManagementHandler({
+        client: ssoClient,
+        origin,
+        sso: {
+          issuer: ssoIssuer,
+          authorizationEndpoint: `${ssoIssuer}/protocol/openid-connect/auth`,
+          tokenEndpoint: `${ssoIssuer}/protocol/openid-connect/token`,
+          clientId: ssoClientId,
+          clientSecret: () => ssoClientSecret,
+          audience: ssoAudience,
+          jwks: ssoJwks,
+          displayLabel: 'Synthetic Corporate IdP',
+          tls: {
+            ca: cert,
+            pinnedAddress: { address: '127.0.0.1', family: 4 },
+          },
+        },
+      }),
+    issuerOrigin,
   );
 
   browser = spawn(
@@ -632,8 +837,6 @@ try {
 
   const bootstrapCspViolations = (await cdp.evaluate('window.__ogCspViolations')) as unknown[];
   assert.deepEqual(bootstrapCspViolations, [], 'Zero CSP violations allowed in bootstrap mode');
-  assert.deepEqual(cdp.consoleErrors, [], 'Zero browser console errors allowed');
-  assert.deepEqual(cdp.pageExceptions, [], 'Zero uncaught page exceptions allowed');
 
   // Verify static CSS/JS provenance and native fetch destinations across bootstrap flow
   const cssReqs = bootstrapStack.observed.filter((v) => v.path === '/management.css');
@@ -649,25 +852,144 @@ try {
   assert.ok(signupReqs.some((v) => v.status === 401 && v.exactOrigin && v.destination === 'empty'));
   assert.ok(signupReqs.some((v) => v.status === 403 && v.exactOrigin && v.destination === 'empty'));
 
+  // =========================================================================
+  // PART 3: Phase 2 Configured OIDC/PKCE/form_post SSO mode (THE-178)
+  // =========================================================================
+  await cdp.send('Page.navigate', { url: `${ssoStack.origin}/management` });
+  await waitCondition(
+    "document.querySelector('#login-view') && !document.querySelector('#login-view').classList.contains('is-hidden') && document.querySelector('#sso-status-badge')?.textContent.trim().includes('Configured') && document.querySelector('#sso-csrf-input')?.value.length > 0",
+  );
+  await cdp.evaluate("document.querySelector('#tab-sso').click()");
+  await waitCondition(
+    "document.querySelector('#auth-tabs').getAttribute('data-active') === 'sso' && !document.querySelector('#panel-sso').classList.contains('is-hidden')",
+  );
+  await delay(600);
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#sso-tab-dot').classList.contains('is-ready')"),
+    true,
+  );
+  assert.equal(
+    await cdp.evaluate(
+      "document.querySelector('#sso-status-badge').classList.contains('badge-pass')",
+    ),
+    true,
+  );
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#sso-provider-title').textContent.trim()"),
+    'Synthetic Corporate IdP',
+  );
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#sso-provider-sub').textContent.trim()"),
+    'Status: Ready',
+  );
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#sso-state-label').textContent.trim()"),
+    'STATE: READY',
+  );
+  assert.equal(await cdp.evaluate("document.querySelector('#sso-continue-btn').disabled"), false);
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#sso-continue-btn').textContent.trim()"),
+    'Continue with SSO',
+  );
+
+  if (ssoScreenshotDir) {
+    await cdp.screenshot(join(ssoScreenshotDir, '01-sso-configured-ready.png'));
+  }
+
+  // Simulate a stale/expired cached CSRF (>5 min page-idle) before clicking Continue with SSO:
+  // panelSso submit must refresh /management/auth/bootstrap first and complete native form POST -> 303 -> callback -> AUTH: SSO.
+  const bootstrapCountBeforeClick = ssoStack.observed.filter(
+    (r) => r.path === '/management/auth/bootstrap' && r.status === 200,
+  ).length;
+  await cdp.evaluate(
+    "document.querySelector('#sso-csrf-input').value = 'stale-expired-csrf-sentinel'",
+  );
+  await cdp.evaluate("document.querySelector('#sso-continue-btn').click()");
+  await waitCondition(
+    `location.origin === ${JSON.stringify(ssoStack.origin)} && document.querySelector('#session-view') && !document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#principal-name')?.textContent.trim() === 'synthetic-sso-human' && document.querySelector('#principal-method')?.textContent.trim() === 'AUTH: SSO'`,
+  );
+  assert.ok(
+    ssoStack.observed.filter((r) => r.path === '/management/auth/bootstrap' && r.status === 200)
+      .length > bootstrapCountBeforeClick,
+    'SSO submit must refresh /management/auth/bootstrap before native form submission',
+  );
+  await delay(600);
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#models-count-badge').textContent.trim()"),
+    '1 Model',
+  );
+  assert.equal(
+    await cdp.evaluate("document.querySelector('#models-list .model-name')?.textContent.trim()"),
+    'synthetic-sso-chat',
+  );
+
+  if (ssoScreenshotDir) {
+    await cdp.screenshot(join(ssoScreenshotDir, '02-sso-signed-in-session.png'));
+  }
+
+  // Sign out of SSO session and verify return to signed-out login screen.
+  await cdp.evaluate("document.querySelector('#signout-btn').click()");
+  await waitCondition(
+    "document.querySelector('#session-view').classList.contains('is-hidden') && !document.querySelector('#login-view').classList.contains('is-hidden')",
+  );
+  assert.equal(
+    await cdp.evaluate(
+      "fetch('/management/auth/session',{mode:'same-origin',credentials:'same-origin',headers:{'x-opengranter-management':'1',accept:'application/json'}}).then(r=>r.status)",
+    ),
+    401,
+  );
+
+  const ssoCspViolations = (await cdp.evaluate('window.__ogCspViolations')) as unknown[];
+  assert.deepEqual(ssoCspViolations, [], 'Zero CSP violations allowed in configured SSO mode');
+  assert.deepEqual(cdp.consoleErrors, [], 'Zero browser console errors allowed');
+  assert.deepEqual(cdp.pageExceptions, [], 'Zero uncaught page exceptions allowed');
+
+  assert.ok(
+    ssoStack.observed.some(
+      (r) =>
+        r.path === '/management/auth/sso/login' && r.status === 303 && r.destination === 'document',
+    ),
+    'Native form POST to /management/auth/sso/login must succeed with 303',
+  );
+  assert.ok(
+    ssoStack.observed.some(
+      (r) =>
+        r.path === '/management/auth/sso/callback' &&
+        r.status === 303 &&
+        r.destination === 'document' &&
+        r.origin === issuerOrigin,
+    ),
+    'OIDC form_post callback must carry exact issuer origin and succeed with 303',
+  );
+
   console.log(
     JSON.stringify({
       result: 'PASS',
       browser: version.Browser,
       defaultModeVerified: true,
       bootstrapModeVerified: true,
+      ssoModeVerified: true,
       cspViolations: 0,
       consoleErrors: cdp.consoleErrors.length,
       pageExceptions: cdp.pageExceptions.length,
-      screenshots: screenshotDir
-        ? [
-            join(screenshotDir, '01-bootstrap-enabled-toggle.png'),
-            join(screenshotDir, '02-bootstrap-signup-form.png'),
-            join(screenshotDir, '03-post-signup-disabled-login.png'),
-            join(screenshotDir, '04-signed-in-owner-session.png'),
-          ]
-        : [],
+      screenshots: [
+        ...(screenshotDir
+          ? [
+              join(screenshotDir, '01-bootstrap-enabled-toggle.png'),
+              join(screenshotDir, '02-bootstrap-signup-form.png'),
+              join(screenshotDir, '03-post-signup-disabled-login.png'),
+              join(screenshotDir, '04-signed-in-owner-session.png'),
+            ]
+          : []),
+        ...(ssoScreenshotDir
+          ? [
+              join(ssoScreenshotDir, '01-sso-configured-ready.png'),
+              join(ssoScreenshotDir, '02-sso-signed-in-session.png'),
+            ]
+          : []),
+      ],
       scope:
-        'isolated synthetic loopback TLS; default disabled mode + temporary 0-account bootstrap mode; native Fetch Metadata; zero CSP/console/page errors; no real services or credentials',
+        'isolated synthetic loopback TLS; default disabled mode + temporary 0-account bootstrap mode (#1131) + configured RSA-2048 OIDC/PKCE/form_post SSO mode (THE-178 Phase 2); native Fetch Metadata; zero CSP/console/page errors; no real services or credentials',
     }),
   );
 } catch (error) {
@@ -690,7 +1012,15 @@ try {
   }
   await defaultStack?.close();
   await bootstrapStack?.close();
+  await ssoStack?.close();
+  if (issuerTls.listening) {
+    issuerTls.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      issuerTls.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
   await defaultDb.close();
   await bootstrapDb.close();
+  await ssoDb.close();
   await rm(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }

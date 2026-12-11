@@ -1,3 +1,4 @@
+import { validateBuiltinManagementSsoOrigin } from '../gateway/builtin-management-sso-config.ts';
 import { managementStylesheet } from './builtin-management-css.ts';
 
 const script = `(function () {
@@ -35,6 +36,7 @@ const script = `(function () {
   const ssoProviderSub = document.getElementById('sso-provider-sub');
   const ssoGuidance = document.getElementById('sso-guidance');
   const ssoStateLabel = document.getElementById('sso-state-label');
+  const ssoCsrfInput = document.getElementById('sso-csrf-input');
   const ssoContinueBtn = document.getElementById('sso-continue-btn');
 
   const loginView = document.getElementById('login-view');
@@ -215,13 +217,18 @@ const script = `(function () {
     }
 
     if (ssoAvailable) {
+      const label =
+        methods && methods.sso && typeof methods.sso.label === 'string' && methods.sso.label
+          ? methods.sso.label
+          : 'OIDC Identity Provider';
       ssoTabDot.classList.add('is-ready');
       ssoStatusBadge.className = 'badge badge-pass';
       ssoStatusBadge.replaceChildren(createCheckIcon(), document.createTextNode(' Configured'));
-      ssoProviderTitle.textContent = 'Single Sign-On';
-      ssoProviderSub.textContent = 'Status: Configured';
-      ssoGuidance.textContent = 'Federated operator sign-in is enabled. Continue to authenticate with your configured identity provider.';
-      ssoStateLabel.textContent = 'State: Ready';
+      ssoProviderTitle.textContent = label;
+      ssoProviderSub.textContent = 'Status: Ready';
+      ssoGuidance.textContent =
+        'Federated operator sign-in is ready. Continue to authenticate with your configured identity provider within the 120-second login window.';
+      ssoStateLabel.textContent = 'STATE: READY';
       ssoContinueBtn.disabled = false;
       ssoContinueBtn.setAttribute('aria-disabled', 'false');
       ssoContinueBtn.textContent = 'Continue with SSO';
@@ -233,6 +240,7 @@ const script = `(function () {
       ssoProviderSub.textContent = 'Status: Unconfigured';
       ssoGuidance.textContent = 'SSO is not configured on this instance. Contact your operator or sign in with Standard Authentication.';
       ssoStateLabel.textContent = 'State: Disabled';
+      ssoCsrfInput.value = '';
       ssoContinueBtn.disabled = true;
       ssoContinueBtn.setAttribute('aria-disabled', 'true');
       ssoContinueBtn.textContent = 'Continue with SSO (Not configured)';
@@ -299,6 +307,7 @@ const script = `(function () {
     try {
       const res = await api('/management/auth/bootstrap');
       if (!res.ok) {
+        ssoCsrfInput.value = '';
         applyCapabilities({
           methods: { standard: { enabled: true }, sso: { enabled: false } },
           signup: { enabled: false },
@@ -307,7 +316,10 @@ const script = `(function () {
       }
       const payload = await res.json();
       applyCapabilities(payload);
+      ssoCsrfInput.value =
+        ssoAvailable && typeof payload.csrf === 'string' ? payload.csrf : '';
     } catch {
+      ssoCsrfInput.value = '';
       applyCapabilities({
         methods: { standard: { enabled: true }, sso: { enabled: false } },
         signup: { enabled: false },
@@ -339,7 +351,7 @@ const script = `(function () {
     const catalog = await catalogRes.json();
 
     principalName.textContent = typeof me.principalId === 'string' ? me.principalId : session.principalId;
-    principalMethod.textContent = 'AUTH: STANDARD';
+    principalMethod.textContent = session.authMethod === 'sso' ? 'AUTH: SSO' : 'AUTH: STANDARD';
     renderModels(catalog.data);
     clearSessionStatus();
     loginView.classList.add('is-hidden');
@@ -419,12 +431,14 @@ const script = `(function () {
       if (!bootstrap.ok) throw new Error();
       const control = await bootstrap.json();
       applyCapabilities(control);
+      ssoCsrfInput.value = '';
       const result = await api('/management/auth/login', { account, password, csrf: control.csrf });
       if (!result.ok) throw new Error();
       await refresh();
       signoutBtn.focus();
     } catch {
       renderErrorInto(standardStatus, 'Sign-in unavailable. Check credentials or try again later.');
+      void loadCapabilities();
     } finally {
       passwordInput.value = '';
       resetPasswordVisibility();
@@ -478,6 +492,7 @@ const script = `(function () {
       if (!bootstrap.ok) throw new Error();
       const control = await bootstrap.json();
       applyCapabilities(control);
+      ssoCsrfInput.value = '';
       if (!signupAvailable) {
         renderErrorInto(
           standardStatus,
@@ -543,9 +558,31 @@ const script = `(function () {
     }
   });
 
-  ssoContinueBtn.addEventListener('click', function () {
-    if (!ssoAvailable) return;
-    window.location.assign('/management/auth/sso/login');
+  panelSso.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!ssoAvailable) {
+      return;
+    }
+    ssoContinueBtn.disabled = true;
+    ssoCsrfInput.value = '';
+    try {
+      await loadCapabilities();
+      if (ssoAvailable && ssoCsrfInput.value) {
+        HTMLFormElement.prototype.submit.call(panelSso);
+        return;
+      }
+      ssoContinueBtn.disabled = !ssoAvailable;
+    } catch {
+      ssoContinueBtn.disabled = !ssoAvailable;
+    }
+  });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      ssoCsrfInput.value = '';
+      ssoContinueBtn.disabled = !ssoAvailable;
+      void refresh().catch(function () {});
+    }
   });
 
   signoutBtn.addEventListener('click', async function () {
@@ -841,7 +878,8 @@ const document = `<!DOCTYPE html>
         </div>
 
         <!-- Panel 2: SSO Authentication (OIDC / Keycloak) -->
-        <div id="panel-sso" role="tabpanel" aria-labelledby="tab-sso" class="is-hidden">
+        <form id="panel-sso" role="tabpanel" aria-labelledby="tab-sso" class="is-hidden" method="post" action="/management/auth/sso/login">
+          <input type="hidden" id="sso-csrf-input" name="csrf" value="">
           <div class="form-panel">
             <span class="tick tick-tl" aria-hidden="true"></span>
             <span class="tick tick-tr" aria-hidden="true"></span>
@@ -876,10 +914,10 @@ const document = `<!DOCTYPE html>
             </div>
           </div>
 
-          <button type="button" class="btn-primary" id="sso-continue-btn" disabled aria-disabled="true">
+          <button type="submit" class="btn-primary" id="sso-continue-btn" disabled aria-disabled="true">
             Continue with SSO (Not configured)
           </button>
-        </div>
+        </form>
 
         <div class="help-block">
           <p>Operator-enrolled accounts only. Contact your administrator if you need access.</p>
@@ -966,8 +1004,21 @@ const document = `<!DOCTYPE html>
 const contentSecurityPolicy =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
+export interface ManagementBrowserOptions {
+  /** Validated HTTPS OIDC issuer origin, strictly enabling document-only form-action redirect. */
+  readonly ssoIssuerOrigin?: string;
+}
+
 /** Fixed assets only; private API data is rendered with safe DOM APIs and textContent, never HTML. */
-export function managementBrowserResponse(request: Request, origin: string): Response | undefined {
+export function managementBrowserResponse(
+  request: Request,
+  origin: string,
+  options?: ManagementBrowserOptions,
+): Response | undefined {
+  const ssoIssuerOrigin =
+    options?.ssoIssuerOrigin !== undefined
+      ? validateBuiltinManagementSsoOrigin(options.ssoIssuerOrigin, origin)
+      : undefined;
   const url = new URL(request.url);
   if (!['/management', '/management.js', '/management.css'].includes(url.pathname))
     return undefined;
@@ -976,6 +1027,10 @@ export function managementBrowserResponse(request: Request, origin: string): Res
   const site = request.headers.get('sec-fetch-site');
   const mode = request.headers.get('sec-fetch-mode');
   const dest = request.headers.get('sec-fetch-dest');
+  const user = request.headers.get('sec-fetch-user');
+  const allowedHtmlSites = ssoIssuerOrigin
+    ? ['none', 'same-origin', 'same-site', 'cross-site']
+    : ['none', 'same-origin'];
   const valid =
     request.method === 'GET' &&
     !url.search &&
@@ -984,17 +1039,24 @@ export function managementBrowserResponse(request: Request, origin: string): Res
     request.headers.get('host') === new URL(origin).host &&
     !request.headers.has('authorization') &&
     (html
-      ? ['none', 'same-origin'].includes(site ?? '') && mode === 'navigate' && dest === 'document'
+      ? allowedHtmlSites.includes(site ?? '') &&
+        mode === 'navigate' &&
+        dest === 'document' &&
+        (user === null || user === '?1')
       : css
         ? site === 'same-origin' && mode === 'no-cors' && dest === 'style'
         : site === 'same-origin' && mode === 'no-cors' && dest === 'script') &&
     (!request.headers.has('origin') || request.headers.get('origin') === origin);
+  const csp =
+    valid && html && ssoIssuerOrigin
+      ? contentSecurityPolicy.replace("form-action 'self'", `form-action 'self' ${ssoIssuerOrigin}`)
+      : contentSecurityPolicy;
   const headers = {
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     'referrer-policy': html ? 'strict-origin' : 'no-referrer',
     'cross-origin-resource-policy': 'same-origin',
-    'content-security-policy': contentSecurityPolicy,
+    'content-security-policy': csp,
     'content-type': html
       ? 'text/html; charset=utf-8'
       : css
