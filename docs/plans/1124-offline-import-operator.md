@@ -97,6 +97,16 @@
   11,723 passed, 0 failed, 33 skipped; type, lint (existing warnings only), planning and
   six pinned compatibility schema checks passed (`/tmp/pr1125-check.log`).
 
+## Re-review #6298316748 fix (2026-12-11)
+
+- Low regression: a non-Buffer `Uint8Array` stdin chunk was retained twice (original and
+  copy), doubling the joined request so parsing failed closed. Each chunk is now retained
+  exactly once; a `Uint8Array` is wrapped as a `Buffer` view over the same memory, so
+  clearing it still clears the original chunk.
+- RED (`/tmp/pr1125-fix2-red.log`): the stdin clearing test now requires the exact request
+  digest to parse successfully; it failed with `missing (uint8array)` while the Buffer mode
+  passed. GREEN: embedded focused operator and protected import tests 40 passed, 0 failed.
+
 ## Publication recommendation and limits
 
 Recommend independent exact-candidate review after PM releases publication, then a draft

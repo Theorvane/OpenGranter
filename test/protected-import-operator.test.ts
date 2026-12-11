@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -46,7 +46,8 @@ function markerAdapter(
   dir: string,
   options: { readonly closeDelayMs?: number; readonly wrapStdin?: 'buffer' | 'uint8array' } = {},
 ) {
-  return `import { writeFileSync } from 'node:fs';
+  return `import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 const dir = ${JSON.stringify(dir)};
 const options = ${JSON.stringify(options)};
 const marker = (name) => writeFileSync(dir + '/' + name, name);
@@ -54,7 +55,13 @@ const seen = [];
 export async function openOperator() {
   marker('opened');
   const parse = JSON.parse;
-  JSON.parse = (...args) => { marker('parsed'); return parse(...args); };
+  JSON.parse = (...args) => {
+    marker('parsed');
+    const value = parse(...args);
+    // Only a digest of the successfully parsed text is recorded, never the private request.
+    writeFileSync(dir + '/parsed-digest', createHash('sha256').update(args[0]).digest('hex'));
+    return value;
+  };
   if (options.wrapStdin) {
     const original = process.stdin[Symbol.asyncIterator].bind(process.stdin);
     process.stdin[Symbol.asyncIterator] = async function* () {
@@ -75,7 +82,16 @@ export async function openOperator() {
 }`;
 }
 
-const markers = ['opened', 'parsed', 'received', 'closing', 'zeroed', 'retained', 'closed'];
+const markers = [
+  'opened',
+  'parsed',
+  'parsed-digest',
+  'received',
+  'closing',
+  'zeroed',
+  'retained',
+  'closed',
+];
 async function resetMarkers(dir: string) {
   for (const name of markers) await rm(join(dir, name), { force: true });
 }
@@ -132,10 +148,16 @@ test('executable clears the original stdin byte chunks before cleanup', async ()
   const dir = await mkdtemp(join(tmpdir(), 'operator-cli-synthetic-'));
   try {
     const adapter = join(dir, 'adapter.mjs');
+    const input = '{"accessToken":"synthetic-private-token"}';
     for (const wrapStdin of ['buffer', 'uint8array'] as const) {
       await writeFile(adapter, markerAdapter(dir, { wrapStdin }));
       await resetMarkers(dir);
-      assertUnavailable(runSync([adapter], '{"accessToken":"synthetic-private-token"}'));
+      assertUnavailable(runSync([adapter], input));
+      // The exact request bytes parse once: each received chunk is joined exactly once.
+      assert.equal(
+        await readFile(join(dir, 'parsed-digest'), 'utf8').catch(() => `missing (${wrapStdin})`),
+        sha256(input),
+      );
       assert.equal(await exists(join(dir, 'received')), true);
       assert.equal(await exists(join(dir, 'retained')), false);
       assert.equal(await exists(join(dir, 'zeroed')), true);

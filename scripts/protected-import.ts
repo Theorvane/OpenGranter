@@ -45,9 +45,13 @@ try {
   if (cancellation.signal.aborted) throw new Error('Unavailable');
   let length = 0;
   for await (const chunk of process.stdin) {
-    const bytes: Buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    // Retain the original stream instances so the exact received bytes are cleared.
-    if (chunk instanceof Uint8Array && chunk !== bytes) received.push(chunk);
+    // Each chunk is retained exactly once. A non-Buffer Uint8Array is wrapped as a view over
+    // the same memory, so clearing the retained bytes clears the original stream chunk.
+    const bytes: Buffer = Buffer.isBuffer(chunk)
+      ? chunk
+      : chunk instanceof Uint8Array
+        ? Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+        : Buffer.from(chunk);
     received.push(bytes);
     length += bytes.length;
     if (length > 1048576 || cancellation.signal.aborted) throw new Error('Unavailable');
