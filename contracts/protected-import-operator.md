@@ -17,8 +17,10 @@ the connection; the adapter must release resources itself if setup fails. Ports 
 
 - `connection`: existing `MigrationConnection` targeting an explicitly approved isolated
   database/schema. No implicit connection strings or environment defaults.
-- `namespace` and `configuration`: existing protected handoff paths plus independently
-  verified exact manifest digest, snapshot ID and positive generation. Absolute paths,
+- `namespace` and `configuration`: a valid configuration identifier, existing protected
+  handoff paths plus independently verified exact manifest digest, snapshot ID and positive
+  generation. Ports are validated and captured once before any database access; an invalid
+  namespace fails before migration reads or preflight. Absolute paths,
   private file/directory modes, ownership, bounded reads and no final symlinks remain
   enforced by the existing file loader.
 - `verifyAccessToken`: explicitly approved token verifier returning verified issuer/subject
@@ -38,17 +40,27 @@ argv or Git. Fields retain the existing bootstrap contract: `accessToken`, `requ
 `operation` (`dry-run`, `apply`, `rollback`), exact mutation `confirmation`
 (`snapshotId`, `generation`, `manifestDigest`) and optional exact `reconciliation`
 records from dry-run for a changed generation. JSON cannot select trust, actor, policies,
-database, paths or adapter. Stdin is capped at 1 MiB and byte buffers are cleared;
-JavaScript strings cannot reliably be erased. Use protected-process controls.
+database, paths or adapter. Stdin is capped at 1 MiB and must be valid UTF-8; invalid
+bytes fail closed before parsing. The original received stdin byte chunks and the joined
+buffer are cleared before cleanup; JavaScript strings cannot reliably be erased. Use
+protected-process controls.
 
 Output is metadata-only `ProtectedImportResult` JSON. Status 200 exits 0; failures exit 1.
 Setup/parse/cleanup errors return only `{"status":503,"outcome":"unavailable"}`.
 Node retains its normal experimental warning. Cleanup failure can follow a committed
 operation: reconcile by exact replay, never assume rollback. SIGINT/SIGTERM request
-cancellation; adapters must cooperate. Dry-run writes required audit/namespace metadata
+cancellation: the first signal interrupts a blocked stdin read, and signal handlers stay
+attached until `close()` and buffer clearing finish, so a repeated signal cannot bypass
+cleanup. Cancellation is checked before `openOperator()` and before parsing. Adapter setup,
+verifiers and cleanup must cooperate with cancellation; a hung adapter is not forcibly
+terminated. Dry-run writes required audit/namespace metadata
 but no inventory snapshot. The executable creates no IAM, secrets, routes or listeners.
 
-## Isolated 017 database, migration, backup and rollback
+## Isolated database, complete migration bundle, backup and rollback
+
+The trusted bundle is the complete ordered `001..018` set returned by
+`loadPostgresMigrationSources()`, including `018_builtin_management.sql`. Application
+017 remains the protected import schema and its reopen gate stays explicit.
 
 1. Create a new disposable synthetic cluster/database on this machine with a private Unix
    socket and TCP disabled. Reuse no existing database, accounts, held artifacts or private
@@ -57,14 +69,19 @@ but no inventory snapshot. The executable creates no IAM, secrets, routes or lis
    ownership. Before schema work capture a private custom-format `pg_dump` and migration
    history; restore-test into a second fresh disposable database. Keep backups out of Git/logs.
 3. In a separately authorized maintenance step use the existing source loader and migration
-   runner. Fresh fixtures apply 001..017; isolated 016 fixtures apply remaining 017 through
-   that runner. Preserve both accepted 015 histories, the 016 bridge, all checksums and rows.
+   runner. Fresh fixtures apply 001..018; isolated 016 or 017 fixtures apply the remaining
+   versions through that runner. Preserve both accepted 015 histories, the 016 bridge, all
+   checksums and rows.
    Never rewrite history. Application `017_protected_source_inventory.sql` is independent
    of deployment-owned `347_import`.
-4. Verify complete ordered exact history and the existing 017 schema/constraint/key/FK/
-   PUBLIC-access reopen gate. The executable checks history read-only; bootstrap checks
-   017 inside store transactions. Missing/extra/changed history/schema fails closed. No DDL
-   or history repair runs in this executable.
+4. Verify complete ordered exact `001..018` history and the existing 017 schema/constraint/
+   key/FK/PUBLIC-access reopen gate. The executable first checks history in a
+   `SET TRANSACTION READ ONLY` preflight transaction, then re-verifies the same exact history
+   inside every bootstrap transaction, including the serialized mutating store transaction
+   that also runs the 017 gate, so history changed after preflight fails closed before any
+   mutation. Missing/extra/changed history/schema fails closed. No DDL or history repair runs
+   in this executable. The re-check is a plain read and takes no history row locks, so
+   migrations must not run concurrently with operator use.
 5. With new synthetic protected files and explicitly configured synthetic verifiers, verify
    dry-run, exact apply/replay, changed-pin rejection, permission denial and rollback.
    Confirm inactive rows, retained audit/history and unchanged IAM/secret/route state.

@@ -10,8 +10,13 @@ let result: Awaited<ReturnType<typeof executeProtectedImportOperator>> = {
 };
 const cancellation = new AbortController();
 const cancel = () => cancellation.abort();
-process.once('SIGINT', cancel);
-process.once('SIGTERM', cancel);
+// Persistent handlers: a repeated signal must not bypass close() and buffer clearing.
+process.on('SIGINT', cancel);
+process.on('SIGTERM', cancel);
+// Interrupt a blocked stdin read so cancellation reaches cleanup immediately.
+const interrupt = () => process.stdin.destroy();
+cancellation.signal.addEventListener('abort', interrupt, { once: true });
+const received: Uint8Array[] = [];
 try {
   const [adapterPath, ...extra] = process.argv.slice(2);
   if (!adapterPath || !isAbsolute(adapterPath) || extra.length) throw new Error('Unavailable');
@@ -23,6 +28,7 @@ try {
     typeof adapter.openOperator !== 'function'
   )
     throw new Error('Unavailable');
+  if (cancellation.signal.aborted) throw new Error('Unavailable');
   const opened: unknown = await adapter.openOperator();
   if (
     !opened ||
@@ -36,33 +42,36 @@ try {
   close = async () => {
     await cleanup();
   };
-  const chunks: Buffer[] = [];
+  if (cancellation.signal.aborted) throw new Error('Unavailable');
   let length = 0;
+  for await (const chunk of process.stdin) {
+    const bytes: Buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    // Retain the original stream instances so the exact received bytes are cleared.
+    if (chunk instanceof Uint8Array && chunk !== bytes) received.push(chunk);
+    received.push(bytes);
+    length += bytes.length;
+    if (length > 1048576 || cancellation.signal.aborted) throw new Error('Unavailable');
+  }
+  if (cancellation.signal.aborted) throw new Error('Unavailable');
+  const bytes = Buffer.concat(received);
   try {
-    for await (const chunk of process.stdin) {
-      const bytes = Buffer.from(chunk);
-      chunks.push(bytes);
-      length += bytes.length;
-      if (length > 1048576 || cancellation.signal.aborted) throw new Error('Unavailable');
-    }
-    const bytes = Buffer.concat(chunks);
-    try {
-      const request: unknown = JSON.parse(bytes.toString('utf8'));
-      result = await executeProtectedImportOperator(opened.ports, request, cancellation.signal);
-    } finally {
-      bytes.fill(0);
-    }
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    if (cancellation.signal.aborted) throw new Error('Unavailable');
+    const request: unknown = JSON.parse(text);
+    result = await executeProtectedImportOperator(opened.ports, request, cancellation.signal);
   } finally {
-    for (const chunk of chunks) chunk.fill(0);
+    bytes.fill(0);
   }
 } catch {
   result = { status: 503, outcome: 'unavailable' };
 } finally {
+  for (const chunk of received) chunk.fill(0);
   try {
     await close?.();
   } catch {
     result = { status: 503, outcome: 'unavailable' };
   }
+  cancellation.signal.removeEventListener('abort', interrupt);
   process.removeListener('SIGINT', cancel);
   process.removeListener('SIGTERM', cancel);
 }

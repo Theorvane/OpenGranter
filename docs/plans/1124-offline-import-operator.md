@@ -69,6 +69,34 @@
   `secret:synthetic-1`; the correctly fail-closed unavailable result exposed that test
   setup error. Corrected the synthetic verifier, then reran to the green evidence above.
 
+## Review #6296323953 fixes (2026-12-11)
+
+- Base: merged `origin/main` `3462da7d5568dd85bd6f44caf999f9d99945ae26` without
+  rewriting `807c62d`; the architecture conflict keeps both the built-in management and
+  this operator section. The trusted bundle is now the complete `001..018` set, including
+  `018_builtin_management.sql`; the 017 reopen gate stays explicit.
+- Signals: SIGINT/SIGTERM handlers stay attached until cleanup finishes, the first signal
+  destroys a blocked stdin read, and cancellation is checked before `openOperator()` and
+  before parsing. Original stdin chunks and the joined buffer are cleared before `close()`.
+  Stdin decoding is fatal UTF-8.
+- Operator: ports, including a configuration-identifier namespace, are validated and
+  captured before any await or database access; the connection keeps its receiver.
+  History is checked in a `SET TRANSACTION READ ONLY` preflight and re-verified inside every
+  bootstrap transaction, including the serialized mutating store transaction, closing the
+  preflight-to-commit gap. The re-check takes no history row locks; migrations must not run
+  concurrently with operator use.
+- RED against `807c62d` code (`/tmp/pr1125-red.log`): 6 of 9 tests failed for the expected
+  reasons: lossy UTF-8 reached `JSON.parse`, the original stdin chunk was retained, both
+  signal tests hung before cleanup, the post-preflight history change still applied, and
+  an invalid namespace reached the database. Missing/extra `001..018` history, historical
+  015 checksums and cleanup failure after a committed apply were new coverage that passed.
+- GREEN: embedded focused operator and protected import tests 40 passed, 0 failed; a new
+  disposable native PostgreSQL 17 cluster (private socket, TCP disabled) ran the operator,
+  bootstrap and protected import tests: 42 passed, 0 failed, 0 skipped
+  (`/tmp/pr1125-pg-green.log`). `npm run check` after the merge: exit 0; 11,756 tests,
+  11,723 passed, 0 failed, 33 skipped; type, lint (existing warnings only), planning and
+  six pinned compatibility schema checks passed (`/tmp/pr1125-check.log`).
+
 ## Publication recommendation and limits
 
 Recommend independent exact-candidate review after PM releases publication, then a draft

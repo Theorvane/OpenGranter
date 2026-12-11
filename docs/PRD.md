@@ -1,8 +1,9 @@
 ## Offline inactive import operation (#1124)
 
 A local one-request operator executable wraps the existing protected inactive import
-bootstrap with explicit reviewed verifier/connection inputs and read-only exact migration
-history preflight. It preserves human binding, both permissions and inactive-only audit/apply/
+bootstrap with explicit reviewed verifier/connection inputs, a read-only exact `001..018`
+migration history preflight and the same history re-verified inside every bootstrap
+transaction. It preserves human binding, both permissions and inactive-only audit/apply/
 rollback semantics. Adapter approval and operational deployment remain separate. See the
 [operator contract](../contracts/protected-import-operator.md).
 

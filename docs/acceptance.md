@@ -2257,9 +2257,16 @@ The pinned actual AI SDK consumer must cross both authenticated owned HTTP bases
 ## Protected inactive source provisioning (#1052 / THE-66)
 
 - The offline operator (#1124) requires explicit reviewed connection, approved token and
-  literal-boolean reference verifiers; missing ports and changed full migration history fail
-  closed. Synthetic executable errors remain private. Verify dry-run, exact apply/replay,
-  rollback and missing permission denial through the unchanged bootstrap. See the
+  literal-boolean reference verifiers and a valid configuration-identifier namespace checked
+  before any database access; missing ports and changed full `001..018` migration history
+  fail closed. History is checked in a read-only preflight and re-verified inside the
+  serialized mutating transaction, so a change after preflight cannot mutate. Both trusted
+  015 checksums remain accepted. Synthetic executable errors remain private. Verify dry-run,
+  exact apply/replay, rollback and missing permission denial through the unchanged
+  bootstrap. SIGINT/SIGTERM while stdin is blocked returns metadata-only unavailable after
+  cleanup, and a repeated signal cannot bypass cleanup; original stdin byte chunks are
+  cleared and invalid UTF-8 fails closed. Cleanup failure after a committed apply reports
+  unavailable and exact replay reconciles. See the
   [operator contract](../contracts/protected-import-operator.md).
 
 - Capture actual HANDOFFv1 framing without schema coercion: exact manifest/row/value byte pins, snapshot/generation, original canonical row digest before credentialRef rename, exact protected object-value hashes/strict source-key grammar, counts and foreign references. Reject missing/orphan/mismatched refs, duplicates, altered bytes and enabled requests; retain null versus empty and source disabled/custom/model-family/profile/fallback/settings identities. Use invented2801-row/68-key/63-platform/six-custom/314-value fixtures only in Git.
