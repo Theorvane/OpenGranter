@@ -70,6 +70,16 @@ export function createBuiltinManagementSsoTokenValidator(
   }));
   const snapshot = { keys };
   const resolveKey = createLocalJWKSet(snapshot);
+  // Cache the RFC 9068 verifier and parsed public keys once at startup instead of re-importing per request.
+  // verifyRfc9068 reads activeTime synchronously before its first await, so setting it immediately before
+  // invoking verifyRfc9068(accessToken) captures the exact per-request timestamp safely.
+  let activeTime = 0;
+  const verifyRfc9068 = createRfc9068SsoAccessTokenVerifier({
+    issuer,
+    audience: apiAudience,
+    jwks: snapshot,
+    now: () => activeTime,
+  });
 
   return async (accessToken, idToken, nonce, startedAt) => {
     try {
@@ -93,13 +103,9 @@ export function createBuiltinManagementSsoTokenValidator(
       )
         return undefined;
 
-      const verifyRfc9068 = createRfc9068SsoAccessTokenVerifier({
-        issuer,
-        audience: apiAudience,
-        jwks: snapshot,
-        now: () => time,
-      });
-      const identity = await verifyRfc9068(accessToken);
+      activeTime = time;
+      const pendingIdentity = verifyRfc9068(accessToken);
+      const identity = await pendingIdentity;
       if (!identity) return undefined;
 
       const common = {

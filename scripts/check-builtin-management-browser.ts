@@ -896,10 +896,22 @@ try {
     await cdp.screenshot(join(ssoScreenshotDir, '01-sso-configured-ready.png'));
   }
 
-  // Click native form submit -> 303 to stub issuer -> auto-submit form_post callback -> 303 /management -> AUTH: SSO session.
+  // Simulate a stale/expired cached CSRF (>5 min page-idle) before clicking Continue with SSO:
+  // panelSso submit must refresh /management/auth/bootstrap first and complete native form POST -> 303 -> callback -> AUTH: SSO.
+  const bootstrapCountBeforeClick = ssoStack.observed.filter(
+    (r) => r.path === '/management/auth/bootstrap' && r.status === 200,
+  ).length;
+  await cdp.evaluate(
+    "document.querySelector('#sso-csrf-input').value = 'stale-expired-csrf-sentinel'",
+  );
   await cdp.evaluate("document.querySelector('#sso-continue-btn').click()");
   await waitCondition(
     `location.origin === ${JSON.stringify(ssoStack.origin)} && document.querySelector('#session-view') && !document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#principal-name')?.textContent.trim() === 'synthetic-sso-human' && document.querySelector('#principal-method')?.textContent.trim() === 'AUTH: SSO'`,
+  );
+  assert.ok(
+    ssoStack.observed.filter((r) => r.path === '/management/auth/bootstrap' && r.status === 200)
+      .length > bootstrapCountBeforeClick,
+    'SSO submit must refresh /management/auth/bootstrap before native form submission',
   );
   await delay(600);
   assert.equal(

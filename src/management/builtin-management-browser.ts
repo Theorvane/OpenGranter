@@ -559,22 +559,29 @@ const script = `(function () {
   });
 
   panelSso.addEventListener('submit', async function (event) {
-    if (!ssoAvailable) {
-      event.preventDefault();
-      return;
-    }
-    if (ssoCsrfInput.value) {
-      return;
-    }
     event.preventDefault();
+    if (!ssoAvailable) {
+      return;
+    }
     ssoContinueBtn.disabled = true;
+    ssoCsrfInput.value = '';
     try {
       await loadCapabilities();
       if (ssoAvailable && ssoCsrfInput.value) {
-        panelSso.submit();
+        HTMLFormElement.prototype.submit.call(panelSso);
+        return;
       }
-    } finally {
       ssoContinueBtn.disabled = !ssoAvailable;
+    } catch {
+      ssoContinueBtn.disabled = !ssoAvailable;
+    }
+  });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      ssoCsrfInput.value = '';
+      ssoContinueBtn.disabled = !ssoAvailable;
+      void refresh().catch(function () {});
     }
   });
 

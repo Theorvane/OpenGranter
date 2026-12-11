@@ -219,3 +219,88 @@ test('bounded HTTPS token transport rejects invalid endpoint or TLS pin configur
     }),
   );
 });
+
+test('bounded HTTPS token transport omits SNI for bracketed IPv6 literals and aborts immediately on incomplete response close', async () => {
+  const ipv6Endpoint = 'https://[::1]:8443/realms/management/protocol/openid-connect/token';
+  const fake = fakeRequest(() => ({
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    chunks: [Buffer.from('{"ok":true}')],
+  }));
+  const transport = createBuiltinManagementSsoTokenTransport({
+    tokenEndpoint: ipv6Endpoint,
+    tls: { request: fake.port },
+  });
+  const res = await transport(ipv6Endpoint, {
+    method: 'POST',
+    headers: {
+      authorization: `Basic ${Buffer.from('client:secret').toString('base64')}`,
+      'content-type': 'application/x-www-form-urlencoded',
+      accept: 'application/json',
+    },
+    body: 'grant_type=authorization_code&code=abc',
+    redirect: 'error',
+    credentials: 'omit',
+    cache: 'no-store',
+    signal: new AbortController().signal,
+  });
+  assert.equal(res.status, 200);
+  assert.equal(fake.options?.hostname, '::1');
+  assert.equal(
+    fake.options?.servername,
+    undefined,
+    'IPv6 literal must not set invalid SNI servername',
+  );
+
+  // Abrupt incomplete response close must reject immediately without waiting for 10s timeout.
+  const closeTransport = createBuiltinManagementSsoTokenTransport({
+    tokenEndpoint,
+    tls: {
+      request: ((_options, callback) => {
+        const req = Object.assign(new EventEmitter(), {
+          destroyed: false,
+          destroy() {
+            req.destroyed = true;
+            return req;
+          },
+          end() {
+            const incoming = Object.assign(new EventEmitter(), {
+              statusCode: 200,
+              headers: { 'content-type': 'application/json' },
+              complete: false,
+              destroyed: false,
+              destroy() {
+                incoming.destroyed = true;
+                return incoming;
+              },
+            }) as unknown as IncomingMessage;
+            queueMicrotask(() => {
+              callback(incoming);
+              incoming.emit('close');
+            });
+            return req;
+          },
+        }) as unknown as ClientRequest;
+        return req;
+      }) as typeof fake.port,
+    },
+  });
+  const start = Date.now();
+  await assert.rejects(
+    closeTransport(tokenEndpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Basic ${Buffer.from('client:secret').toString('base64')}`,
+        'content-type': 'application/x-www-form-urlencoded',
+        accept: 'application/json',
+      },
+      body: 'grant_type=authorization_code&code=abc',
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: new AbortController().signal,
+    }),
+    /Management SSO token exchange unavailable/u,
+  );
+  assert.ok(Date.now() - start < 2000, 'incomplete response close must fail immediately');
+});

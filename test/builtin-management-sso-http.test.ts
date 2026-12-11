@@ -871,7 +871,7 @@ test('callback rejects bad provenance, RFC 9207 iss mismatches (success and erro
       };
     };
 
-    // Absent, null, and wrong Origin -> 403, clears login cookie, no exchange call.
+    // Absent, null, and wrong Origin -> 403 WITHOUT clearing login cookie or aborting live tx.
     for (const badOrigin of [null, 'null', appOrigin, 'https://evil.synthetic.test'] as const) {
       const s = await startFresh();
       const res = await f.submitCallback({
@@ -881,15 +881,22 @@ test('callback rejects bad provenance, RFC 9207 iss mismatches (success and erro
         originHeader: badOrigin,
       });
       assert.equal(res.status, 403);
-      assert.ok(
-        res.headers
-          .getSetCookie()
-          .some((c) => c.includes('__Host-og-sso-login=;') && c.includes('Max-Age=0')),
+      assert.equal(
+        res.headers.getSetCookie().some((c) => c.includes('__Host-og-sso-login')),
+        false,
+        'untrusted Origin must not clear victim __Host-og-sso-login cookie',
       );
+      // Victim's genuine callback still succeeds because the live transaction was not cancelled.
+      const legitimate = await f.submitCallback({
+        loginCookie: s.started.loginCookiePair,
+        controlCookie: s.control.cookie,
+        formFields: { iss: issuer, state: s.state, code: 'victim-legitimate-code' },
+      });
+      assert.equal(legitimate.status, 303);
     }
 
-    // RFC 9207 iss missing, wrong, duplicate on success AND on error response -> 401 before token exchange.
-    const issCases: [string, string][][] = [
+    // RFC 9207 iss missing, wrong, duplicate on success AND on error response -> 401 BEFORE consumption or token exchange.
+    const invalidIssCases: [string, string][][] = [
       [
         ['state', 'REPLACE'],
         ['code', 'abc'],
@@ -911,17 +918,13 @@ test('callback rejects bad provenance, RFC 9207 iss mismatches (success and erro
       ],
       [
         ['iss', 'https://wrong-issuer.synthetic.test/realms/management'],
-        ['state', 'REPLACE'],
-        ['error', 'access_denied'],
-      ],
-      [
-        ['iss', issuer],
         ['state', 'REPLACE'],
         ['error', 'access_denied'],
       ],
     ];
-    for (const fields of issCases) {
+    for (const fields of invalidIssCases) {
       const s = await startFresh();
+      const before = f.exchangeCalls;
       const patched: [string, string][] = fields.map(([k, v]) => [
         k,
         v === 'REPLACE' ? s.state : v,
@@ -932,17 +935,44 @@ test('callback rejects bad provenance, RFC 9207 iss mismatches (success and erro
         formFields: patched,
       });
       assert.equal(res.status, 401);
-      assert.ok(
-        res.headers
-          .getSetCookie()
-          .some((c) => c.includes('__Host-og-sso-login=;') && c.includes('Max-Age=0')),
-      );
+      assert.equal(f.exchangeCalls, before, 'token endpoint must never be called on invalid iss');
+      // Because invalid iss was rejected BEFORE consumption, the legitimate callback still completes.
+      const legitimate = await f.submitCallback({
+        loginCookie: s.started.loginCookiePair,
+        controlCookie: s.control.cookie,
+        formFields: { iss: issuer, state: s.state, code: 'valid-after-bad-iss' },
+      });
+      assert.equal(legitimate.status, 303);
+      assert.equal(f.exchangeCalls, before + 1);
     }
-    assert.equal(
-      f.exchangeCalls,
-      0,
-      'token endpoint must never be called before valid iss/state/provenance',
+
+    const callsBeforeGenuineError = f.exchangeCalls;
+    // Genuine IdP error response with valid issuer Origin + exact iss + exact state -> consumes tx & clears login cookie without token exchange.
+    const sGenuineError = await startFresh();
+    const errRes = await f.submitCallback({
+      loginCookie: sGenuineError.started.loginCookiePair,
+      controlCookie: sGenuineError.control.cookie,
+      formFields: { iss: issuer, state: sGenuineError.state, error: 'access_denied' },
+    });
+    assert.equal(errRes.status, 401);
+    assert.ok(
+      errRes.headers
+        .getSetCookie()
+        .some((c) => c.includes('__Host-og-sso-login=;') && c.includes('Max-Age=0')),
     );
+    assert.equal(f.exchangeCalls, callsBeforeGenuineError);
+    // Consumed by genuine IdP error: replay cannot succeed.
+    assert.equal(
+      (
+        await f.submitCallback({
+          loginCookie: sGenuineError.started.loginCookiePair,
+          controlCookie: sGenuineError.control.cookie,
+          formFields: { iss: issuer, state: sGenuineError.state, code: 'after-idp-error' },
+        })
+      ).status,
+      401,
+    );
+    assert.equal(f.exchangeCalls, callsBeforeGenuineError);
 
     // Wrong state and missing __Host-og-sso-login cookie -> 401.
     const sWrongState = await startFresh();
@@ -968,6 +998,7 @@ test('callback rejects bad provenance, RFC 9207 iss mismatches (success and erro
     );
 
     // Replay of consumed transaction -> 401, second exchange never runs.
+    const callsBeforeReplay = f.exchangeCalls;
     const sReplay = await startFresh();
     const first = await f.submitCallback({
       loginCookie: sReplay.started.loginCookiePair,
@@ -975,14 +1006,14 @@ test('callback rejects bad provenance, RFC 9207 iss mismatches (success and erro
       formFields: { iss: issuer, state: sReplay.state, code: 'valid-once' },
     });
     assert.equal(first.status, 303);
-    assert.equal(f.exchangeCalls, 1);
+    assert.equal(f.exchangeCalls, callsBeforeReplay + 1);
     const second = await f.submitCallback({
       loginCookie: sReplay.started.loginCookiePair,
       controlCookie: sReplay.control.cookie,
       formFields: { iss: issuer, state: sReplay.state, code: 'valid-once' },
     });
     assert.equal(second.status, 401);
-    assert.equal(f.exchangeCalls, 1);
+    assert.equal(f.exchangeCalls, callsBeforeReplay + 1);
   } finally {
     await f.db.close();
   }
@@ -1407,6 +1438,256 @@ test('socket enforces per-route content-type and body bounds (32 KiB callback, 4
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+    await f.db.close();
+  }
+});
+
+test('SSO login, callback, and cancel succeed behind TLS reverse-proxy forwarding headers while granting them zero authority', async () => {
+  const f = await createSsoFixture();
+  try {
+    const proxyHeaders = {
+      'x-forwarded-for': '203.0.113.10',
+      'x-forwarded-proto': 'https',
+      'x-forwarded-host': 'spoofed.proxy.test',
+      forwarded: 'for=203.0.113.10;proto=https;host=spoofed.proxy.test',
+    };
+
+    const control = await f.bootstrap();
+    const loginRes = await f.handle(
+      new Request(`${appOrigin}/management/auth/sso/login`, {
+        method: 'POST',
+        headers: {
+          host: new URL(appOrigin).host,
+          origin: appOrigin,
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+          'sec-fetch-user': '?1',
+          'content-type': 'application/x-www-form-urlencoded',
+          cookie: control.cookie,
+          ...proxyHeaders,
+        },
+        body: new URLSearchParams({ csrf: control.csrf }).toString(),
+      }),
+    );
+    assert.equal(loginRes.status, 303);
+    const authUrl = new URL(loginRes.headers.get('location') ?? '');
+    assert.equal(
+      authUrl.searchParams.get('redirect_uri'),
+      `${appOrigin}/management/auth/sso/callback`,
+      'forwarding headers must never influence redirect_uri',
+    );
+    const state = authUrl.searchParams.get('state') ?? '';
+    const loginCookiePair =
+      loginRes.headers
+        .getSetCookie()
+        .find((c) => c.startsWith('__Host-og-sso-login='))
+        ?.split(';')[0] ?? '';
+
+    // Cancel also succeeds behind forwarding headers.
+    const cancelControl = await f.bootstrap();
+    await f.startSsoLogin(cancelControl.cookie, cancelControl.csrf);
+    const cancelRes = await f.apiRequest(
+      '/management/auth/sso/cancel',
+      'POST',
+      cancelControl.cookie,
+      { csrf: cancelControl.csrf },
+      proxyHeaders,
+    );
+    assert.equal(cancelRes.status, 200);
+
+    // Callback with matching Host/Origin and proxy forwarding headers succeeds.
+    const cbControl = await f.bootstrap();
+    const cbStarted = await f.startSsoLogin(cbControl.cookie, cbControl.csrf);
+    const cbRes = await f.submitCallback({
+      loginCookie: cbStarted.loginCookiePair,
+      controlCookie: cbControl.cookie,
+      formFields: {
+        iss: issuer,
+        state: cbStarted.authUrl?.searchParams.get('state') ?? '',
+        code: 'proxy-valid-code',
+      },
+      extraHeaders: proxyHeaders,
+    });
+    assert.equal(cbRes.status, 303);
+
+    // Mismatched Host/Origin still rejected 403 even with forwarding headers.
+    const spoofedHost = await f.submitCallback({
+      loginCookie: loginCookiePair,
+      controlCookie: control.cookie,
+      formFields: { iss: issuer, state, code: 'spoofed-host-code' },
+      extraHeaders: { ...proxyHeaders, host: 'spoofed.proxy.test' },
+    });
+    assert.equal(spoofedHost.status, 403);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('SSO control session remains valid across full 120s transaction window even after 250s page wait', async () => {
+  const f = await createSsoFixture();
+  try {
+    const control = await f.bootstrap();
+    // Wait 250s on the login page before starting SSO (control TTL is 300s).
+    f.advance(250_000);
+    const started = await f.startSsoLogin(control.cookie, control.csrf);
+    assert.equal(started.res.status, 303);
+
+    // Complete IdP authentication 55s later (305s after initial bootstrap, within the 120s SSO window).
+    f.advance(55_000);
+    const cb = await f.submitCallback({
+      loginCookie: started.loginCookiePair,
+      controlCookie: control.cookie,
+      formFields: {
+        iss: issuer,
+        state: started.authUrl?.searchParams.get('state') ?? '',
+        code: 'full-120s-window-code',
+      },
+    });
+    assert.equal(
+      cb.status,
+      303,
+      'callback within 120s SSO window must not be truncated by 300s control TTL',
+    );
+
+    // Control still cannot outlive the 120s SSO window (120s after sso/login -> 401).
+    const control2 = await f.bootstrap();
+    f.advance(250_000);
+    const started2 = await f.startSsoLogin(control2.cookie, control2.csrf);
+    assert.equal(started2.res.status, 303);
+    f.advance(120_000);
+    const expiredCb = await f.submitCallback({
+      loginCookie: started2.loginCookiePair,
+      controlCookie: control2.cookie,
+      formFields: {
+        iss: issuer,
+        state: started2.authUrl?.searchParams.get('state') ?? '',
+        code: 'expired-120s-window-code',
+      },
+    });
+    assert.equal(expiredCb.status, 401);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('readClientSecret failure audits unavailable with clear cookie, and malformed /sso/cancel JSON returns 403 with denied audit', async () => {
+  let failSecret = false;
+  const f = await createSsoFixture();
+  const handleWithThrowingSecret = createBuiltinManagementHandler({
+    client: f.client,
+    origin: appOrigin,
+    now: () => 2_000_000_000_000,
+    monotonic: () => 1_000_000,
+    sso: {
+      ...f.ssoConfig,
+      clientSecret: () => {
+        if (failSecret) throw new Error('secret backend offline');
+        return clientSecretValue;
+      },
+    },
+  });
+
+  try {
+    const bootRes = await handleWithThrowingSecret(
+      new Request(`${appOrigin}/management/auth/bootstrap`, {
+        method: 'GET',
+        headers: {
+          host: new URL(appOrigin).host,
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'same-origin',
+          'sec-fetch-dest': 'empty',
+          'x-opengranter-management': '1',
+          accept: 'application/json',
+        },
+      }),
+    );
+    assert.equal(bootRes.status, 200);
+    const bootCookie = bootRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const bootCsrf = ((await bootRes.json()) as { csrf: string }).csrf;
+
+    // Malformed JSON on /management/auth/sso/cancel returns 403 + audits 'denied' (not 503/'unavailable').
+    const badCancelRes = await handleWithThrowingSecret(
+      new Request(`${appOrigin}/management/auth/sso/cancel`, {
+        method: 'POST',
+        headers: {
+          host: new URL(appOrigin).host,
+          origin: appOrigin,
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'same-origin',
+          'sec-fetch-dest': 'empty',
+          'x-opengranter-management': '1',
+          accept: 'application/json',
+          'content-type': 'application/json',
+          'content-length': '9',
+          cookie: bootCookie,
+        },
+        body: '{not-json',
+      }),
+    );
+    assert.equal(badCancelRes.status, 403);
+    const cancelAudit = await f.db.query<{ operation: string; outcome: string }>(
+      "SELECT operation, outcome FROM management_auth_audit WHERE operation='logout' ORDER BY event_id DESC LIMIT 1",
+    );
+    assert.deepEqual(cancelAudit.rows[0], { operation: 'logout', outcome: 'denied' });
+
+    // readClientSecret() throw during callback returns 503, clears __Host-og-sso-login, AND appends audit('unavailable').
+    const loginRes = await handleWithThrowingSecret(
+      new Request(`${appOrigin}/management/auth/sso/login`, {
+        method: 'POST',
+        headers: {
+          host: new URL(appOrigin).host,
+          origin: appOrigin,
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+          'content-type': 'application/x-www-form-urlencoded',
+          cookie: bootCookie,
+        },
+        body: new URLSearchParams({ csrf: bootCsrf }).toString(),
+      }),
+    );
+    assert.equal(loginRes.status, 303);
+    const state = new URL(loginRes.headers.get('location') ?? '').searchParams.get('state') ?? '';
+    const loginCookiePair =
+      loginRes.headers
+        .getSetCookie()
+        .find((c) => c.startsWith('__Host-og-sso-login='))
+        ?.split(';')[0] ?? '';
+
+    const unavailableBefore = await f.db.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM management_auth_audit WHERE operation='login' AND outcome='unavailable'",
+    );
+    failSecret = true;
+    const cbRes = await handleWithThrowingSecret(
+      new Request(`${appOrigin}/management/auth/sso/callback`, {
+        method: 'POST',
+        headers: {
+          host: new URL(appOrigin).host,
+          origin: issuerOrigin,
+          'sec-fetch-site': 'cross-site',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+          'content-type': 'application/x-www-form-urlencoded',
+          cookie: loginCookiePair,
+        },
+        body: new URLSearchParams({ iss: issuer, state, code: 'secret-fail-code' }).toString(),
+      }),
+    );
+    assert.equal(cbRes.status, 503);
+    assert.ok(
+      cbRes.headers
+        .getSetCookie()
+        .some((c) => c.startsWith('__Host-og-sso-login=;') && c.includes('Max-Age=0')),
+    );
+    const unavailableAfter = await f.db.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM management_auth_audit WHERE operation='login' AND outcome='unavailable'",
+    );
+    assert.equal(
+      Number(unavailableAfter.rows[0]?.count),
+      Number(unavailableBefore.rows[0]?.count) + 1,
+    );
+  } finally {
     await f.db.close();
   }
 });

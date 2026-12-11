@@ -75,6 +75,8 @@ interface Session {
   readonly monoBirth: number;
   wall: number;
   mono: number;
+  controlDeadlineWall?: number;
+  controlDeadlineMono?: number;
   generation: number;
   loginConsumed?: boolean;
   readonly authMethod?: AuthMethod;
@@ -254,14 +256,6 @@ function readSingleCookie(request: Request, name: string): string | undefined {
   return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : undefined;
 }
 
-function hasForwardingHeaders(request: Request): boolean {
-  if (request.headers.has('forwarded')) return true;
-  for (const name of request.headers.keys()) {
-    if (name.startsWith('x-forwarded-')) return true;
-  }
-  return false;
-}
-
 /** Private read-only management boundary with optional explicitly configured OIDC/SSO login. */
 export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
   if (ports.bootstrapSignup !== undefined && !isValidBootstrapSignupPort(ports.bootstrapSignup)) {
@@ -341,10 +335,19 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
       const limit = session.absoluteLimitMs ?? 0;
       return limit > 0 && wall - session.birth < limit && mono - session.monoBirth < limit;
     }
-    const limit = session.authMethod === 'standard' ? absoluteMs : controlMs;
+    if (session.authMethod === 'standard') {
+      return (
+        wall - session.birth < absoluteMs &&
+        mono - session.monoBirth < absoluteMs &&
+        wall - session.wall < idleMs &&
+        mono - session.mono < idleMs
+      );
+    }
+    const controlWallEnd = session.controlDeadlineWall ?? session.birth + controlMs;
+    const controlMonoEnd = session.controlDeadlineMono ?? session.monoBirth + controlMs;
     return (
-      wall - session.birth < limit &&
-      mono - session.monoBirth < limit &&
+      wall < controlWallEnd &&
+      mono < controlMonoEnd &&
       wall - session.wall < idleMs &&
       mono - session.mono < idleMs
     );
@@ -497,7 +500,6 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           request.headers.has('authorization') ||
           request.headers.has('transfer-encoding') ||
           request.headers.has('x-csrf-token') ||
-          hasForwardingHeaders(request) ||
           request.headers.get('host') !== host ||
           request.headers.get('origin') !== origin ||
           request.headers.get('sec-fetch-site') !== 'same-origin' ||
@@ -548,6 +550,17 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         const wall = now();
         const mono = monotonic();
         if (!Number.isFinite(wall) || !Number.isFinite(mono)) return error(503);
+        // Ensure backing control session stays valid for the full 120s SSO window without granting login authority.
+        found.session.wall = wall;
+        found.session.mono = mono;
+        found.session.controlDeadlineWall = Math.max(
+          found.session.birth + controlMs,
+          wall + ssoTransactionMs,
+        );
+        found.session.controlDeadlineMono = Math.max(
+          found.session.monoBirth + controlMs,
+          mono + ssoTransactionMs,
+        );
         const loginHandle = token();
         const txKey = digest(loginHandle);
         const tx: SsoTransaction = {
@@ -592,11 +605,11 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
 
       if (sso && url.pathname === '/management/auth/sso/callback') {
         operation = 'login';
-        clearLoginOnCatch = true;
         const loginHandle = readSingleCookie(request, ssoLoginCookieName);
         const loginKey = loginHandle ? digest(loginHandle) : undefined;
         const secFetchSite = request.headers.get('sec-fetch-site');
         const secFetchUser = request.headers.get('sec-fetch-user');
+        // Validate untrusted Origin / Fetch Metadata provenance FIRST without mutating victim state or cookie.
         if (
           request.method !== 'POST' ||
           url.search ||
@@ -606,7 +619,6 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           request.signal.aborted ||
           request.headers.has('authorization') ||
           request.headers.has('transfer-encoding') ||
-          hasForwardingHeaders(request) ||
           request.headers.get('host') !== host ||
           request.headers.get('origin') !== sso.issuerOrigin ||
           request.headers.get('sec-fetch-mode') !== 'navigate' ||
@@ -615,12 +627,8 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           (secFetchUser !== null && secFetchUser !== '?1') ||
           !isFormUrlEncoded(request.headers.get('content-type'))
         ) {
-          if (loginKey) {
-            const matched = ssoTransactions.get(loginKey);
-            if (matched) cancelControlTransactions(matched.controlKey);
-          }
           await audit('denied');
-          return withClearSsoLogin(error(403));
+          return error(403);
         }
 
         sweep();
@@ -630,8 +638,6 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           return withClearSsoLogin(error(401));
         }
 
-        // Atomically consume transaction ONCE before async body parsing or token exchange.
-        tx.consumed = true;
         const exchangeStartWall = now();
         const exchangeStartMono = monotonic();
         const exchangeWallDeadline = exchangeStartWall + ssoExchangeTimeoutMs;
@@ -655,63 +661,68 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           );
         };
 
+        // Parse bounded form body and enforce RFC 9207 `iss` + `state` BEFORE atomically consuming tx.
+        let bytes: Buffer;
         try {
-          let bytes: Buffer;
-          try {
-            bytes = await readBoundedBytes(request.body, 32768, exchangeSignal);
-          } catch {
+          bytes = await readBoundedBytes(request.body, 32768, exchangeSignal);
+        } catch {
+          await audit('denied');
+          return error(401);
+        }
+
+        let form: URLSearchParams;
+        try {
+          form = new URLSearchParams(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        } catch {
+          await audit('denied');
+          return error(401);
+        }
+
+        const allowedCallbackFields = new Set([
+          'iss',
+          'state',
+          'code',
+          'error',
+          'error_description',
+          'error_uri',
+          'session_state',
+        ]);
+        for (const field of form.keys()) {
+          if (!allowedCallbackFields.has(field) || form.getAll(field).length !== 1) {
+            await audit('denied');
+            return error(401);
+          }
+        }
+
+        // Enforce RFC 9207 `iss` on BOTH success and error responses before transaction consumption or exchange.
+        const callbackIss = form.get('iss');
+        const callbackState = form.get('state');
+        const callbackCode = form.get('code');
+        if (
+          callbackIss !== sso.issuer ||
+          !callbackState ||
+          !safeEqual(callbackState, tx.state) ||
+          !exchangeLive()
+        ) {
+          await audit('denied');
+          return error(401);
+        }
+
+        // Atomically consume transaction ONCE after provenance, RFC 9207 `iss`, and `state` are verified.
+        if (tx.consumed || !txActive(tx)) {
+          await audit('denied');
+          return withClearSsoLogin(error(401));
+        }
+        tx.consumed = true;
+        clearLoginOnCatch = true;
+
+        try {
+          if (form.has('error') || !callbackCode || callbackCode.length > 4096) {
             await audit('denied');
             return withClearSsoLogin(error(401));
           }
 
-          let form: URLSearchParams;
-          try {
-            form = new URLSearchParams(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-          } catch {
-            await audit('denied');
-            return withClearSsoLogin(error(401));
-          }
-
-          const allowedCallbackFields = new Set([
-            'iss',
-            'state',
-            'code',
-            'error',
-            'error_description',
-            'error_uri',
-            'session_state',
-          ]);
-          for (const field of form.keys()) {
-            if (!allowedCallbackFields.has(field) || form.getAll(field).length !== 1) {
-              await audit('denied');
-              return withClearSsoLogin(error(401));
-            }
-          }
-
-          // Enforce RFC 9207 `iss` on BOTH success and error responses before token exchange.
-          const callbackIss = form.get('iss');
-          const callbackState = form.get('state');
-          const callbackCode = form.get('code');
-          if (
-            callbackIss !== sso.issuer ||
-            !callbackState ||
-            !safeEqual(callbackState, tx.state) ||
-            form.has('error') ||
-            !callbackCode ||
-            callbackCode.length > 4096 ||
-            !txActive(tx) ||
-            !exchangeLive()
-          ) {
-            await audit('denied');
-            return withClearSsoLogin(error(401));
-          }
-
-          let secret: string;
-          try {
-            secret = sso.readClientSecret();
-          } catch {
-            return withClearSsoLogin(error(503));
-          }
+          const secret = sso.readClientSecret();
 
           const basicAuth = Buffer.from(
             `${encodeURIComponent(sso.clientId)}:${encodeURIComponent(secret)}`,
@@ -799,7 +810,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
             return withClearSsoLogin(error(401));
           }
 
-          if (!ssoBindings) return withClearSsoLogin(error(503));
+          if (!ssoBindings) throw new Error('SSO identity binding reader unavailable');
           let principalId: string | undefined;
           try {
             principalId = await ssoBindings.resolveHumanPrincipal({
@@ -855,7 +866,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
 
           sessions.delete(tx.controlKey);
           sweep();
-          if (sessions.size >= capacity) return withClearSsoLogin(error(503));
+          if (sessions.size >= capacity) throw new Error('Management session capacity unavailable');
 
           const rawSession = token();
           const sessionKey = digest(rawSession);
@@ -905,7 +916,6 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           request.signal.aborted ||
           request.headers.has('authorization') ||
           request.headers.has('transfer-encoding') ||
-          hasForwardingHeaders(request) ||
           request.headers.get('host') !== host ||
           request.headers.get('origin') !== origin ||
           request.headers.get('sec-fetch-site') !== 'same-origin' ||
@@ -926,15 +936,15 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         let suppliedCsrf: string | null = null;
         const contentLength = request.headers.get('content-length');
         const hasBody = request.body !== null && contentLength !== null && contentLength !== '0';
-        if (hasBody) {
-          const body = await json(request);
-          if (Object.keys(body).some((k) => k !== 'csrf') || typeof body.csrf !== 'string') {
-            await audit('denied');
-            return error(403);
-          }
-          suppliedCsrf = body.csrf;
-        } else {
-          if (request.body !== null) {
+        try {
+          if (hasBody) {
+            const body = await json(request);
+            if (Object.keys(body).some((k) => k !== 'csrf') || typeof body.csrf !== 'string') {
+              await audit('denied');
+              return error(403);
+            }
+            suppliedCsrf = body.csrf;
+          } else if (request.body !== null) {
             const bytes = await readBoundedBytes(request.body, 4096, request.signal);
             if (bytes.length > 0) {
               if (request.headers.get('content-type') !== 'application/json') {
@@ -961,6 +971,9 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           } else {
             suppliedCsrf = request.headers.get('x-csrf-token');
           }
+        } catch {
+          await audit('denied');
+          return error(403);
         }
         if (!suppliedCsrf || !safeEqual(suppliedCsrf, found.session.csrf)) {
           await audit('denied');
@@ -968,6 +981,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         }
         found.session.loginConsumed = true;
         cancelControlTransactions(found.key);
+        clearLoginOnCatch = true;
         await audit('allowed', null);
         const res = response(200, { cancelled: true });
         res.headers.append('set-cookie', clearSsoLoginCookie());

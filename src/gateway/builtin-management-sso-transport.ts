@@ -83,8 +83,11 @@ export function createBuiltinManagementSsoTokenTransport(options: {
   const localAddress = tls?.localAddress;
   if (localAddress !== undefined && (typeof localAddress !== 'string' || isIP(localAddress) === 0))
     throw new Error('Invalid management SSO configuration');
-  const servername =
-    tls?.servername ?? (isIP(endpointUrl.hostname) === 0 ? endpointUrl.hostname : undefined);
+  const bareHost =
+    endpointUrl.hostname.startsWith('[') && endpointUrl.hostname.endsWith(']')
+      ? endpointUrl.hostname.slice(1, -1)
+      : endpointUrl.hostname;
+  const servername = tls?.servername ?? (isIP(bareHost) === 0 ? endpointUrl.hostname : undefined);
   if (
     servername !== undefined &&
     (typeof servername !== 'string' || servername.length === 0 || /[\s\p{Cc}]/u.test(servername))
@@ -98,7 +101,7 @@ export function createBuiltinManagementSsoTokenTransport(options: {
     throw new Error('Invalid management SSO configuration');
   const path = endpointUrl.pathname;
   const hostHeader = endpointUrl.host;
-  const hostname = endpointUrl.hostname;
+  const hostname = bareHost;
 
   return async (url, init) => {
     const fail = () => new Error('Management SSO token exchange unavailable');
@@ -193,6 +196,9 @@ export function createBuiltinManagementSsoTokenTransport(options: {
             chunks.push(Buffer.from(chunk));
           });
           response.once('aborted', abort);
+          response.once('close', () => {
+            if (!settled && !response.complete) abort();
+          });
           response.once('end', () => {
             if (settled) return;
             settled = true;
