@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { discoverApprovedConfigurationRegistry } from '../src/configuration/owned-configuration.ts';
 import { mountSessionManagementOperations } from '../src/management/operations-session.ts';
 import {
   type RegistrationConfiguration,
+  readOwnedConfiguration,
+  readRegistrationRegistry,
   registrationDisplay,
 } from '../src/management/owned-configuration-client.ts';
 import { mountOwnedConfigurationPanel } from '../src/management/owned-configuration-panel.ts';
@@ -729,4 +732,93 @@ test('session expiry after editing clears registration before create reaches HTT
   await tick();
   assert.equal(creates, 0);
   app.dispose();
+});
+
+test('Jev-enabled deployment approved-registry discovery stays compatible with readRegistrationRegistry and mountConfigurationRegistration', async () => {
+  const discovered = discoverApprovedConfigurationRegistry({
+    ...registry,
+    jev: { origin: 'https://jev.sanhouse.kr', credentialRefs: ['secret:jev-homeserver'] },
+  });
+  const outcome = await readRegistrationRegistry(
+    async () => Response.json({ registry: discovered }),
+    new AbortController().signal,
+  );
+  assert.equal(outcome.state, 'ready');
+  assert.equal(JSON.stringify(outcome).includes('secret:jev-homeserver'), false);
+
+  const { root, panel } = await editor({
+    discovery: Response.json({ registry: discovered }),
+  });
+  assert.match(text(root), /Approved registry snapshot: v1/);
+  assert.doesNotMatch(text(root), /secret:jev-homeserver/);
+  panel.dispose();
+});
+
+test('owned-configuration-client rejects administrator-priority credentialRef and Unicode format/separator controls in description', async () => {
+  const baseRoute = {
+    id: 'route-1',
+    alias: 'chat',
+    strategy: 'administrator-priority',
+    candidates: [
+      {
+        id: 'candidate-1',
+        transportProviderId: 'direct',
+        providerId: 'direct',
+        upstreamModelId: 'gpt-fixture',
+        providerSlug: null,
+        priority: 0,
+      },
+    ],
+    research: { enabled: false, environment: 'research', sharePrompt: false },
+  };
+  const badConfigs = [
+    {
+      schemaVersion: 1,
+      providers: [provider],
+      routes: [
+        {
+          ...baseRoute,
+          research: {
+            enabled: false,
+            environment: 'research',
+            sharePrompt: false,
+            credentialRef: 'secret:unexpected',
+          },
+        },
+      ],
+    },
+    {
+      schemaVersion: 1,
+      providers: [provider],
+      routes: [
+        {
+          ...baseRoute,
+          candidates: [{ ...baseRoute.candidates[0], description: 'bidi\u202Etext' }],
+        },
+      ],
+    },
+    {
+      schemaVersion: 1,
+      providers: [provider],
+      routes: [
+        {
+          ...baseRoute,
+          candidates: [{ ...baseRoute.candidates[0], description: 'sep\u2028text' }],
+        },
+      ],
+    },
+  ];
+  for (const config of badConfigs) {
+    const res = await readOwnedConfiguration(
+      async () =>
+        Response.json({
+          publication: { revision: 1, generation: 1 },
+          configuration: config,
+          provenance: null,
+        }),
+      1,
+      new AbortController().signal,
+    );
+    assert.equal(res.state, 'unavailable');
+  }
 });

@@ -16,7 +16,7 @@ const candidateDescription = z
   .trim()
   .min(1)
   .max(256)
-  .refine((value) => !/[\p{Cc}]/u.test(value));
+  .refine((value) => !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(value));
 const unitInterval = z
   .number()
   .refine((value) => Number.isFinite(value) && value >= 0 && value <= 1);
@@ -210,14 +210,6 @@ export function discoverApprovedConfigurationRegistry(
       }
       return 0;
     }),
-    ...(registry.jev === undefined
-      ? {}
-      : {
-          jev: {
-            origin: registry.jev.origin,
-            credentialRefs: [...registry.jev.credentialRefs].sort(compare),
-          },
-        }),
   };
 }
 

@@ -41,38 +41,147 @@ export interface JevChatRequestLike {
   readonly max_completion_tokens?: number;
 }
 
-const HARNESS_NOISE_PATTERNS: readonly RegExp[] = [
-  /<system[-_]reminder>[\s\S]*?<\/system[-_]reminder>/giu,
-  /<current_datetime>[\s\S]*?<\/current_datetime>/giu,
-  /<environment_context>[\s\S]*?<\/environment_context>/giu,
+const HARNESS_TAG_NAMES = new Set([
+  'system-reminder',
+  'system_reminder',
+  'current_datetime',
+  'environment_context',
+]);
+
+// All regexes use non-overlapping boundaries / fixed prefixes to guarantee O(N) linear time.
+const TOKEN_PATTERNS: readonly RegExp[] = [
+  /(?<![A-Za-z0-9_-])og1_[A-Za-z0-9_-]{8,}_[A-Za-z0-9_-]{8,}/gu,
+  /(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{20,}/gu,
+  /(?<![A-Za-z0-9_-])github_pat_[A-Za-z0-9_]{20,}/gu,
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])/gu,
+  /(?<![A-Za-z0-9_-])(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/gu,
+  /(?<![A-Za-z0-9_-])gh[pousr]_[A-Za-z0-9]{20,}/gu,
+  /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/gu,
+  /(?<![A-Za-z0-9_])(?:Bearer|Basic)[ \t]+[A-Za-z0-9._~+/=-]{8,}/giu,
 ];
 
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gu,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gu,
-  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/gu,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/gu,
-  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/gu,
-  /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/giu,
-];
+const COOKIE_HEADER_PATTERN = /(?<![A-Za-z0-9_-])((?:set-)?cookie)([ \t]*:[ \t]*)[^\r\n]+/giu;
 
-const SECRET_ASSIGNMENT_PATTERN =
-  /\b([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|(?:private|access|signing|encryption|deploy|ssh)[_-]?key)[\w.-]*)(["']?\s*[=:]\s*["']?)(?!(?:string|number|boolean|null|undefined|true|false|any|object)\b)[^\s"',;}]{3,}/giu;
+// Disjoint character classes: (?<![\w.-])([\w.-]+) cannot overlap with ["' \t=:], guaranteeing O(N).
+const ASSIGNMENT_PATTERN =
+  /(?<![\w.-])([\w.-]+)(["']?[ \t]*[=:][ \t]*)(?:"([^"\r\n]{1,512})"|'([^'\r\n]{1,512})'|([^\s"',;}\r\n]{3,}))/gu;
 
-const URL_CREDENTIAL_PATTERN = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+):[^\s@/]+@/giu;
+const SECRET_KEY_NAME_PATTERN =
+  /(?:password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|(?:private|access|signing|encryption|deploy|ssh)[_-]?key)/iu;
+
+const TYPE_LITERAL_VALUES = new Set([
+  'string',
+  'number',
+  'boolean',
+  'null',
+  'undefined',
+  'true',
+  'false',
+  'any',
+  'object',
+]);
+
+const URL_CREDENTIAL_PATTERN =
+  /(?<![A-Za-z0-9+.-])([a-z][a-z0-9+.-]{0,31}:\/\/[^\s:/@]{1,128}):[^\s@/]{1,256}@/giu;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Remove client harness wrappers and redact credentials/tokens before sending text to Jev. */
+/** Strip balanced, nested, or unclosed client harness tags in strict O(N) time. */
+function stripHarnessTags(text: string): string {
+  const stack: string[] = [];
+  let output = '';
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf('<', index);
+    if (open === -1) {
+      if (stack.length === 0) output += text.slice(index);
+      break;
+    }
+    if (stack.length === 0 && open > index) output += text.slice(index, open);
+    const close = text.indexOf('>', open + 1);
+    if (close === -1) {
+      if (stack.length === 0) output += text.slice(open);
+      break;
+    }
+    const rawTag = text.slice(open + 1, close);
+    const isClosing = rawTag.startsWith('/');
+    const tagName = (isClosing ? rawTag.slice(1) : rawTag).toLowerCase();
+    if (HARNESS_TAG_NAMES.has(tagName)) {
+      if (!isClosing) {
+        stack.push(tagName);
+      } else {
+        const matchIdx = stack.lastIndexOf(tagName);
+        if (matchIdx !== -1) stack.length = matchIdx;
+      }
+      index = close + 1;
+      continue;
+    }
+    if (stack.length === 0) output += '<';
+    index = open + 1;
+  }
+  return output;
+}
+
+/** Redact closed and truncated/unclosed PEM private key blocks in strict O(N) time. */
+function redactPemBlocks(text: string): string {
+  const beginPrefix = '-----BEGIN ';
+  const keySuffix = 'PRIVATE KEY-----';
+  let output = '';
+  let index = 0;
+  while (index < text.length) {
+    const start = text.indexOf(beginPrefix, index);
+    if (start === -1) {
+      output += text.slice(index);
+      break;
+    }
+    const headerEnd = text.indexOf(keySuffix, start + beginPrefix.length);
+    if (headerEnd === -1 || headerEnd - (start + beginPrefix.length) > 40) {
+      output += text.slice(index, start + beginPrefix.length);
+      index = start + beginPrefix.length;
+      continue;
+    }
+    const label = text.slice(start + beginPrefix.length, headerEnd);
+    if (!/^[A-Z0-9 ]*$/u.test(label)) {
+      output += text.slice(index, start + beginPrefix.length);
+      index = start + beginPrefix.length;
+      continue;
+    }
+    output += text.slice(index, start);
+    output += '[redacted]';
+    const endMarker = `-----END ${label}${keySuffix}`;
+    const endPos = text.indexOf(endMarker, headerEnd + keySuffix.length);
+    if (endPos === -1) break; // Unclosed PEM block: redact through end of text.
+    index = endPos + endMarker.length;
+  }
+  return output;
+}
+
+/** Remove client harness wrappers and redact credentials/tokens in linear O(N) time. */
 export function redactJevText(text: string): string {
-  let cleaned = text;
-  for (const pattern of HARNESS_NOISE_PATTERNS) cleaned = cleaned.replace(pattern, '');
-  for (const pattern of SECRET_PATTERNS) cleaned = cleaned.replace(pattern, '[redacted]');
-  cleaned = cleaned
-    .replace(SECRET_ASSIGNMENT_PATTERN, '$1$2[redacted]')
-    .replace(URL_CREDENTIAL_PATTERN, '$1:[redacted]@');
+  let cleaned = stripHarnessTags(text);
+  cleaned = redactPemBlocks(cleaned);
+  for (const pattern of TOKEN_PATTERNS) cleaned = cleaned.replace(pattern, '[redacted]');
+  cleaned = cleaned.replace(COOKIE_HEADER_PATTERN, '$1$2[redacted]');
+  cleaned = cleaned.replace(
+    ASSIGNMENT_PATTERN,
+    (
+      full: string,
+      key: string,
+      sep: string,
+      doubleQuoted: string | undefined,
+      singleQuoted: string | undefined,
+      bare: string | undefined,
+    ) => {
+      if (!SECRET_KEY_NAME_PATTERN.test(key)) return full;
+      if (doubleQuoted !== undefined) return `${key}${sep}"[redacted]"`;
+      if (singleQuoted !== undefined) return `${key}${sep}'[redacted]'`;
+      if (bare !== undefined && TYPE_LITERAL_VALUES.has(bare.toLowerCase())) return full;
+      return `${key}${sep}[redacted]`;
+    },
+  );
+  cleaned = cleaned.replace(URL_CREDENTIAL_PATTERN, '$1:[redacted]@');
   return cleaned.trim();
 }
 
@@ -90,7 +199,7 @@ function contentHasToolResult(content: unknown): boolean {
 
 function extractMessageText(message: JevMessageLike): string {
   const { content } = message;
-  if (typeof content === 'string') return content;
+  if (typeof content === 'string' && content.length > 0) return content;
   if (Array.isArray(content)) {
     const parts: string[] = [];
     for (const part of content) {
@@ -101,7 +210,8 @@ function extractMessageText(message: JevMessageLike): string {
         parts.push('[image]');
       }
     }
-    return parts.join(' ').trim();
+    const joined = parts.join(' ').trim();
+    if (joined.length > 0) return joined;
   }
   if (
     message.role === 'assistant' &&
@@ -109,7 +219,11 @@ function extractMessageText(message: JevMessageLike): string {
     message.tool_calls.length > 0
   ) {
     const names = message.tool_calls
-      .map((call) => (typeof call.function?.name === 'string' ? call.function.name : ''))
+      .map((call) =>
+        isRecord(call) && isRecord(call.function) && typeof call.function.name === 'string'
+          ? call.function.name
+          : '',
+      )
       .filter(Boolean);
     return names.length > 0 ? `[tool_calls: ${names.join(', ')}]` : '[tool_calls]';
   }
@@ -160,12 +274,13 @@ export function buildJevRequestState(input: {
       ? outputLimit
       : undefined;
 
+  const isToolContinuation = isToolContinuationRequest(request);
   const signals: JevRequestSignals = Object.freeze({
     hasTools,
     hasImage,
     messageCount: request.messages.length,
     estimatedContextTokens: Math.ceil(rawChars / 4),
-    isToolContinuation: isToolContinuationRequest(request),
+    isToolContinuation,
     ...(requestedMaxOutput === undefined ? {} : { requestedMaxOutput }),
   });
 

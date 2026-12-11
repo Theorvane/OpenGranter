@@ -185,6 +185,9 @@ test('Sanhouse endpoint validator rejects non-HTTPS, credentials, query, fragmen
   for (const bad of [
     'http://jev.sanhouse.kr/v1/decisions',
     'https://user:pass@jev.sanhouse.kr/v1/decisions',
+    'https://@jev.sanhouse.kr/v1/decisions',
+    'https://jev.sanhouse.kr:443/v1/decisions',
+    'https://jev.sanhouse.kr/v1/../v1/decisions',
     'https://jev.sanhouse.kr/v1/decisions?foo=1',
     'https://jev.sanhouse.kr/v1/decisions#frag',
     'https://evil.example/v1/decisions',
@@ -333,4 +336,144 @@ test('createJevStrategy forwards candidate descriptions and sanitized requestSta
     isToolContinuation: false,
     requestedMaxOutput: 1024,
   });
+});
+
+test('Sanhouse transport skips resolveSecret when pre-aborted, cancels stalled mid-body streams on abort, and cancels on invalid UTF-8', async () => {
+  const request = { state: { candidates }, instruction: 'Choose', options: ['a', 'b'] };
+
+  // 1. Pre-aborted signal must not call resolveSecret or fetcher
+  let secrets = 0;
+  let fetches = 0;
+  const preAborted = new AbortController();
+  preAborted.abort();
+  const preAbortTransport = createSanhouseTransport({
+    credentialRef: 'secret/jev',
+    resolveSecret: async () => {
+      secrets++;
+      return 'fixture-key';
+    },
+    fetcher: async () => {
+      fetches++;
+      return new Response(JSON.stringify(observed));
+    },
+  });
+  await assert.rejects(preAbortTransport(request, preAborted.signal), {
+    message: 'Jev decision unavailable',
+  });
+  assert.equal(secrets, 0);
+  assert.equal(fetches, 0);
+
+  // 2. Stalled mid-body stream must cancel immediately when signal aborts
+  let stallCancelled = false;
+  const stallController = new AbortController();
+  const stallTransport = createSanhouseTransport({
+    credentialRef: 'secret/jev',
+    resolveSecret: async () => 'fixture-key',
+    fetcher: async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"partial":'));
+        },
+        cancel() {
+          stallCancelled = true;
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  setTimeout(() => stallController.abort(), 15);
+  await assert.rejects(stallTransport(request, stallController.signal), {
+    message: 'Jev decision unavailable',
+  });
+  assert.equal(stallCancelled, true);
+
+  // 3. Invalid UTF-8 mid-stream must cancel remaining stream before releasing lock
+  let utf8Cancelled = false;
+  let utf8Pulls = 0;
+  const utf8Transport = createSanhouseTransport({
+    credentialRef: 'secret/jev',
+    resolveSecret: async () => 'fixture-key',
+    fetcher: async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          utf8Pulls++;
+          if (utf8Pulls === 1) {
+            controller.enqueue(new Uint8Array([0xff, 0xfe, 0xfd]));
+          } else {
+            controller.enqueue(new TextEncoder().encode('more'));
+          }
+        },
+        cancel() {
+          utf8Cancelled = true;
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  await assert.rejects(utf8Transport(request, new AbortController().signal), {
+    message: 'Jev decision unavailable',
+  });
+  assert.equal(utf8Cancelled, true);
+});
+
+test('decodeSanhouseResearchChoice conservatively fails closed at IEEE-754 margin boundary [0.6, 0.4] with minMargin 0.2', () => {
+  assert.equal(
+    decodeSanhouseResearchChoice({ ...observed, probabilities: [0.6, 0.4] }, ['a', 'b'], {
+      minProbability: 0.6,
+      minMargin: 0.2,
+    }),
+    undefined,
+  );
+  assert.equal(
+    decodeSanhouseResearchChoice({ ...observed, probabilities: [0.61, 0.39] }, ['a', 'b'], {
+      minProbability: 0.6,
+      minMargin: 0.2,
+    }),
+    'a',
+  );
+});
+
+test('createJevStrategy bounds legacy promptText length and evaluates resolveRequestState lazily only when active', async () => {
+  let resolved = 0;
+  const lazyDisabled = createJevStrategy({
+    enabled: false,
+    environment: 'research',
+    resolveRequestState: () => {
+      resolved++;
+      return {
+        signals: {
+          hasTools: false,
+          hasImage: false,
+          messageCount: 1,
+          estimatedContextTokens: 1,
+          isToolContinuation: false,
+        },
+      };
+    },
+    fetchDecision: async () => observed,
+    decode: decodeSanhouseResearchChoice,
+  });
+  assert.equal(await lazyDisabled.select(candidates), undefined);
+  assert.equal(resolved, 0);
+
+  let seenPrompt = '';
+  const boundedLegacy = createJevStrategy({
+    enabled: true,
+    environment: 'research',
+    sharePrompt: true,
+    promptText: 'x'.repeat(20_000),
+    fetchDecision: async (req) => {
+      seenPrompt = req.state.prompt ?? '';
+      return observed;
+    },
+    decode: decodeSanhouseResearchChoice,
+  });
+  assert.deepEqual(await boundedLegacy.select(candidates), { candidateId: 'a' });
+  assert.equal(seenPrompt.length <= 8000, true);
 });

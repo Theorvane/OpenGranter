@@ -114,7 +114,11 @@ function display(value: unknown): ConfigurationDisplay {
       typeof research.sharePrompt !== 'boolean'
     )
       throw new Error();
-    if (strategy === 'administrator-priority' && research.enabled) throw new Error();
+    if (
+      strategy === 'administrator-priority' &&
+      (research.enabled || research.credentialRef !== undefined)
+    )
+      throw new Error();
     if (
       research.credentialRef !== undefined &&
       (typeof research.credentialRef !== 'string' ||
@@ -142,7 +146,11 @@ function display(value: unknown): ConfigurationDisplay {
       if (candidate.description !== undefined) {
         if (typeof candidate.description !== 'string') throw new Error();
         const trimmed = candidate.description.trim();
-        if (trimmed.length < 1 || trimmed.length > 256 || /[\p{Cc}]/u.test(trimmed))
+        if (
+          trimmed.length < 1 ||
+          trimmed.length > 256 ||
+          /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(trimmed)
+        )
           throw new Error();
         description = trimmed;
       }

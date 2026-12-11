@@ -18,8 +18,9 @@ function validUnitThreshold(value: number): boolean {
   return Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
-/** Enforce HTTPS-only, credential-free, exact approved Sanhouse decisions endpoint. */
+/** Enforce exact canonical HTTPS-only, credential-free approved Sanhouse decisions endpoint. */
 export function validateSanhouseEndpoint(endpoint: string): string {
+  if (endpoint !== SANHOUSE_DECISIONS_URL) throw new Error('Invalid Sanhouse endpoint');
   let url: URL;
   try {
     url = new URL(endpoint);
@@ -41,7 +42,8 @@ export function validateSanhouseEndpoint(endpoint: string): string {
 
 /** Consumer parser for Infra's historical observation, not a promised server schema.
  * Concentration thresholds are conservative heuristics, never calibrated correctness or IAM.
- * Probabilities are never re-normalized over filtered candidates.
+ * Probabilities are never re-normalized over filtered candidates. Exact IEEE-754 boundary
+ * comparisons (e.g. 0.6 - 0.4 < 0.2) fail closed conservatively to deterministic fallback.
  */
 export function decodeSanhouseResearchChoice(
   response: unknown,
@@ -96,7 +98,9 @@ async function readBoundedJson(
     }
   }
   if (!response.body) {
+    if (signal.aborted) throw new Error('Aborted');
     const text = await response.text();
+    if (signal.aborted) throw new Error('Aborted');
     if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error('Oversized');
     return JSON.parse(text) as unknown;
   }
@@ -104,24 +108,32 @@ async function readBoundedJson(
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let totalBytes = 0;
   let text = '';
+  let finished = false;
+  const onAbort = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
   try {
+    if (signal.aborted) throw new Error('Aborted');
     for (;;) {
-      if (signal.aborted) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error('Aborted');
-      }
+      if (signal.aborted) throw new Error('Aborted');
       const next = await reader.read();
-      if (next.done) break;
-      totalBytes += next.value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error('Oversized');
+      if (signal.aborted) throw new Error('Aborted');
+      if (next.done) {
+        finished = true;
+        break;
       }
+      totalBytes += next.value.byteLength;
+      if (totalBytes > maxBytes) throw new Error('Oversized');
       text += decoder.decode(next.value, { stream: true });
     }
     text += decoder.decode();
     return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (!finished) await reader.cancel().catch(() => undefined);
+    throw error;
   } finally {
+    signal.removeEventListener('abort', onAbort);
     reader.releaseLock();
   }
 }
@@ -140,6 +152,7 @@ export function createSanhouseTransport(ports: {
   return async (request, signal) => {
     try {
       if (
+        signal.aborted ||
         !Number.isSafeInteger(maxResponseBytes) ||
         maxResponseBytes < 1 ||
         maxResponseBytes > DEFAULT_SANHOUSE_MAX_RESPONSE_BYTES

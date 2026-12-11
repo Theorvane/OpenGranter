@@ -1401,10 +1401,57 @@ test('schemaVersion 1 supports backward-compatible jev-research strategy with at
           },
         ],
       },
+      // Unicode format control (bidi override / zero-width) and line/paragraph separators
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            candidates: [{ ...validCandidate, description: 'bad\u202Edesc' }],
+          },
+        ],
+      },
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            candidates: [{ ...validCandidate, description: 'bad\u200Bdesc' }],
+          },
+        ],
+      },
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            candidates: [{ ...validCandidate, description: 'bad\u2028desc' }],
+          },
+        ],
+      },
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            candidates: [{ ...validCandidate, description: 'bad\u2029desc' }],
+          },
+        ],
+      },
     ];
     for (const invalid of invalidCases) {
       assert.equal((await f.call('create', { configuration: invalid })).status, 400);
     }
+
+    // Approved-registry discovery omits jev credentialRefs so management UI registration/copy stays intact
+    const discovered = await f.call('read', { view: 'approved-registry' });
+    assert.equal(discovered.status, 200);
+    assert.deepEqual(Object.keys(discovered.body.registry ?? {}).sort(), [
+      'mappings',
+      'providers',
+      'version',
+    ]);
+    assert.equal(JSON.stringify(discovered.body).includes('secret:jev-homeserver'), false);
   } finally {
     await f.db.close();
   }

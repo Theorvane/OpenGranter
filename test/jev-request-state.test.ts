@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
 import { test } from 'node:test';
 import {
   buildJevRequestState,
@@ -164,4 +165,75 @@ test('isToolContinuationRequest detects tool-result continuation turns accuratel
     }),
     false,
   );
+});
+
+test('redactJevText runs in linear time without ReDoS on adversarial hyphenated inputs', () => {
+  const cases = [
+    'password-'.repeat(2000),
+    'a-'.repeat(20000),
+    'https://a-'.repeat(2000),
+    '<system-reminder>'.repeat(2000),
+    '-----BEGIN PRIVATE KEY-----'.repeat(500),
+  ];
+  for (const input of cases) {
+    const start = performance.now();
+    redactJevText(input);
+    const elapsedMs = performance.now() - start;
+    assert.equal(
+      elapsedMs < 20,
+      true,
+      `Expected linear-time redaction (<20ms), got ${elapsedMs.toFixed(1)}ms for len=${input.length}`,
+    );
+  }
+});
+
+test('redactJevText redacts og1 proxy tokens, Gemini AIza keys, fine-grained GitHub PATs, quoted multi-word secrets, multi-pair Cookies, unclosed PEMs, and nested harness tags', () => {
+  const ogToken = [
+    'og1',
+    'AAAAAAAAAAAAAAAAAAAAAA',
+    'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  ].join('_');
+  const geminiKey = ['AIza', '0123456789abcdefghijklmnopqrs_12345'].join('');
+  const ghPat = ['github_pat', '11AAAAAAA0123456789_abcdefghijklmnop'].join('_');
+  const unclosedPem = ['-----BEGIN ', 'PRIVATE KEY-----\nMIIEvTRUNCATEDBODY12345'].join('');
+  const raw = [
+    '<system-reminder>outer <system-reminder>inner</system-reminder> trailing noise</system-reminder>',
+    `Proxy ${ogToken} Gemini ${geminiKey} PAT ${ghPat}`,
+    'password="my spaced secret" api_key=\'another spaced value\'',
+    'Cookie: a=1; session=rawSessionSecret99; theme=dark',
+    'Set-Cookie: sid=rawSetCookieSecret77; HttpOnly; Secure',
+    'Keep this safe summary line.',
+    unclosedPem,
+  ].join('\n');
+
+  const cleaned = redactJevText(raw);
+  assert.equal(cleaned.includes('trailing noise'), false);
+  assert.equal(cleaned.includes(ogToken), false);
+  assert.equal(cleaned.includes(geminiKey), false);
+  assert.equal(cleaned.includes(ghPat), false);
+  assert.equal(cleaned.includes('my spaced secret'), false);
+  assert.equal(cleaned.includes('another spaced value'), false);
+  assert.equal(cleaned.includes('rawSessionSecret99'), false);
+  assert.equal(cleaned.includes('rawSetCookieSecret77'), false);
+  assert.equal(cleaned.includes('MIIEvTRUNCATEDBODY12345'), false);
+  assert.equal(cleaned.includes('Keep this safe summary line.'), true);
+});
+
+test('buildJevRequestState preserves tool_calls summary on empty string content and tolerates malformed null tool_calls entries', () => {
+  const state = buildJevRequestState({
+    sharePrompt: true,
+    request: {
+      messages: [
+        {
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            null as unknown as { function: { name: string } },
+            { function: { name: 'read_file' } },
+          ],
+        },
+      ],
+    },
+  });
+  assert.deepEqual(state.messages, [{ role: 'assistant', text: '[tool_calls: read_file]' }]);
 });

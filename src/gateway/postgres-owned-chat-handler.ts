@@ -27,7 +27,7 @@ import {
   DirectProviderFailure,
   type JevManagedRouteResult,
 } from '../routing/invoke-jev-managed-route.ts';
-import { buildJevRequestState } from '../routing/jev-request-state.ts';
+import { buildJevRequestState, isToolContinuationRequest } from '../routing/jev-request-state.ts';
 import { invokeOwnedRoute, type OwnedCandidate } from '../routing/owned-route.ts';
 import { createJevStrategy } from '../routing/owned-strategy.ts';
 import {
@@ -656,10 +656,12 @@ export function createPostgresOwnedChatHandler(
               enabled: scope.route.research.enabled,
               environment: jevEnvironment,
               sharePrompt: scope.route.research.sharePrompt,
-              requestState: buildJevRequestState({
-                request,
-                sharePrompt: scope.route.research.sharePrompt,
-              }),
+              resolveRequestState: () =>
+                buildJevRequestState({
+                  request,
+                  sharePrompt:
+                    scope.route.research.sharePrompt && !isToolContinuationRequest(request),
+                }),
               ...(jevTimeoutMs === undefined ? {} : { timeoutMs: jevTimeoutMs }),
               fetchDecision: (() => {
                 const transport = createSanhouseTransport({

@@ -1,9 +1,12 @@
 import {
+  DEFAULT_MAX_JEV_TOTAL_CHARS,
   type JevRequestMessage,
   type JevRequestSignals,
   type JevRequestState,
   redactJevText,
 } from './jev-request-state.ts';
+
+const MAX_LEGACY_PROMPT_SCAN_CHARS = 65536;
 
 /** Selection receives only immutable, already eligible destination metadata. */
 export interface StrategyCandidate {
@@ -54,6 +57,8 @@ export interface JevStrategyConfig {
   readonly sharePrompt?: boolean;
   readonly promptText?: string;
   readonly requestState?: JevRequestState;
+  /** Lazy state builder invoked only after enablement, environment, and multi-candidate gates pass. */
+  readonly resolveRequestState?: () => JevRequestState | undefined;
   readonly skipToolContinuation?: boolean;
   /** Transport must use the Sanhouse adapter and a server-held credential reference. */
   readonly fetchDecision: (request: JevChoiceRequest, signal: AbortSignal) => Promise<unknown>;
@@ -73,6 +78,7 @@ export function createJevStrategy(config: JevStrategyConfig): RoutingStrategy {
     sharePrompt,
     promptText,
     requestState,
+    resolveRequestState,
     skipToolContinuation,
     fetchDecision,
     decode,
@@ -90,10 +96,11 @@ export function createJevStrategy(config: JevStrategyConfig): RoutingStrategy {
         timeoutMs > 3000
       )
         return undefined;
-      if (requestState?.signals.isToolContinuation === true && skipToolContinuation !== false)
-        return undefined;
       const options = candidates.map((candidate) => candidate.id);
       if (new Set(options).size !== options.length || options.length > 255) return undefined;
+      const effectiveState = requestState ?? resolveRequestState?.();
+      if (effectiveState?.signals.isToolContinuation === true && skipToolContinuation !== false)
+        return undefined;
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -106,11 +113,16 @@ export function createJevStrategy(config: JevStrategyConfig): RoutingStrategy {
         const operation = async () => {
           const state: JevChoiceRequest['state'] = {
             candidates,
-            ...(requestState ? { signals: requestState.signals } : {}),
-            ...(sharePrompt === true && requestState?.messages !== undefined
-              ? { messages: requestState.messages }
+            ...(effectiveState ? { signals: effectiveState.signals } : {}),
+            ...(sharePrompt === true && effectiveState?.messages !== undefined
+              ? { messages: effectiveState.messages }
               : sharePrompt === true && promptText !== undefined
-                ? { prompt: redactJevText(promptText) }
+                ? {
+                    prompt: redactJevText(promptText.slice(0, MAX_LEGACY_PROMPT_SCAN_CHARS)).slice(
+                      0,
+                      DEFAULT_MAX_JEV_TOTAL_CHARS,
+                    ),
+                  }
                 : {}),
           };
           const response = await fetchDecision(
