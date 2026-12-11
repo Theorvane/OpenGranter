@@ -16,26 +16,42 @@ import {
   createPostgresIdentitySnapshotStore,
   type IdentitySnapshotSqlClient,
 } from '../identity/postgres-snapshots.ts';
+import {
+  createPostgresSsoIdentityBindingReader,
+  SsoIdentityBindingUnavailable,
+} from '../identity/postgres-sso-identity-bindings.ts';
 import { type PolicyVersion, resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import { authorizeCandidates } from '../routing/authorize-candidates.ts';
 import {
   type BuiltinManagementBootstrapSignupPort,
   isValidBootstrapSignupPort,
 } from './builtin-management-bootstrap-config.ts';
+import {
+  type BuiltinManagementSsoConfiguration,
+  type ValidatedBuiltinManagementSso,
+  validateBuiltinManagementSsoConfiguration,
+} from './builtin-management-sso-config.ts';
 import { createPostgresModelCatalogReader } from './postgres-model-catalog.ts';
 
+export type { BuiltinManagementSsoConfiguration } from './builtin-management-sso-config.ts';
+
 const cookieName = '__Host-og-management';
+const ssoLoginCookieName = '__Host-og-sso-login';
 const idleMs = 15 * 60 * 1000;
 const absoluteMs = 8 * 60 * 60 * 1000;
 const controlMs = 5 * 60 * 1000;
+const ssoTransactionMs = 120 * 1000;
+const ssoSessionMaxMs = 300 * 1000;
+const ssoExchangeTimeoutMs = 10 * 1000;
 const capacity = 1024;
-/** Phase 1 unconfigured SSO seam paths; always fail closed without side effects or fallback. */
-const ssoSeamPaths = new Set([
+const ssoTransactionCapacity = 128;
+
+const ssoPaths = new Set([
   '/management/auth/sso/login',
   '/management/auth/sso/callback',
   '/management/auth/sso/cancel',
 ]);
-const bootstrapMethods = Object.freeze({
+const unconfiguredBootstrapMethods = Object.freeze({
   standard: Object.freeze({ enabled: true }),
   sso: Object.freeze({ enabled: false }),
 });
@@ -44,43 +60,88 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 const digestBytes = (value: string) => createHash('sha256').update(value, 'utf8').digest();
 const signupMaxInvalidTokens = 5;
 const signupMaxAttemptsPerMinute = 10;
+const sha256Base64Url = (value: string) => createHash('sha256').update(value).digest('base64url');
+
+function safeEqual(left: string, right: string): boolean {
+  const a = Buffer.from(left, 'utf8');
+  const b = Buffer.from(right, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+type AuthMethod = 'standard' | 'sso';
 interface Session {
   readonly csrf: string;
   readonly birth: number;
   readonly monoBirth: number;
   wall: number;
   mono: number;
+  generation: number;
+  loginConsumed?: boolean;
+  readonly authMethod?: AuthMethod;
   readonly account?: string;
   readonly principalId?: string;
   readonly revision?: string;
   readonly passwordFingerprint?: string;
+  readonly ssoIssuer?: string;
+  readonly ssoSubject?: string;
+  readonly absoluteLimitMs?: number;
 }
+
+interface SsoTransaction {
+  readonly controlKey: string;
+  readonly generation: number;
+  readonly state: string;
+  readonly nonce: string;
+  verifier: string;
+  readonly startedAt: number;
+  readonly wallDeadline: number;
+  readonly monoDeadline: number;
+  readonly abort: AbortController;
+  consumed: boolean;
+}
+
 export interface BuiltinManagementPorts {
   readonly client: IdentitySnapshotSqlClient;
   readonly origin: string;
   readonly now?: () => number;
   readonly monotonic?: () => number;
   readonly bootstrapSignup?: BuiltinManagementBootstrapSignupPort;
+  readonly sso?: BuiltinManagementSsoConfiguration;
 }
+
 export function managementOrigin(value: string): string {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.origin !== value || url.username || url.password)
     throw new Error('Invalid management origin');
   return value;
 }
+
+const securityHeaders = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy':
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'cross-origin-resource-policy': 'same-origin',
+};
+
 function response(status: number, body: unknown): Response {
   return Response.json(body, {
     status,
+    headers: securityHeaders,
+  });
+}
+
+function redirect(location: string): Response {
+  return new Response(null, {
+    status: 303,
     headers: {
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'no-referrer',
-      'content-security-policy':
-        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-      'cross-origin-resource-policy': 'same-origin',
+      ...securityHeaders,
+      location,
     },
   });
 }
+
 function error(status: number): Response {
   return response(status, {
     error:
@@ -97,37 +158,111 @@ function error(status: number): Response {
                 : 'unavailable',
   });
 }
+
 function cookie(value: string, seconds: number): string {
   return `${cookieName}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${seconds}`;
 }
-async function json(request: Request): Promise<Record<string, unknown>> {
-  if (request.headers.get('content-type') !== 'application/json' || !request.body)
-    throw new Error();
-  const reader = request.body.getReader();
+
+function ssoLoginCookie(value: string, seconds: number): string {
+  return `${ssoLoginCookieName}=${value}; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=${seconds}`;
+}
+
+function clearSsoLoginCookie(): string {
+  return ssoLoginCookie('', 0);
+}
+
+function withClearSsoLogin(res: Response): Response {
+  res.headers.append('set-cookie', clearSsoLoginCookie());
+  return res;
+}
+
+function isFormUrlEncoded(contentType: string | null): boolean {
+  return (
+    contentType === 'application/x-www-form-urlencoded' ||
+    (contentType !== null &&
+      /^application\/x-www-form-urlencoded;\s*charset=utf-8$/iu.test(contentType))
+  );
+}
+
+async function readBoundedBytes(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+  signal?: AbortSignal,
+): Promise<Buffer> {
+  if (!body) return Buffer.alloc(0);
+  const reader = body.getReader();
   let size = 0;
   const chunks: Uint8Array[] = [];
+  const onAbort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener('abort', onAbort, { once: true });
   try {
+    if (signal?.aborted) throw new Error();
     while (true) {
       const { done, value } = await reader.read();
+      if (signal?.aborted) throw new Error();
       if (done) break;
       size += value.byteLength;
-      if (size > 4096) {
+      if (size > maxBytes) {
         void reader.cancel().catch(() => {});
         throw new Error();
       }
       chunks.push(value);
     }
-    const value: unknown = JSON.parse(
-      new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)),
-    );
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
-    return value as Record<string, unknown>;
+    return Buffer.concat(chunks, size);
   } finally {
+    signal?.removeEventListener('abort', onAbort);
     reader.releaseLock();
   }
 }
 
-/** Private read-only management boundary. No issuer, provider or account-enrollment port. */
+async function json(request: Request): Promise<Record<string, unknown>> {
+  if (request.headers.get('content-type') !== 'application/json' || !request.body)
+    throw new Error();
+  const bytes = await readBoundedBytes(request.body, 4096, request.signal);
+  const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+  return value as Record<string, unknown>;
+}
+
+async function cancellable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  let onAbort: () => void = () => {};
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        onAbort = () => reject(new Error());
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      }),
+    ]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
+function readSingleCookie(request: Request, name: string): string | undefined {
+  const raw = request.headers.get('cookie') ?? '';
+  if (raw.length > 8192) return undefined;
+  const values = raw
+    .split(';')
+    .map((x) => x.trim())
+    .filter((x) => x.startsWith(`${name}=`));
+  if (values.length !== 1) return undefined;
+  const value = values[0]?.slice(name.length + 1) ?? '';
+  return /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : undefined;
+}
+
+function hasForwardingHeaders(request: Request): boolean {
+  if (request.headers.has('forwarded')) return true;
+  for (const name of request.headers.keys()) {
+    if (name.startsWith('x-forwarded-')) return true;
+  }
+  return false;
+}
+
+/** Private read-only management boundary with optional explicitly configured OIDC/SSO login. */
 export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
   if (ports.bootstrapSignup !== undefined && !isValidBootstrapSignupPort(ports.bootstrapSignup)) {
     throw new Error('Invalid management bootstrap signup configuration');
@@ -136,10 +271,23 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
   const host = new URL(origin).host;
   const now = ports.now ?? Date.now;
   const monotonic = ports.monotonic ?? (() => performance.now());
+  const sso: ValidatedBuiltinManagementSso | undefined =
+    ports.sso !== undefined
+      ? validateBuiltinManagementSsoConfiguration(ports.sso, origin, now)
+      : undefined;
+  const bootstrapMethods = sso
+    ? Object.freeze({
+        standard: Object.freeze({ enabled: true }),
+        sso: Object.freeze({ enabled: true, label: sso.displayLabel }),
+      })
+    : unconfiguredBootstrapMethods;
+
   const store = createBuiltinManagementStore(ports.client);
   const identity = createPostgresIdentitySnapshotStore(ports.client);
   const catalog = createPostgresModelCatalogReader(ports.client);
+  const ssoBindings = sso ? createPostgresSsoIdentityBindingReader(ports.client) : undefined;
   const sessions = new Map<string, Session>();
+  const ssoTransactions = new Map<string, SsoTransaction>();
   const commitGuards = new WeakMap<Response, () => boolean>();
   const bootstrapConfigured = ports.bootstrapSignup !== undefined;
   let bootstrapGateOpen = bootstrapConfigured;
@@ -172,47 +320,102 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
     commitGuards.set(result, guard);
     return result;
   }
+
   const attempts = new Map<string, { count: number; start: number }>();
   let globalStart = monotonic();
   let globalAttempts = 0;
   let activeRequests = 0;
+
   function alive(session: Session): boolean {
-    const wall = now(),
-      mono = monotonic();
-    const limit = session.account === undefined ? controlMs : absoluteMs;
+    const wall = now();
+    const mono = monotonic();
+    if (!Number.isFinite(wall) || !Number.isFinite(mono)) return false;
+    if (
+      wall < session.wall ||
+      mono < session.mono ||
+      wall < session.birth ||
+      mono < session.monoBirth
+    )
+      return false;
+    if (session.authMethod === 'sso') {
+      const limit = session.absoluteLimitMs ?? 0;
+      return limit > 0 && wall - session.birth < limit && mono - session.monoBirth < limit;
+    }
+    const limit = session.authMethod === 'standard' ? absoluteMs : controlMs;
     return (
-      Number.isFinite(wall) &&
-      Number.isFinite(mono) &&
-      wall >= session.wall &&
-      mono >= session.mono &&
       wall - session.birth < limit &&
       mono - session.monoBirth < limit &&
       wall - session.wall < idleMs &&
       mono - session.mono < idleMs
     );
   }
+
+  function txAlive(tx: SsoTransaction): boolean {
+    const wall = now();
+    const mono = monotonic();
+    return (
+      Number.isFinite(wall) &&
+      Number.isFinite(mono) &&
+      wall >= tx.startedAt &&
+      wall < tx.wallDeadline &&
+      mono < tx.monoDeadline &&
+      !tx.abort.signal.aborted
+    );
+  }
+
+  function txActive(tx: SsoTransaction): boolean {
+    const control = sessions.get(tx.controlKey);
+    return (
+      control !== undefined &&
+      control.authMethod === undefined &&
+      control.generation === tx.generation &&
+      alive(control) &&
+      txAlive(tx)
+    );
+  }
+
+  function cancelControlTransactions(controlKey: string) {
+    const control = sessions.get(controlKey);
+    if (control) control.generation++;
+    for (const [txKey, tx] of ssoTransactions) {
+      if (tx.controlKey === controlKey) {
+        tx.verifier = '';
+        tx.abort.abort();
+        ssoTransactions.delete(txKey);
+      }
+    }
+  }
+
+  function sweep() {
+    for (const [key, session] of sessions) {
+      if (!alive(session)) {
+        cancelControlTransactions(key);
+        sessions.delete(key);
+      }
+    }
+    for (const [txKey, tx] of ssoTransactions) {
+      if (!txActive(tx)) {
+        tx.verifier = '';
+        tx.abort.abort();
+        ssoTransactions.delete(txKey);
+      }
+    }
+  }
+
   function find(request: Request): { key: string; session: Session } | undefined {
-    const raw = request.headers.get('cookie') ?? '';
-    if (raw.length > 8192) return undefined;
-    const values = raw
-      .split(';')
-      .map((x) => x.trim())
-      .filter((x) => x.startsWith(`${cookieName}=`));
-    if (values.length !== 1) return undefined;
-    const value = values[0]?.slice(cookieName.length + 1) ?? '';
-    if (!/^[A-Za-z0-9_-]{43}$/u.test(value)) return undefined;
-    const key = digest(value),
-      session = sessions.get(key);
+    const value = readSingleCookie(request, cookieName);
+    if (!value) return undefined;
+    const key = digest(value);
+    const session = sessions.get(key);
     if (!session) return undefined;
     if (!alive(session)) {
+      cancelControlTransactions(key);
       sessions.delete(key);
       return undefined;
     }
     return { key, session };
   }
-  function sweep() {
-    for (const [key, session] of sessions) if (!alive(session)) sessions.delete(key);
-  }
+
   function throttle(account: string): boolean {
     const time = monotonic();
     if (!Number.isFinite(time) || time < globalStart) return false;
@@ -233,36 +436,544 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
     }
     return true;
   }
+
   async function fresh(session: Session) {
-    if (!session.account || !session.principalId) return undefined;
-    const credential = await store.credential(session.account);
-    if (
-      !credential?.enabled ||
-      credential.principalId !== session.principalId ||
-      credential.revision !== session.revision ||
-      digest(credential.passwordRecord) !== session.passwordFingerprint
-    )
+    if (!session.principalId) return undefined;
+    if (session.authMethod === 'standard') {
+      if (!session.account) return undefined;
+      const credential = await store.credential(session.account);
+      if (
+        !credential?.enabled ||
+        credential.principalId !== session.principalId ||
+        credential.revision !== session.revision ||
+        digest(credential.passwordRecord) !== session.passwordFingerprint
+      )
+        return undefined;
+    } else if (session.authMethod === 'sso') {
+      if (!ssoBindings || !session.ssoIssuer || !session.ssoSubject) return undefined;
+      const boundPrincipalId = await ssoBindings.resolveHumanPrincipal({
+        issuer: session.ssoIssuer,
+        subject: session.ssoSubject,
+      });
+      if (boundPrincipalId !== session.principalId) return undefined;
+    } else {
       return undefined;
+    }
     const snapshot = await identity.loadSnapshot(session.principalId);
     if (!snapshot?.principal.active || snapshot.principal.kind !== 'human') return undefined;
     const policy = resolvePolicyAttachments(snapshot);
     if (!policy) throw new Error();
     return policy;
   }
+
   const handle = async (request: Request): Promise<Response> => {
     if (activeRequests >= 64) return error(503);
     activeRequests++;
     let operation: ManagementAuthOperation = 'session';
+    let clearLoginOnCatch = false;
     const requestId = randomUUID();
     const audit = (
       outcome: ManagementAuthOutcome,
       principalId: string | null = null,
       policyVersions: readonly PolicyVersion[] | null = null,
     ) => store.audit(operation, outcome, principalId, requestId, policyVersions);
+
     try {
       const url = new URL(request.url);
-      if (ssoSeamPaths.has(url.pathname)) return error(404);
+      if (ssoPaths.has(url.pathname) && !sso) return error(404);
       if (url.pathname === '/management/auth/signup' && !bootstrapConfigured) return error(404);
+
+      // Separated Phase 2 SSO routes (only active when explicitly configured).
+      if (sso && url.pathname === '/management/auth/sso/login') {
+        operation = 'login';
+        const secFetchUser = request.headers.get('sec-fetch-user');
+        if (
+          request.method !== 'POST' ||
+          url.search ||
+          url.hash ||
+          url.href.includes('?') ||
+          url.href.includes('#') ||
+          request.signal.aborted ||
+          request.headers.has('authorization') ||
+          request.headers.has('transfer-encoding') ||
+          request.headers.has('x-csrf-token') ||
+          hasForwardingHeaders(request) ||
+          request.headers.get('host') !== host ||
+          request.headers.get('origin') !== origin ||
+          request.headers.get('sec-fetch-site') !== 'same-origin' ||
+          request.headers.get('sec-fetch-mode') !== 'navigate' ||
+          request.headers.get('sec-fetch-dest') !== 'document' ||
+          (secFetchUser !== null && secFetchUser !== '?1') ||
+          !isFormUrlEncoded(request.headers.get('content-type'))
+        ) {
+          await audit('denied');
+          return error(403);
+        }
+        const found = find(request);
+        if (!found || found.session.authMethod !== undefined || found.session.loginConsumed) {
+          await audit('denied');
+          return error(401);
+        }
+        // Mark bootstrap CSRF consumed before async body read to prevent concurrent replay.
+        found.session.loginConsumed = true;
+        const bodyBytes = await readBoundedBytes(request.body, 4096, request.signal);
+        const form = new URLSearchParams(
+          new TextDecoder('utf-8', { fatal: true }).decode(bodyBytes),
+        );
+        const suppliedCsrf = form.get('csrf');
+        if (
+          [...form.keys()].length !== 1 ||
+          form.getAll('csrf').length !== 1 ||
+          !suppliedCsrf ||
+          !safeEqual(suppliedCsrf, found.session.csrf)
+        ) {
+          await audit('denied');
+          return error(401);
+        }
+        sweep();
+        if (
+          request.signal.aborted ||
+          sessions.get(found.key) !== found.session ||
+          !alive(found.session)
+        ) {
+          await audit('denied');
+          return error(401);
+        }
+        // Cancel any prior pending transaction for this control handle and bump generation.
+        cancelControlTransactions(found.key);
+        if (ssoTransactions.size >= ssoTransactionCapacity) {
+          await audit('throttled');
+          return error(429);
+        }
+        const wall = now();
+        const mono = monotonic();
+        if (!Number.isFinite(wall) || !Number.isFinite(mono)) return error(503);
+        const loginHandle = token();
+        const txKey = digest(loginHandle);
+        const tx: SsoTransaction = {
+          controlKey: found.key,
+          generation: found.session.generation,
+          state: token(),
+          nonce: token(),
+          verifier: token(),
+          startedAt: wall,
+          wallDeadline: wall + ssoTransactionMs,
+          monoDeadline: mono + ssoTransactionMs,
+          abort: new AbortController(),
+          consumed: false,
+        };
+        ssoTransactions.set(txKey, tx);
+        const target = new URL(sso.authorizationEndpoint);
+        for (const [param, value] of Object.entries({
+          response_type: 'code',
+          response_mode: 'form_post',
+          client_id: sso.clientId,
+          redirect_uri: sso.callbackUri,
+          scope: 'openid',
+          state: tx.state,
+          nonce: tx.nonce,
+          code_challenge: sha256Base64Url(tx.verifier),
+          code_challenge_method: 'S256',
+          prompt: 'login',
+          max_age: '0',
+        }))
+          target.searchParams.set(param, value);
+        const res = redirect(target.href);
+        res.headers.append('set-cookie', ssoLoginCookie(loginHandle, ssoTransactionMs / 1000));
+        return protect(
+          res,
+          () =>
+            !request.signal.aborted &&
+            ssoTransactions.get(txKey) === tx &&
+            !tx.consumed &&
+            txActive(tx),
+        );
+      }
+
+      if (sso && url.pathname === '/management/auth/sso/callback') {
+        operation = 'login';
+        clearLoginOnCatch = true;
+        const loginHandle = readSingleCookie(request, ssoLoginCookieName);
+        const loginKey = loginHandle ? digest(loginHandle) : undefined;
+        const secFetchSite = request.headers.get('sec-fetch-site');
+        const secFetchUser = request.headers.get('sec-fetch-user');
+        if (
+          request.method !== 'POST' ||
+          url.search ||
+          url.hash ||
+          url.href.includes('?') ||
+          url.href.includes('#') ||
+          request.signal.aborted ||
+          request.headers.has('authorization') ||
+          request.headers.has('transfer-encoding') ||
+          hasForwardingHeaders(request) ||
+          request.headers.get('host') !== host ||
+          request.headers.get('origin') !== sso.issuerOrigin ||
+          request.headers.get('sec-fetch-mode') !== 'navigate' ||
+          request.headers.get('sec-fetch-dest') !== 'document' ||
+          !['cross-site', 'same-site', 'same-origin'].includes(secFetchSite ?? '') ||
+          (secFetchUser !== null && secFetchUser !== '?1') ||
+          !isFormUrlEncoded(request.headers.get('content-type'))
+        ) {
+          if (loginKey) {
+            const matched = ssoTransactions.get(loginKey);
+            if (matched) cancelControlTransactions(matched.controlKey);
+          }
+          await audit('denied');
+          return withClearSsoLogin(error(403));
+        }
+
+        sweep();
+        const tx = loginKey ? ssoTransactions.get(loginKey) : undefined;
+        if (!tx || tx.consumed || !txActive(tx)) {
+          await audit('denied');
+          return withClearSsoLogin(error(401));
+        }
+
+        // Atomically consume transaction ONCE before async body parsing or token exchange.
+        tx.consumed = true;
+        const exchangeStartWall = now();
+        const exchangeStartMono = monotonic();
+        const exchangeWallDeadline = exchangeStartWall + ssoExchangeTimeoutMs;
+        const exchangeMonoDeadline = exchangeStartMono + ssoExchangeTimeoutMs;
+        const exchangeSignal = AbortSignal.any([
+          tx.abort.signal,
+          request.signal,
+          AbortSignal.timeout(ssoExchangeTimeoutMs),
+        ]);
+        const exchangeLive = () => {
+          const w = now();
+          const m = monotonic();
+          return (
+            Number.isFinite(w) &&
+            Number.isFinite(m) &&
+            w >= exchangeStartWall &&
+            m >= exchangeStartMono &&
+            w < exchangeWallDeadline &&
+            m < exchangeMonoDeadline &&
+            !exchangeSignal.aborted
+          );
+        };
+
+        try {
+          let bytes: Buffer;
+          try {
+            bytes = await readBoundedBytes(request.body, 32768, exchangeSignal);
+          } catch {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          let form: URLSearchParams;
+          try {
+            form = new URLSearchParams(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+          } catch {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          const allowedCallbackFields = new Set([
+            'iss',
+            'state',
+            'code',
+            'error',
+            'error_description',
+            'error_uri',
+            'session_state',
+          ]);
+          for (const field of form.keys()) {
+            if (!allowedCallbackFields.has(field) || form.getAll(field).length !== 1) {
+              await audit('denied');
+              return withClearSsoLogin(error(401));
+            }
+          }
+
+          // Enforce RFC 9207 `iss` on BOTH success and error responses before token exchange.
+          const callbackIss = form.get('iss');
+          const callbackState = form.get('state');
+          const callbackCode = form.get('code');
+          if (
+            callbackIss !== sso.issuer ||
+            !callbackState ||
+            !safeEqual(callbackState, tx.state) ||
+            form.has('error') ||
+            !callbackCode ||
+            callbackCode.length > 4096 ||
+            !txActive(tx) ||
+            !exchangeLive()
+          ) {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          let secret: string;
+          try {
+            secret = sso.readClientSecret();
+          } catch {
+            return withClearSsoLogin(error(503));
+          }
+
+          const basicAuth = Buffer.from(
+            `${encodeURIComponent(sso.clientId)}:${encodeURIComponent(secret)}`,
+          ).toString('base64');
+
+          let upstream: Response;
+          try {
+            const exchangePromise = sso.exchangeCode(sso.tokenEndpoint, {
+              method: 'POST',
+              headers: {
+                authorization: `Basic ${basicAuth}`,
+                'content-type': 'application/x-www-form-urlencoded',
+                accept: 'application/json',
+              },
+              body: new URLSearchParams({
+                grant_type: 'authorization_code',
+                code: callbackCode,
+                redirect_uri: sso.callbackUri,
+                code_verifier: tx.verifier,
+              }).toString(),
+              redirect: 'error',
+              credentials: 'omit',
+              cache: 'no-store',
+              signal: exchangeSignal,
+            });
+            void exchangePromise.then(
+              (res) => {
+                if (exchangeSignal.aborted) void res.body?.cancel().catch(() => {});
+              },
+              () => {},
+            );
+            upstream = await cancellable(exchangePromise, exchangeSignal);
+          } catch {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          const upstreamType = upstream.headers.get('content-type') ?? '';
+          if (
+            upstream.status !== 200 ||
+            upstream.redirected ||
+            upstream.headers.has('location') ||
+            !/^application\/json(?:\s*;\s*charset=utf-8)?$/iu.test(upstreamType)
+          ) {
+            void upstream.body?.cancel().catch(() => {});
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          let tokenPayload: unknown;
+          try {
+            const responseBytes = await readBoundedBytes(upstream.body, 65536, exchangeSignal);
+            tokenPayload = JSON.parse(
+              new TextDecoder('utf-8', { fatal: true }).decode(responseBytes),
+            );
+          } catch {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          // Explicitly validate access_token + id_token only; any refresh_token is discarded.
+          if (
+            !tokenPayload ||
+            typeof tokenPayload !== 'object' ||
+            Array.isArray(tokenPayload) ||
+            !('token_type' in tokenPayload) ||
+            !('access_token' in tokenPayload) ||
+            !('id_token' in tokenPayload) ||
+            tokenPayload.token_type !== 'Bearer' ||
+            typeof tokenPayload.access_token !== 'string' ||
+            typeof tokenPayload.id_token !== 'string'
+          ) {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          const verified = await sso.validateTokens(
+            tokenPayload.access_token,
+            tokenPayload.id_token,
+            tx.nonce,
+            tx.startedAt,
+          );
+          if (!verified) {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          if (!ssoBindings) return withClearSsoLogin(error(503));
+          let principalId: string | undefined;
+          try {
+            principalId = await ssoBindings.resolveHumanPrincipal({
+              issuer: verified.issuer,
+              subject: verified.subject,
+            });
+          } catch (err) {
+            if (err instanceof SsoIdentityBindingUnavailable) throw err;
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+          if (!principalId) {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          const snapshot = await identity.loadSnapshot(principalId);
+          if (!snapshot?.principal.active || snapshot.principal.kind !== 'human') {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+          const policy = resolvePolicyAttachments(snapshot);
+          if (!policy) throw new Error();
+
+          // Recheck control generation, cancellation, and dual deadlines after exchange.
+          const postExchangeWall = now();
+          if (
+            !exchangeLive() ||
+            !txActive(tx) ||
+            verified.expiresAt <= postExchangeWall ||
+            sessions.size > capacity
+          ) {
+            await audit('denied');
+            return withClearSsoLogin(error(401));
+          }
+
+          // Await durable PostgreSQL audit BEFORE committing unified management session.
+          await audit('allowed', principalId);
+
+          // Recheck control generation & deadlines immediately after durable audit completes.
+          const commitWall = now();
+          const commitMono = monotonic();
+          const remainingMs = Math.min(verified.expiresAt - commitWall, ssoSessionMaxMs);
+          if (
+            !Number.isFinite(commitWall) ||
+            !Number.isFinite(commitMono) ||
+            !exchangeLive() ||
+            !txActive(tx) ||
+            remainingMs <= 0
+          ) {
+            return withClearSsoLogin(error(401));
+          }
+
+          sessions.delete(tx.controlKey);
+          sweep();
+          if (sessions.size >= capacity) return withClearSsoLogin(error(503));
+
+          const rawSession = token();
+          const sessionKey = digest(rawSession);
+          const ssoSession: Session = {
+            authMethod: 'sso',
+            principalId,
+            ssoIssuer: verified.issuer,
+            ssoSubject: verified.subject,
+            csrf: token(),
+            generation: 0,
+            birth: commitWall,
+            monoBirth: commitMono,
+            wall: commitWall,
+            mono: commitMono,
+            absoluteLimitMs: remainingMs,
+          };
+          sessions.set(sessionKey, ssoSession);
+
+          const res = redirect('/management');
+          res.headers.append('set-cookie', clearSsoLoginCookie());
+          res.headers.append(
+            'set-cookie',
+            cookie(rawSession, Math.max(1, Math.floor(remainingMs / 1000))),
+          );
+          return protect(
+            res,
+            () =>
+              !request.signal.aborted &&
+              sessions.get(sessionKey) === ssoSession &&
+              alive(ssoSession),
+          );
+        } finally {
+          tx.verifier = '';
+          tx.abort.abort();
+          if (loginKey) ssoTransactions.delete(loginKey);
+        }
+      }
+
+      if (sso && url.pathname === '/management/auth/sso/cancel') {
+        operation = 'logout';
+        if (
+          request.method !== 'POST' ||
+          url.search ||
+          url.hash ||
+          url.href.includes('?') ||
+          url.href.includes('#') ||
+          request.signal.aborted ||
+          request.headers.has('authorization') ||
+          request.headers.has('transfer-encoding') ||
+          hasForwardingHeaders(request) ||
+          request.headers.get('host') !== host ||
+          request.headers.get('origin') !== origin ||
+          request.headers.get('sec-fetch-site') !== 'same-origin' ||
+          request.headers.get('sec-fetch-mode') !== 'same-origin' ||
+          request.headers.get('sec-fetch-dest') !== 'empty' ||
+          request.headers.has('sec-fetch-user') ||
+          request.headers.get('x-opengranter-management') !== '1' ||
+          request.headers.get('accept') !== 'application/json'
+        ) {
+          await audit('denied');
+          return error(403);
+        }
+        const found = find(request);
+        if (!found || found.session.authMethod !== undefined) {
+          await audit('denied');
+          return error(401);
+        }
+        let suppliedCsrf: string | null = null;
+        const contentLength = request.headers.get('content-length');
+        const hasBody = request.body !== null && contentLength !== null && contentLength !== '0';
+        if (hasBody) {
+          const body = await json(request);
+          if (Object.keys(body).some((k) => k !== 'csrf') || typeof body.csrf !== 'string') {
+            await audit('denied');
+            return error(403);
+          }
+          suppliedCsrf = body.csrf;
+        } else {
+          if (request.body !== null) {
+            const bytes = await readBoundedBytes(request.body, 4096, request.signal);
+            if (bytes.length > 0) {
+              if (request.headers.get('content-type') !== 'application/json') {
+                await audit('denied');
+                return error(403);
+              }
+              const parsed: unknown = JSON.parse(
+                new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+              );
+              if (
+                !parsed ||
+                typeof parsed !== 'object' ||
+                Array.isArray(parsed) ||
+                Object.keys(parsed).some((k) => k !== 'csrf') ||
+                typeof (parsed as Record<string, unknown>).csrf !== 'string'
+              ) {
+                await audit('denied');
+                return error(403);
+              }
+              suppliedCsrf = (parsed as Record<string, unknown>).csrf as string;
+            } else {
+              suppliedCsrf = request.headers.get('x-csrf-token');
+            }
+          } else {
+            suppliedCsrf = request.headers.get('x-csrf-token');
+          }
+        }
+        if (!suppliedCsrf || !safeEqual(suppliedCsrf, found.session.csrf)) {
+          await audit('denied');
+          return error(403);
+        }
+        found.session.loginConsumed = true;
+        cancelControlTransactions(found.key);
+        await audit('allowed', null);
+        const res = response(200, { cancelled: true });
+        res.headers.append('set-cookie', clearSsoLoginCookie());
+        return res;
+      }
+
       const routes: Record<string, ManagementAuthOperation> = {
         '/management/auth/bootstrap': 'session',
         '/management/auth/session': 'session',
@@ -308,20 +1019,30 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
       const found = find(request);
       if (url.pathname === '/management/auth/bootstrap') {
         sweep();
-        if (found?.session.account || sessions.size >= capacity) return error(429);
+        if (found?.session.authMethod !== undefined || sessions.size >= capacity) return error(429);
         let signupEnabled = false;
         if (bootstrapGateOpen) {
           const hasCredentials = await store.hasCredentials();
           if (hasCredentials) closeBootstrapGate();
           else signupEnabled = true;
         }
-        if (found) sessions.delete(found.key);
-        const raw = token(),
-          wall = now(),
-          mono = monotonic(),
-          csrf = token();
+        if (found) {
+          cancelControlTransactions(found.key);
+          sessions.delete(found.key);
+        }
+        const raw = token();
+        const wall = now();
+        const mono = monotonic();
+        const csrf = token();
         if (!Number.isFinite(wall) || !Number.isFinite(mono)) return error(503);
-        const control: Session = { csrf, birth: wall, monoBirth: mono, wall, mono };
+        const control: Session = {
+          csrf,
+          generation: 0,
+          birth: wall,
+          monoBirth: mono,
+          wall,
+          mono,
+        };
         const key = digest(raw);
         sessions.set(key, control);
         const result = response(200, {
@@ -340,11 +1061,13 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           await audit('denied');
           return error(403);
         }
-        if (!found || found.session.account) {
+        if (!found || found.session.authMethod !== undefined || found.session.loginConsumed) {
           await audit('denied');
           return error(401);
         }
         // Consume one-use control session before async parsing, hashing or SQL.
+        found.session.loginConsumed = true;
+        cancelControlTransactions(found.key);
         sessions.delete(found.key);
         let body: Record<string, unknown>;
         try {
@@ -440,16 +1163,19 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         }
       }
       if (operation === 'login') {
-        if (!found || found.session.account) {
+        if (!found || found.session.authMethod !== undefined || found.session.loginConsumed) {
           await audit('denied');
           return error(401);
         }
         // Consume before asynchronous parsing, hashing or SQL; concurrent replay cannot log in.
+        found.session.loginConsumed = true;
+        cancelControlTransactions(found.key);
         sessions.delete(found.key);
         const body = await json(request);
         if (
           Object.keys(body).some((k) => !['csrf', 'account', 'password'].includes(k)) ||
-          body.csrf !== found.session.csrf ||
+          typeof body.csrf !== 'string' ||
+          !safeEqual(body.csrf, found.session.csrf) ||
           typeof body.account !== 'string' ||
           !validManagementAccount(body.account) ||
           typeof body.password !== 'string'
@@ -468,11 +1194,13 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           return error(401);
         }
         const candidate: Session = {
+          authMethod: 'standard',
           account: credential.account,
           principalId: credential.principalId,
           revision: credential.revision,
           passwordFingerprint: digest(credential.passwordRecord),
           csrf: token(),
+          generation: 0,
           birth: now(),
           monoBirth: monotonic(),
           wall: now(),
@@ -501,31 +1229,40 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
           () => !request.signal.aborted && sessions.get(key) === candidate && alive(candidate),
         );
       }
-      if (!found?.session.account) {
+      if (!found || found.session.authMethod === undefined) {
         await audit('denied');
         return error(401);
       }
       if (operation === 'logout') {
         const body = await json(request);
-        if (Object.keys(body).some((k) => k !== 'csrf') || body.csrf !== found.session.csrf) {
+        if (
+          Object.keys(body).some((k) => k !== 'csrf') ||
+          typeof body.csrf !== 'string' ||
+          !safeEqual(body.csrf, found.session.csrf)
+        ) {
           await audit('denied');
           return error(403);
         }
+        cancelControlTransactions(found.key);
         sessions.delete(found.key);
         await audit('allowed', found.session.principalId ?? null);
         const result = response(200, { signedOut: true });
-        result.headers.set('set-cookie', cookie('', 0));
+        result.headers.append('set-cookie', cookie('', 0));
+        result.headers.append('set-cookie', clearSsoLoginCookie());
         return result;
       }
       const policy = await fresh(found.session);
       if (!policy) {
+        cancelControlTransactions(found.key);
         sessions.delete(found.key);
         await audit('denied');
         return error(401);
       }
       let data: unknown = {
         principalId: found.session.principalId,
-        ...(operation === 'session' ? { csrf: found.session.csrf } : {}),
+        ...(operation === 'session'
+          ? { csrf: found.session.csrf, authMethod: found.session.authMethod }
+          : {}),
       };
       if (operation === 'models') {
         const models = await catalog.listPublishedModels();
@@ -561,6 +1298,7 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         !alive(found.session)
       )
         return error(401);
+      // Update monotonic/wall activity timestamps; SSO sessions enforce strict absolute lifetime (no sliding refresh).
       found.session.wall = now();
       found.session.mono = monotonic();
       const { key, session } = found;
@@ -569,13 +1307,14 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         () => !request.signal.aborted && sessions.get(key) === session && alive(session),
       );
     } catch {
-      // Fixed errors never include passwords, SQL, hashes, headers or private bodies.
+      // Fixed errors never include passwords, secrets, tokens, verifiers, SQL, hashes, headers or private bodies.
       try {
         await audit('unavailable');
       } catch {
         /* Audit failure always denies. */
       }
-      return error(503);
+      const res = error(503);
+      return clearLoginOnCatch ? withClearSsoLogin(res) : res;
     } finally {
       activeRequests--;
     }
