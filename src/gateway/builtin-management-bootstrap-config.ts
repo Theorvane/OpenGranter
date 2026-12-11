@@ -69,9 +69,13 @@ function readBootstrapToken(env: NodeJS.ProcessEnv): Buffer {
   return createHash('sha256').update(rawToken, 'utf8').digest();
 }
 
-function readBootstrapPgConfig(env: NodeJS.ProcessEnv): PoolConfig {
-  const user = env.OPENGRANTER_MANAGEMENT_BOOTSTRAP_PGUSER;
-  const password = env.OPENGRANTER_MANAGEMENT_BOOTSTRAP_PGPASSWORD;
+function readWriterPgConfig(
+  env: NodeJS.ProcessEnv,
+  prefix: 'OPENGRANTER_MANAGEMENT_BOOTSTRAP' | 'OPENGRANTER_MANAGEMENT_WRITER',
+  max: number,
+): PoolConfig {
+  const user = env[`${prefix}_PGUSER`];
+  const password = env[`${prefix}_PGPASSWORD`];
   if (
     !validNonEmptyIdentifier(user, 128) ||
     typeof password !== 'string' ||
@@ -80,12 +84,12 @@ function readBootstrapPgConfig(env: NodeJS.ProcessEnv): PoolConfig {
   ) {
     throw invalidConfig();
   }
-  const host = env.OPENGRANTER_MANAGEMENT_BOOTSTRAP_PGHOST ?? env.PGHOST;
+  const host = env[`${prefix}_PGHOST`] ?? env.PGHOST;
   if (host !== undefined && (host.length === 0 || host.includes('\0'))) throw invalidConfig();
-  const database = env.OPENGRANTER_MANAGEMENT_BOOTSTRAP_PGDATABASE ?? env.PGDATABASE;
+  const database = env[`${prefix}_PGDATABASE`] ?? env.PGDATABASE;
   if (database !== undefined && (database.length === 0 || database.includes('\0')))
     throw invalidConfig();
-  const portRaw = env.OPENGRANTER_MANAGEMENT_BOOTSTRAP_PGPORT ?? env.PGPORT;
+  const portRaw = env[`${prefix}_PGPORT`] ?? env.PGPORT;
   let port: number | undefined;
   if (portRaw !== undefined) {
     if (!/^[0-9]+$/u.test(portRaw)) throw invalidConfig();
@@ -95,11 +99,36 @@ function readBootstrapPgConfig(env: NodeJS.ProcessEnv): PoolConfig {
   return {
     user,
     password,
-    max: 1,
+    max,
     ...(host !== undefined ? { host } : {}),
     ...(port !== undefined ? { port } : {}),
     ...(database !== undefined ? { database } : {}),
   };
+}
+
+function readBootstrapPgConfig(env: NodeJS.ProcessEnv): PoolConfig {
+  return readWriterPgConfig(env, 'OPENGRANTER_MANAGEMENT_BOOTSTRAP', 1);
+}
+
+/**
+ * Opt-in proxy-token issue/revoke from /management. Disabled when
+ * OPENGRANTER_MANAGEMENT_TOKEN_WRITES is unset or empty; requires a separate writer role.
+ */
+export function parseTokenWriterConfig(env: NodeJS.ProcessEnv): PoolConfig | undefined {
+  const flag = env.OPENGRANTER_MANAGEMENT_TOKEN_WRITES;
+  if (flag === undefined || flag === '') return undefined;
+  if (flag !== '1') throw invalidConfig();
+  return readWriterPgConfig(env, 'OPENGRANTER_MANAGEMENT_WRITER', 2);
+}
+
+/** Writer ports are optional objects with an explicit connection factory. */
+export function isValidWriterPort(value: unknown, requireRegistry = false): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.openConnection === 'function' &&
+    (!requireRegistry || typeof row.loadRegistry === 'function')
+  );
 }
 
 export function isValidBootstrapSignupPort(
@@ -133,9 +162,13 @@ export function parseBootstrapSignupConfig(
 export function createBuiltinManagementPortsFromEnv(env: NodeJS.ProcessEnv) {
   const origin = managementOrigin(env.OPENGRANTER_MANAGEMENT_ORIGIN ?? '');
   const bootstrapConfig = parseBootstrapSignupConfig(env);
+  const tokenWriter = parseTokenWriterConfig(env);
   return {
     origin,
     openConnection: () => createPostgresConnection({}),
+    ...(tokenWriter
+      ? { tokenWrites: { openConnection: () => createPostgresConnection(tokenWriter) } }
+      : {}),
     ...(bootstrapConfig
       ? {
           bootstrapSignup: {
