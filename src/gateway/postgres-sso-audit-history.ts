@@ -48,11 +48,24 @@ export function createPostgresSsoAuditHistory(
 ) {
   const authenticate = createPostgresRfc9068SsoPolicyAuthenticator(ports);
   if (typeof ports.writeAudit !== 'function') throw new InvalidSsoAccessTokenConfiguration();
+  const history = createPostgresAuditHistoryAccess(ports);
+  return {
+    read: (accessToken: string, requestId: string, query: string): Promise<SsoAuditHistoryResult> =>
+      history.read(() => authenticate(accessToken), requestId, query),
+  };
+}
+
+/** Same read with a caller-resolved trusted policy context (Bearer SSO or built-in session). */
+export function createPostgresAuditHistoryAccess(ports: {
+  readonly client: GatewayAuditSqlClient;
+  readonly writeAudit: (event: SsoAuditHistoryAccessEvent) => Promise<void>;
+}) {
+  if (typeof ports.writeAudit !== 'function') throw new InvalidSsoAccessTokenConfiguration();
   const { writeAudit } = ports;
   const listAudit = createPostgresAuditHistoryReader(ports.client);
   return {
     async read(
-      accessToken: string,
+      resolve: () => Promise<SsoPolicyContext>,
       requestId: string,
       query: string,
     ): Promise<SsoAuditHistoryResult> {
@@ -61,7 +74,7 @@ export function createPostgresSsoAuditHistory(
       let count = 0;
       let result: ReadResult;
       try {
-        context = await authenticate(accessToken);
+        context = await resolve();
         let parsed: ReturnType<typeof parseAuditHistoryQuery>;
         try {
           if (typeof query !== 'string') throw new Error('invalid query');

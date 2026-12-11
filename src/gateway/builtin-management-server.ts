@@ -6,7 +6,13 @@ interface RouteLimit {
   readonly maxBytes: number;
   readonly allowEmptyBody?: boolean;
   readonly bodyKind?: 'json' | 'form';
+  /** Bounded printable-ASCII query string; every other route rejects any query. */
+  readonly query?: boolean;
 }
+
+const maxQueryBytes = 2048;
+const modelDetail: RouteLimit = { method: 'GET', maxBytes: 0 };
+const modelDetailPattern = /^\/management\/v1\/models\/[^/?#]{1,768}$/u;
 
 const routeLimits = new Map<string, RouteLimit>([
   ['/management', { method: 'GET', maxBytes: 0 }],
@@ -16,6 +22,13 @@ const routeLimits = new Map<string, RouteLimit>([
   ['/management/auth/session', { method: 'GET', maxBytes: 0 }],
   ['/management/v1/me', { method: 'GET', maxBytes: 0 }],
   ['/management/v1/models', { method: 'GET', maxBytes: 0 }],
+  ['/management/v1/usage', { method: 'GET', maxBytes: 0, query: true }],
+  ['/management/v1/audit', { method: 'GET', maxBytes: 0, query: true }],
+  ['/management/v1/routing-configurations/read', { method: 'POST', maxBytes: 4096 }],
+  ['/management/v1/routing-configurations/create', { method: 'POST', maxBytes: 262144 }],
+  ['/management/v1/routing-configurations/publish', { method: 'POST', maxBytes: 4096 }],
+  ['/management/v1/proxy-tokens', { method: 'POST', maxBytes: 4096 }],
+  ['/management/v1/proxy-tokens/revoke', { method: 'POST', maxBytes: 4096 }],
   ['/management/auth/login', { method: 'POST', maxBytes: 4096, bodyKind: 'json' }],
   ['/management/auth/logout', { method: 'POST', maxBytes: 4096, bodyKind: 'json' }],
   ['/management/auth/signup', { method: 'POST', maxBytes: 4096, bodyKind: 'json' }],
@@ -33,6 +46,35 @@ function validContentType(kind: 'json' | 'form', value: string | undefined): boo
     value === 'application/x-www-form-urlencoded' ||
     (value !== undefined && /^application\/x-www-form-urlencoded;\s*charset=utf-8$/iu.test(value))
   );
+}
+
+/** Resolve the raw request target to a route without normalization ambiguity. */
+function resolveRoute(origin: string, target: string): RouteLimit | undefined {
+  const mark = target.indexOf('?');
+  const path = mark < 0 ? target : target.slice(0, mark);
+  const search = mark < 0 ? '' : target.slice(mark);
+  const route = routeLimits.get(path) ?? (modelDetailPattern.test(path) ? modelDetail : undefined);
+  if (!route) return undefined;
+  if (search) {
+    if (
+      !route.query ||
+      search.length - 1 > maxQueryBytes ||
+      !/^\?[\x21-\x7e]*$/u.test(search) ||
+      search.includes('#')
+    )
+      return undefined;
+  }
+  if (route === modelDetail) {
+    try {
+      const url = new URL(`${origin}${path}`);
+      if (url.pathname !== path) return undefined;
+      const alias = decodeURIComponent(path.slice('/management/v1/models/'.length));
+      if (!alias || alias === '.' || alias === '..') return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return route;
 }
 
 /** Separate bounded buffered socket bridge; legacy streaming adapter remains unchanged. */
@@ -63,7 +105,7 @@ export function createBuiltinManagementServer(
           counts.set(name, (counts.get(name) ?? 0) + 1);
         }
         const path = incoming.url ?? '';
-        const route = routeLimits.get(path);
+        const route = resolveRoute(origin, path);
         const length = incoming.headers['content-length'];
         const contentType = incoming.headers['content-type'];
         const mutation = incoming.method === 'POST';
@@ -79,7 +121,7 @@ export function createBuiltinManagementServer(
             expectedBytes = 0;
           } else if (
             typeof length === 'string' &&
-            /^[1-9][0-9]{0,4}$/u.test(length) &&
+            /^[1-9][0-9]{0,5}$/u.test(length) &&
             Number(length) <= route.maxBytes &&
             validContentType(route.bodyKind ?? 'json', contentType)
           ) {

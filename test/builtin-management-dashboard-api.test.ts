@@ -1,0 +1,602 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { request as nodeRequest } from 'node:http';
+import { test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
+import { createBuiltinManagementHandler } from '../src/gateway/builtin-management-http.ts';
+import { createBuiltinManagementServer } from '../src/gateway/builtin-management-server.ts';
+import { hashManagementPassword } from '../src/identity/builtin-management-password.ts';
+import { createBuiltinManagementStore } from '../src/identity/postgres-builtin-management.ts';
+import type { MigrationConnection } from '../src/storage/postgres-migrations.ts';
+import { createPostgresUsageLedger } from '../src/usage/postgres-ledger.ts';
+import { buildUsageRecord } from '../src/usage/record-usage.ts';
+import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
+import { descriptiveModel } from './model-descriptive-metadata-fixture.ts';
+
+const origin = 'https://management.synthetic.test';
+const password = 'isolated synthetic dashboard password';
+const human = 'synthetic-human';
+const provider = {
+  id: 'openai',
+  kind: 'openai' as const,
+  origin: 'https://api.openai.com',
+  credentialRef: 'secret:synthetic-openai-reference',
+};
+const registry = {
+  version: 'registry-v1',
+  providers: [provider],
+  mappings: [
+    {
+      alias: 'chat',
+      transportProviderId: 'openai',
+      providerId: 'openai',
+      upstreamModelId: 'gpt-fixture',
+      providerSlug: null,
+      verified: true as const,
+    },
+  ],
+};
+const configuration = () => ({
+  schemaVersion: 1,
+  providers: [provider],
+  routes: [
+    {
+      id: 'owned-chat',
+      alias: 'chat',
+      strategy: 'administrator-priority',
+      candidates: [
+        {
+          id: 'candidate-1',
+          transportProviderId: 'openai',
+          providerId: 'openai',
+          upstreamModelId: 'gpt-fixture',
+          providerSlug: null,
+          priority: 0,
+        },
+      ],
+    },
+  ],
+});
+
+function connectionFor(db: PGlite): MigrationConnection & {
+  query: (sql: string, params: readonly unknown[]) => Promise<{ rows: unknown[] }>;
+} {
+  return {
+    query: (sql, params) => db.query(sql, [...params]),
+    transaction: (callback) =>
+      db.transaction((tx) =>
+        callback({
+          exec: (sql) => tx.exec(sql),
+          query: (sql, params = []) => tx.query(sql, [...params]),
+        }),
+      ),
+  };
+}
+
+async function fixture(
+  options: { tokenWrites?: boolean; routingWrites?: boolean; connection?: boolean } = {},
+) {
+  const db = new PGlite();
+  await applyPgliteTestMigrations(db);
+  await db.exec(
+    `INSERT INTO iam_principals VALUES ('${human}','human',true),('other-human','human',true),('service-a','service',true)`,
+  );
+  const connection = connectionFor(db);
+  await createBuiltinManagementStore(connection).enroll(
+    'synthetic.user',
+    human,
+    await hashManagementPassword(password),
+    'setup',
+  );
+  const ledger = createPostgresUsageLedger(connection);
+  for (const [principalId, attemptId, occurredAt] of [
+    [human, 'attempt-a', 1000],
+    [human, 'attempt-b', 2000],
+    ['other-human', 'foreign', 3000],
+  ] as const)
+    await ledger(
+      buildUsageRecord({
+        principalId,
+        attemptId,
+        occurredAt,
+        modelAlias: 'chat',
+        credentialId: 'existing-proxy-credential',
+        policyVersions: [{ id: 'original', version: 'v1' }],
+        requestId: `chat-${attemptId}`,
+        routeKind: 'managed',
+        upstreamModelId: 'gpt',
+        selectedCandidateId: 'candidate',
+        actualInferenceProviderId: 'openai',
+        latencyMs: 5,
+        outcome: 'succeeded',
+        possiblyBilled: true,
+        possibleDuplicate: false,
+        providerUsage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }),
+    );
+  const gatewayAudit = createPostgresGatewayAuditStore(connection, () => 5000);
+  for (const [principalId, requestId] of [
+    [human, 'gateway-first'],
+    ['other-human', 'gateway-foreign'],
+  ] as const)
+    await gatewayAudit.append({
+      kind: 'models-listed',
+      principalId,
+      requestId,
+      credentialId: 'historical-proxy',
+      policyVersions: [{ id: 'original', version: 'v1' }],
+      count: 1,
+    });
+  const now = 100000;
+  const handle = createBuiltinManagementHandler({
+    client: connection,
+    origin,
+    now: () => now,
+    monotonic: () => now,
+    ...(options.connection === false ? {} : { connection }),
+    ...(options.tokenWrites ? { tokenWrites: { connection } } : {}),
+    ...(options.routingWrites
+      ? { routingWrites: { connection, loadRegistry: async () => registry } }
+      : {}),
+  });
+  const request = (
+    path: string,
+    init: {
+      method?: string;
+      cookie?: string;
+      body?: unknown;
+      csrf?: string;
+      headers?: Record<string, string>;
+    } = {},
+  ) => {
+    const method = init.method ?? 'GET';
+    return handle(
+      new Request(`${origin}${path}`, {
+        method,
+        headers: {
+          host: new URL(origin).host,
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'same-origin',
+          'sec-fetch-dest': 'empty',
+          'x-opengranter-management': '1',
+          accept: 'application/json',
+          ...(method === 'POST' ? { 'content-type': 'application/json', origin } : {}),
+          ...(init.cookie ? { cookie: init.cookie } : {}),
+          ...(init.csrf === undefined ? {} : { 'x-csrf-token': init.csrf }),
+          ...init.headers,
+        },
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      }),
+    );
+  };
+  async function login() {
+    const boot = await request('/management/auth/bootstrap');
+    const control = {
+      cookie: boot.headers.get('set-cookie')?.split(';')[0] ?? '',
+      csrf: ((await boot.json()) as { csrf: string }).csrf,
+    };
+    const response = await request('/management/auth/login', {
+      method: 'POST',
+      cookie: control.cookie,
+      body: { account: 'synthetic.user', password, csrf: control.csrf },
+    });
+    assert.equal(response.status, 200);
+    return {
+      cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '',
+      csrf: ((await response.json()) as { csrf: string }).csrf,
+    };
+  }
+  async function grant(statements: unknown[]) {
+    await db.query('DELETE FROM iam_principal_policies WHERE principal_id=$1', [human]);
+    await db.query('DELETE FROM iam_policies WHERE policy_id=$1', ['dashboard']);
+    await db.query('INSERT INTO iam_policies VALUES ($1,$2,$3::jsonb)', [
+      'dashboard',
+      `v${Math.random().toString(36).slice(2, 8)}`,
+      JSON.stringify(statements),
+    ]);
+    await db.query('INSERT INTO iam_principal_policies VALUES ($1,$2)', [human, 'dashboard']);
+  }
+  return { db, handle, request, login, grant };
+}
+
+test('session usage history returns the caller page with ReadSelf and audits admission plus decision', async () => {
+  const f = await fixture();
+  try {
+    const session = await f.login();
+    await f.grant([
+      { effect: 'Allow', actions: ['usage:ReadSelf'], resources: [`principal:${human}`] },
+    ]);
+    const response = await f.request('/management/v1/usage?limit=10', { cookie: session.cookie });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const body = (await response.json()) as {
+      data: { attemptId: string }[];
+      has_more: boolean;
+      next_cursor: string | null;
+    };
+    assert.deepEqual(
+      body.data.map((row) => row.attemptId),
+      ['attempt-b', 'attempt-a'],
+    );
+    assert.equal(body.has_more, false);
+    const decisions = await f.db.query<{ request_id: string; outcome: string; mode: string }>(
+      'SELECT request_id, outcome, mode FROM sso_usage_audit_events',
+    );
+    assert.equal(decisions.rows.length, 1);
+    assert.equal(decisions.rows[0]?.outcome, 'ready');
+    assert.equal(decisions.rows[0]?.mode, 'self');
+    const admission = await f.db.query<{ outcome: string; principal_id: string }>(
+      "SELECT outcome, principal_id FROM management_auth_audit WHERE operation='session' AND request_id=$1",
+      [decisions.rows[0]?.request_id],
+    );
+    assert.deepEqual(admission.rows, [{ outcome: 'allowed', principal_id: human }]);
+
+    const csv = await f.request('/management/v1/usage?format=csv', { cookie: session.cookie });
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get('content-type') ?? '', /^text\/csv/u);
+    assert.equal(csv.headers.get('x-has-more'), 'false');
+
+    const other = await f.request('/management/v1/usage?principal_id=other-human', {
+      cookie: session.cookie,
+    });
+    assert.equal(other.status, 403);
+    assert.equal(
+      (await f.request('/management/v1/usage?bogus=1', { cookie: session.cookie })).status,
+      400,
+    );
+    await f.grant([]);
+    assert.equal((await f.request('/management/v1/usage', { cookie: session.cookie })).status, 403);
+    assert.equal((await f.request('/management/v1/usage')).status, 401);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('session audit history is principal-scoped by audit:Read and explicit Deny wins', async () => {
+  const f = await fixture();
+  try {
+    const session = await f.login();
+    await f.grant([
+      { effect: 'Allow', actions: ['audit:Read'], resources: [`principal:${human}`] },
+    ]);
+    const response = await f.request('/management/v1/audit?limit=5', { cookie: session.cookie });
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { data: { requestId: string }[] };
+    assert.deepEqual(
+      body.data.map((event) => event.requestId),
+      ['gateway-first'],
+    );
+    assert.equal(
+      (await f.request('/management/v1/audit?principal_id=other-human', { cookie: session.cookie }))
+        .status,
+      403,
+    );
+    await f.grant([
+      { effect: 'Allow', actions: ['audit:Read'], resources: ['principal:*'] },
+      { effect: 'Deny', actions: ['audit:Read'], resources: [`principal:${human}`] },
+    ]);
+    assert.equal((await f.request('/management/v1/audit', { cookie: session.cookie })).status, 403);
+    const access = await f.db.query<{ outcome: string }>(
+      'SELECT outcome FROM sso_audit_history_access_events ORDER BY event_id',
+    );
+    assert.deepEqual(
+      access.rows.map((row) => row.outcome),
+      ['ready', 'forbidden', 'forbidden'],
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('model list and detail project published metadata while IAM hides denied models', async () => {
+  const f = await fixture();
+  try {
+    const metadata = descriptiveModel(undefined, 'chat').openRouterMetadata;
+    await f.db.query(
+      `INSERT INTO catalog_models(alias,created_at_seconds,enabled,openrouter_metadata) VALUES ('chat',1,true,$1::jsonb)`,
+      [JSON.stringify(metadata)],
+    );
+    await f.db.exec(`INSERT INTO catalog_routes(route_id,alias,kind,version,candidates) VALUES ('r1','chat','managed','v1','[{"id":"c1","kind":"managed","upstreamModelId":"private-upstream","providerId":"openai"}]');
+      UPDATE catalog_models SET active_route_id='r1';`);
+    const session = await f.login();
+    await f.grant([
+      {
+        effect: 'Allow',
+        actions: ['llm:InvokeModel', 'llm:UseProvider'],
+        resources: ['model:*', 'provider:*'],
+      },
+    ]);
+    const list = (await (
+      await f.request('/management/v1/models', { cookie: session.cookie })
+    ).json()) as {
+      data: Record<string, unknown>[];
+    };
+    assert.equal(list.data[0]?.id, 'chat');
+    assert.equal(list.data[0]?.name, metadata?.name);
+    assert.ok(
+      Array.isArray(
+        (list.data[0]?.architecture as { input_modalities: unknown })?.input_modalities,
+      ),
+    );
+    assert.equal(Object.hasOwn(list.data[0] ?? {}, 'description'), false);
+    const detail = await f.request('/management/v1/models/chat', { cookie: session.cookie });
+    assert.equal(detail.status, 200);
+    const model = (await detail.json()) as Record<string, unknown>;
+    assert.equal(model.id, 'chat');
+    assert.equal(model.description, metadata?.description);
+    assert.doesNotMatch(JSON.stringify(model), /private-upstream/u);
+    assert.equal(
+      (await f.request('/management/v1/models/unknown', { cookie: session.cookie })).status,
+      404,
+    );
+    await f.grant([
+      {
+        effect: 'Allow',
+        actions: ['llm:InvokeModel', 'llm:UseProvider'],
+        resources: ['model:*', 'provider:*'],
+      },
+      { effect: 'Deny', actions: ['llm:UseProvider'], resources: ['provider:openai'] },
+    ]);
+    assert.equal(
+      (await f.request('/management/v1/models/chat', { cookie: session.cookie })).status,
+      404,
+    );
+    assert.equal((await f.request('/management/v1/models/chat')).status, 401);
+    assert.equal(
+      (await f.request('/management/v1/models/chat?x=1', { cookie: session.cookie })).status,
+      403,
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('routing read requires header CSRF, routing:ReadConfiguration and strips credential references', async () => {
+  const f = await fixture({ routingWrites: true });
+  try {
+    const session = await f.login();
+    const read = (body: unknown, csrf: string | null = session.csrf) =>
+      f.request('/management/v1/routing-configurations/read', {
+        method: 'POST',
+        cookie: session.cookie,
+        body,
+        ...(csrf === null ? {} : { csrf }),
+      });
+    assert.equal((await read({ revision: null }, null)).status, 403);
+    assert.equal((await read({ revision: null }, 'wrong')).status, 403);
+    assert.equal((await read({ revision: null })).status, 403);
+    await f.grant([
+      {
+        effect: 'Allow',
+        actions: [
+          'routing:ReadConfiguration',
+          'routing:WriteConfiguration',
+          'routing:PublishConfiguration',
+        ],
+        resources: ['routing-configuration:organization'],
+      },
+    ]);
+    assert.equal((await read({ revision: null }, null)).status, 403);
+    assert.equal((await read({ revision: null }, `${session.csrf}x`)).status, 403);
+    const current = await read({ revision: null });
+    assert.equal(current.status, 200);
+    assert.deepEqual(await current.json(), { publication: { revision: null, generation: 0 } });
+
+    const created = await f.request('/management/v1/routing-configurations/create', {
+      method: 'POST',
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { configuration: configuration() },
+    });
+    assert.equal(created.status, 201);
+    assert.deepEqual(await created.json(), { revision: 1 });
+    const saved = await read({ revision: 1 });
+    assert.equal(saved.status, 200);
+    const text = await saved.text();
+    assert.doesNotMatch(text, /credentialRef|secret:synthetic/u);
+    assert.match(text, /candidate-1/u);
+    const reg = await read({ view: 'approved-registry' });
+    assert.equal(reg.status, 200);
+    assert.doesNotMatch(await reg.text(), /credentialRef|secret:synthetic/u);
+
+    const conflict = await f.request('/management/v1/routing-configurations/publish', {
+      method: 'POST',
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { revision: 1, expectedRevision: null, expectedGeneration: 7 },
+    });
+    assert.equal(conflict.status, 409);
+    const published = await f.request('/management/v1/routing-configurations/publish', {
+      method: 'POST',
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { revision: 1, expectedRevision: null, expectedGeneration: 0 },
+    });
+    assert.equal(published.status, 200);
+    assert.deepEqual(await published.json(), { revision: 1, generation: 1 });
+    const audit = await f.db.query<{ operation: string; outcome: string }>(
+      'SELECT operation, outcome FROM owned_configuration_audit ORDER BY event_id',
+    );
+    assert.ok(audit.rows.some((row) => row.operation === 'publish' && row.outcome === 'conflict'));
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('write routes are absent without writer ports and routing read is absent without a connection', async () => {
+  const f = await fixture({ connection: false });
+  try {
+    const session = await f.login();
+    assert.equal((await f.request('/management/v1/usage', { cookie: session.cookie })).status, 404);
+    for (const path of [
+      '/management/v1/proxy-tokens',
+      '/management/v1/proxy-tokens/revoke',
+      '/management/v1/routing-configurations/create',
+      '/management/v1/routing-configurations/publish',
+      '/management/v1/routing-configurations/read',
+    ])
+      assert.equal(
+        (
+          await f.request(path, {
+            method: 'POST',
+            cookie: session.cookie,
+            csrf: session.csrf,
+            body: {},
+          })
+        ).status,
+        404,
+        path,
+      );
+    const state = (await (
+      await f.request('/management/auth/session', { cookie: session.cookie })
+    ).json()) as {
+      capabilities: Record<string, boolean>;
+    };
+    assert.deepEqual(state.capabilities, {
+      usage: false,
+      audit: false,
+      routingConfiguration: false,
+      approvedRegistry: false,
+      tokenWrites: false,
+      routingWrites: false,
+    });
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('opt-in proxy token issue and revoke require CSRF and iam:Manage and audit decisions', async () => {
+  const f = await fixture({ tokenWrites: true });
+  try {
+    const session = await f.login();
+    const issue = (body: unknown, csrf: string | null = session.csrf) =>
+      f.request('/management/v1/proxy-tokens', {
+        method: 'POST',
+        cookie: session.cookie,
+        body,
+        ...(csrf === null ? {} : { csrf }),
+      });
+    const expiresAt = 100000 + 86_400_000;
+    assert.equal((await issue({ principalId: 'service-a', expiresAt }, null)).status, 403);
+    assert.equal((await issue({ principalId: 'service-a', expiresAt })).status, 403);
+    await f.grant([
+      { effect: 'Allow', actions: ['iam:Manage'], resources: ['principal:service-a'] },
+    ]);
+    assert.equal((await issue({ principalId: 'service-a' })).status, 400);
+    const issued = await issue({ principalId: 'service-a', expiresAt });
+    assert.equal(issued.status, 201);
+    const body = (await issued.json()) as { credentialId: string; token: string };
+    assert.ok(body.credentialId && body.token);
+    const revoked = await f.request('/management/v1/proxy-tokens/revoke', {
+      method: 'POST',
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { credentialId: body.credentialId },
+    });
+    assert.equal(revoked.status, 200);
+    assert.deepEqual(await revoked.json(), { revoked: true });
+    const decisions = await f.db.query<{ operation: string; outcome: string }>(
+      'SELECT operation, outcome FROM token_management_decisions ORDER BY event_id',
+    );
+    assert.deepEqual(
+      decisions.rows.map((row) => `${row.operation}:${row.outcome}`),
+      ['issue:denied', 'issue:allowed', 'revoke:allowed'],
+    );
+    const state = (await (
+      await f.request('/management/auth/session', { cookie: session.cookie })
+    ).json()) as {
+      capabilities: Record<string, boolean>;
+    };
+    assert.equal(state.capabilities.tokenWrites, true);
+    assert.equal(state.capabilities.routingWrites, false);
+    const audit = await f.db.query('SELECT * FROM management_auth_audit');
+    assert.doesNotMatch(JSON.stringify(audit.rows), new RegExp(body.token, 'u'));
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('dedicated audit append fails closed under asynchronous commit without releasing data', async () => {
+  const f = await fixture();
+  try {
+    const session = await f.login();
+    await f.grant([
+      { effect: 'Allow', actions: ['usage:ReadSelf'], resources: [`principal:${human}`] },
+    ]);
+    await f.db.exec('SET synchronous_commit=off');
+    const response = await f.request('/management/v1/usage', { cookie: session.cookie });
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(await response.text(), /attempt-/u);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('socket bridge admits only bounded query strings and canonical single-segment model detail', async () => {
+  const seen: string[] = [];
+  const server = createBuiltinManagementServer(
+    origin,
+    async (request) => {
+      seen.push(new URL(request.url).pathname + new URL(request.url).search);
+      return Response.json({ ok: true });
+    },
+    () => true,
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const send = (path: string, method = 'GET', body?: string) =>
+    new Promise<number>((resolve, reject) => {
+      const req = nodeRequest(
+        {
+          hostname: '127.0.0.1',
+          port: address.port,
+          path,
+          method,
+          headers: {
+            host: new URL(origin).host,
+            ...(body === undefined
+              ? {}
+              : { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }),
+          },
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        },
+      );
+      req.on('error', reject);
+      req.end(body);
+    });
+  try {
+    assert.equal(await send('/management/v1/usage?limit=1&format=csv'), 200);
+    assert.equal(await send('/management/v1/audit'), 200);
+    assert.equal(await send('/management/v1/models/openai%2Fgpt-4o'), 200);
+    assert.equal(await send('/management/v1/me?x=1'), 403);
+    assert.equal(await send('/management/v1/models?x=1'), 403);
+    assert.equal(await send('/management/v1/models/a/b'), 403);
+    assert.equal(await send('/management/v1/models/'), 403);
+    assert.equal(await send('/management/v1/models/..'), 403);
+    assert.equal(await send('/management/v1/models/a?x=1'), 403);
+    assert.equal(await send(`/management/v1/usage?${'a'.repeat(2049)}`), 403);
+    assert.equal(await send('/management/v1/usage', 'POST', '{}'), 403);
+    assert.equal(await send('/management/v1/routing-configurations/read', 'POST', '{}'), 200);
+    assert.equal(await send('/management/v1/routing-configurations/read?x=1', 'POST', '{}'), 403);
+    const large = JSON.stringify({ configuration: 'x'.repeat(200_000) });
+    assert.equal(await send('/management/v1/routing-configurations/create', 'POST', large), 200);
+    assert.equal(await send('/management/v1/proxy-tokens', 'POST', large), 403);
+    assert.equal(await send('/management/v1/proxy-tokens/revoke', 'POST', '{}'), 200);
+    assert.equal(await send('/management/v1/routing-configurations/publish', 'POST', '{}'), 200);
+    assert.equal(await send('/management/v1/routing-configurations/import', 'POST', '{}'), 403);
+    assert.deepEqual(seen.slice(0, 3), [
+      '/management/v1/usage?limit=1&format=csv',
+      '/management/v1/audit',
+      '/management/v1/models/openai%2Fgpt-4o',
+    ]);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  }
+});

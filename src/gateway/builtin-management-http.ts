@@ -16,22 +16,30 @@ import {
   createPostgresIdentitySnapshotStore,
   type IdentitySnapshotSqlClient,
 } from '../identity/postgres-snapshots.ts';
+import { SsoManagementUnauthenticated } from '../identity/postgres-sso-human-authentication.ts';
 import {
   createPostgresSsoIdentityBindingReader,
   SsoIdentityBindingUnavailable,
 } from '../identity/postgres-sso-identity-bindings.ts';
 import { type PolicyVersion, resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import { authorizeCandidates } from '../routing/authorize-candidates.ts';
+import type { MigrationConnection, MigrationTransaction } from '../storage/postgres-migrations.ts';
 import {
   type BuiltinManagementBootstrapSignupPort,
   isValidBootstrapSignupPort,
 } from './builtin-management-bootstrap-config.ts';
+import {
+  type BuiltinManagementWritePorts,
+  createBuiltinManagementOperations,
+  type OperationResult,
+} from './builtin-management-operations.ts';
 import {
   type BuiltinManagementSsoConfiguration,
   type ValidatedBuiltinManagementSso,
   validateBuiltinManagementSsoConfiguration,
 } from './builtin-management-sso-config.ts';
 import { createPostgresModelCatalogReader } from './postgres-model-catalog.ts';
+import { projectSsoCatalogModel } from './postgres-sso-model-catalog.ts';
 
 export type { BuiltinManagementSsoConfiguration } from './builtin-management-sso-config.ts';
 
@@ -55,6 +63,28 @@ const unconfiguredBootstrapMethods = Object.freeze({
   standard: Object.freeze({ enabled: true }),
   sso: Object.freeze({ enabled: false }),
 });
+type DomainRoute =
+  | 'usage'
+  | 'audit'
+  | 'model-detail'
+  | 'routing-read'
+  | 'routing-create'
+  | 'routing-publish'
+  | 'token-issue'
+  | 'token-revoke';
+const domainRoutes: Readonly<Record<string, DomainRoute>> = {
+  '/management/v1/usage': 'usage',
+  '/management/v1/audit': 'audit',
+  '/management/v1/routing-configurations/read': 'routing-read',
+  '/management/v1/routing-configurations/create': 'routing-create',
+  '/management/v1/routing-configurations/publish': 'routing-publish',
+  '/management/v1/proxy-tokens': 'token-issue',
+  '/management/v1/proxy-tokens/revoke': 'token-revoke',
+};
+const modelDetailPrefix = '/management/v1/models/';
+const catalogAlias = /^[A-Za-z0-9][A-Za-z0-9._+:/@-]*$/u;
+/** Keep the enriched catalog list well under the socket's 1 MiB response bound. */
+const catalogListBudget = 900_000;
 const token = () => randomBytes(32).toString('base64url');
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const digestBytes = (value: string) => createHash('sha256').update(value, 'utf8').digest();
@@ -102,8 +132,10 @@ interface SsoTransaction {
   consumed: boolean;
 }
 
-export interface BuiltinManagementPorts {
+export interface BuiltinManagementPorts extends BuiltinManagementWritePorts {
   readonly client: IdentitySnapshotSqlClient;
+  /** Transactional port for the same runtime role; enables durable domain reads. */
+  readonly connection?: MigrationConnection;
   readonly origin: string;
   readonly now?: () => number;
   readonly monotonic?: () => number;
@@ -157,7 +189,9 @@ function error(status: number): Response {
               ? 'try_later'
               : status === 404
                 ? 'not_found'
-                : 'unavailable',
+                : status === 409
+                  ? 'conflict'
+                  : 'unavailable',
   });
 }
 
@@ -219,10 +253,10 @@ async function readBoundedBytes(
   }
 }
 
-async function json(request: Request): Promise<Record<string, unknown>> {
+async function json(request: Request, maxBytes = 4096): Promise<Record<string, unknown>> {
   if (request.headers.get('content-type') !== 'application/json' || !request.body)
     throw new Error();
-  const bytes = await readBoundedBytes(request.body, 4096, request.signal);
+  const bytes = await readBoundedBytes(request.body, maxBytes, request.signal);
   const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
   return value as Record<string, unknown>;
@@ -280,6 +314,17 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
   const identity = createPostgresIdentitySnapshotStore(ports.client);
   const catalog = createPostgresModelCatalogReader(ports.client);
   const ssoBindings = sso ? createPostgresSsoIdentityBindingReader(ports.client) : undefined;
+  const operations = createBuiltinManagementOperations({
+    client: ports.client,
+    now: () => {
+      const value = now();
+      if (!Number.isSafeInteger(value) || value < 0) throw new Error();
+      return value;
+    },
+    ...(ports.connection ? { connection: ports.connection } : {}),
+    ...(ports.tokenWrites ? { tokenWrites: ports.tokenWrites } : {}),
+    ...(ports.routingWrites ? { routingWrites: ports.routingWrites } : {}),
+  });
   const sessions = new Map<string, Session>();
   const ssoTransactions = new Map<string, SsoTransaction>();
   const commitGuards = new WeakMap<Response, () => boolean>();
@@ -441,10 +486,20 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
   }
 
   async function fresh(session: Session) {
+    return freshOn(session, store, identity, ssoBindings);
+  }
+
+  /** Re-verify session authority on one SQL client (runtime pool or a transaction). */
+  async function freshOn(
+    session: Session,
+    credentials: Pick<ReturnType<typeof createBuiltinManagementStore>, 'credential'>,
+    snapshots: ReturnType<typeof createPostgresIdentitySnapshotStore>,
+    bindings: ReturnType<typeof createPostgresSsoIdentityBindingReader> | undefined,
+  ) {
     if (!session.principalId) return undefined;
     if (session.authMethod === 'standard') {
       if (!session.account) return undefined;
-      const credential = await store.credential(session.account);
+      const credential = await credentials.credential(session.account);
       if (
         !credential?.enabled ||
         credential.principalId !== session.principalId ||
@@ -453,8 +508,8 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
       )
         return undefined;
     } else if (session.authMethod === 'sso') {
-      if (!ssoBindings || !session.ssoIssuer || !session.ssoSubject) return undefined;
-      const boundPrincipalId = await ssoBindings.resolveHumanPrincipal({
+      if (!bindings || !session.ssoIssuer || !session.ssoSubject) return undefined;
+      const boundPrincipalId = await bindings.resolveHumanPrincipal({
         issuer: session.ssoIssuer,
         subject: session.ssoSubject,
       });
@@ -462,11 +517,40 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
     } else {
       return undefined;
     }
-    const snapshot = await identity.loadSnapshot(session.principalId);
+    const snapshot = await snapshots.loadSnapshot(session.principalId);
     if (!snapshot?.principal.active || snapshot.principal.kind !== 'human') return undefined;
     const policy = resolvePolicyAttachments(snapshot);
     if (!policy) throw new Error();
     return policy;
+  }
+
+  /** In-transaction identity check for owned configuration; throws when no longer authorized. */
+  function transactionAuthenticator(session: Session) {
+    return async (tx: MigrationTransaction): Promise<string> => {
+      const policy = await freshOn(
+        session,
+        createBuiltinManagementStore(tx),
+        createPostgresIdentitySnapshotStore(tx),
+        sso ? createPostgresSsoIdentityBindingReader(tx) : undefined,
+      );
+      if (!policy || !session.principalId) throw new SsoManagementUnauthenticated();
+      return session.principalId;
+    };
+  }
+
+  function operationResponse(result: OperationResult): Response {
+    if (result.kind === 'error') return error(result.status);
+    if (result.kind === 'json') return response(result.status, result.body);
+    return new Response(result.csv, {
+      status: 200,
+      headers: {
+        ...securityHeaders,
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="${result.filename}"`,
+        'x-has-more': String(result.hasMore),
+        ...(result.nextCursor === null ? {} : { 'x-next-cursor': result.nextCursor }),
+      },
+    });
   }
 
   const handle = async (request: Request): Promise<Response> => {
@@ -997,13 +1081,33 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         '/management/v1/me': 'principal',
         '/management/v1/models': 'models',
       };
-      const route = routes[url.pathname];
+      const domain: DomainRoute | undefined =
+        domainRoutes[url.pathname] ??
+        (url.pathname.startsWith(modelDetailPrefix) ? 'model-detail' : undefined);
+      const route =
+        domain === 'model-detail' ? 'models' : domain ? 'session' : routes[url.pathname];
       if (!route) return error(404);
+      if (
+        (domain === 'usage' && !operations.wired('usage')) ||
+        (domain === 'audit' && !operations.wired('audit')) ||
+        ((domain === 'token-issue' || domain === 'token-revoke') && !operations.wired('tokens')) ||
+        (domain?.startsWith('routing-') &&
+          !operations.wired('configuration', domain.slice('routing-'.length)))
+      )
+        return error(404);
       operation = route;
-      const mutation = operation === 'login' || operation === 'logout' || operation === 'enroll';
+      const queryRoute = domain === 'usage' || domain === 'audit';
+      const mutation =
+        operation === 'login' ||
+        operation === 'logout' ||
+        operation === 'enroll' ||
+        (domain !== undefined &&
+          domain !== 'usage' &&
+          domain !== 'audit' &&
+          domain !== 'model-detail');
       if (
         request.method !== (mutation ? 'POST' : 'GET') ||
-        url.search ||
+        (url.search && (!queryRoute || url.search.length > 2049)) ||
         url.hash ||
         request.signal.aborted ||
         request.headers.has('authorization') ||
@@ -1265,6 +1369,13 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         result.headers.append('set-cookie', clearSsoLoginCookie());
         return result;
       }
+      if (mutation) {
+        const suppliedCsrf = request.headers.get('x-csrf-token');
+        if (!suppliedCsrf || !safeEqual(suppliedCsrf, found.session.csrf)) {
+          await audit('denied', found.session.principalId ?? null);
+          return error(403);
+        }
+      }
       const policy = await fresh(found.session);
       if (!policy) {
         cancelControlTransactions(found.key);
@@ -1272,10 +1383,91 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         await audit('denied');
         return error(401);
       }
+      const principalId = found.session.principalId ?? '';
+      const commit = (result: Response) => {
+        const { key, session } = found;
+        if (request.signal.aborted || sessions.get(key) !== session || !alive(session))
+          return error(401);
+        found.session.wall = now();
+        found.session.mono = monotonic();
+        return protect(
+          result,
+          () => !request.signal.aborted && sessions.get(key) === session && alive(session),
+        );
+      };
+      if (domain === 'model-detail') {
+        let alias: string | undefined;
+        try {
+          alias = decodeURIComponent(url.pathname.slice(modelDetailPrefix.length));
+        } catch {
+          alias = undefined;
+        }
+        const model =
+          alias !== undefined && alias.length <= 256 && catalogAlias.test(alias)
+            ? await catalog.findPublishedModel(alias)
+            : undefined;
+        const visible =
+          model?.enabled === true &&
+          model.routes.some(
+            (candidateRoute) =>
+              authorizeCandidates({
+                principalActive: true,
+                modelAlias: model.alias,
+                routeKind: candidateRoute.kind,
+                candidates: candidateRoute.candidates,
+                statements: policy.statements,
+              }).candidates.length > 0,
+          );
+        await audit(visible ? 'allowed' : 'denied', principalId, policy.policyVersions);
+        return commit(visible ? response(200, projectSsoCatalogModel(model)) : error(404));
+      }
+      if (domain !== undefined) {
+        // Durable admission evidence on the built-in audit table, then the domain decision.
+        await audit('allowed', principalId, policy.policyVersions);
+        const actor = {
+          id: principalId,
+          statements: policy.statements,
+          policyVersions: policy.policyVersions,
+        };
+        let result: OperationResult;
+        if (domain === 'usage') result = await operations.usage(actor, requestId, url.search);
+        else if (domain === 'audit') result = await operations.audit(actor, requestId, url.search);
+        else if (domain === 'token-issue' || domain === 'token-revoke') {
+          let body: Record<string, unknown> | undefined;
+          try {
+            body = await json(request);
+          } catch {
+            body = undefined;
+          }
+          if (sessions.get(found.key) !== found.session || !alive(found.session)) return error(401);
+          result =
+            body === undefined
+              ? { kind: 'error', status: 400 }
+              : domain === 'token-issue'
+                ? await operations.issue(principalId, requestId, body)
+                : await operations.revoke(principalId, requestId, body);
+        } else {
+          result = await operations.configuration(
+            domain === 'routing-read' ? 'read' : domain === 'routing-create' ? 'create' : 'publish',
+            requestId,
+            transactionAuthenticator(found.session),
+            () => json(request, domain === 'routing-create' ? 262144 : 4096).catch(() => undefined),
+          );
+        }
+        if (result.kind === 'error' && result.status === 401) {
+          cancelControlTransactions(found.key);
+          sessions.delete(found.key);
+        }
+        return commit(operationResponse(result));
+      }
       let data: unknown = {
         principalId: found.session.principalId,
         ...(operation === 'session'
-          ? { csrf: found.session.csrf, authMethod: found.session.authMethod }
+          ? {
+              csrf: found.session.csrf,
+              authMethod: found.session.authMethod,
+              capabilities: operations.capabilities,
+            }
           : {}),
       };
       if (operation === 'models') {
@@ -1297,13 +1489,24 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
                     }).candidates.length > 0,
                 ),
             )
-            .map((model) => ({
-              id: model.alias,
+            .map((model) => {
+              const { description: _omitted, ...listed } = projectSsoCatalogModel(model);
+              return listed;
+            }),
+        };
+        if (JSON.stringify(data).length > catalogListBudget) {
+          const list = data as { data: { id: string; created: number }[] };
+          data = {
+            object: 'list',
+            metadata_omitted: true,
+            data: list.data.map(({ id, created }) => ({
+              id,
               object: 'model',
-              created: model.created,
+              created,
               owned_by: 'opengranter',
             })),
-        };
+          };
+        }
       }
       await audit('allowed', found.session.principalId ?? null, policy.policyVersions);
       if (

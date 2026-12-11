@@ -48,17 +48,36 @@ export function createPostgresSsoUsageHistory(
 ) {
   const authenticate = createPostgresRfc9068SsoPolicyAuthenticator(ports);
   if (typeof ports.writeAudit !== 'function') throw new InvalidSsoAccessTokenConfiguration();
+  const history = createPostgresUsageHistoryAccess(ports);
+  return {
+    read: (accessToken: string, requestId: string, query: string): Promise<SsoUsageResult> =>
+      history.read(() => authenticate(accessToken), requestId, query),
+  };
+}
+
+/** Same read with a caller-resolved trusted policy context (Bearer SSO or built-in session).
+ * `resolve` throws SsoManagementUnauthenticated to record an unauthenticated outcome.
+ */
+export function createPostgresUsageHistoryAccess(ports: {
+  readonly client: UsageSqlClient;
+  readonly writeAudit: (event: SsoUsageAuditEvent) => Promise<void>;
+}) {
+  if (typeof ports.writeAudit !== 'function') throw new InvalidSsoAccessTokenConfiguration();
   const writeAudit = ports.writeAudit;
   const listUsage = createPostgresUsageReader(ports.client);
   return {
-    async read(accessToken: string, requestId: string, query: string): Promise<SsoUsageResult> {
+    async read(
+      resolve: () => Promise<SsoPolicyContext>,
+      requestId: string,
+      query: string,
+    ): Promise<SsoUsageResult> {
       let context: SsoPolicyContext | undefined;
       let targetPrincipalId: string | null = null;
       let mode: 'self' | 'all' | null = null;
       let count = 0;
       let result: ReadResult;
       try {
-        context = await authenticate(accessToken);
+        context = await resolve();
         let parsed: ReturnType<typeof parseUsageHistoryQuery>;
         try {
           if (typeof query !== 'string') throw new Error('invalid query');
