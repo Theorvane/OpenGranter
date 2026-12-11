@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { createJevStrategy } from '../src/routing/owned-strategy.ts';
 import {
   createSanhouseTransport,
+  DEFAULT_SANHOUSE_MAX_RESPONSE_BYTES,
   decodeSanhouseResearchChoice,
+  validateSanhouseEndpoint,
 } from '../src/routing/sanhouse-choice.ts';
 
 // Infra's historical, nonidentifying observation; this is a consumer contract, not server OpenAPI.
@@ -172,5 +174,163 @@ test('Sanhouse transport fixes endpoint rejects redirects and sanitizes failed r
   });
   await assert.rejects(failure(request, new AbortController().signal), {
     message: 'Jev decision unavailable',
+  });
+});
+
+test('Sanhouse endpoint validator rejects non-HTTPS, credentials, query, fragment, and foreign hosts', () => {
+  assert.equal(
+    validateSanhouseEndpoint('https://jev.sanhouse.kr/v1/decisions'),
+    'https://jev.sanhouse.kr/v1/decisions',
+  );
+  for (const bad of [
+    'http://jev.sanhouse.kr/v1/decisions',
+    'https://user:pass@jev.sanhouse.kr/v1/decisions',
+    'https://jev.sanhouse.kr/v1/decisions?foo=1',
+    'https://jev.sanhouse.kr/v1/decisions#frag',
+    'https://evil.example/v1/decisions',
+    'not-a-url',
+  ]) {
+    assert.throws(() => validateSanhouseEndpoint(bad));
+  }
+});
+
+test('Sanhouse transport enforces bounded 64 KiB response size cap before parsing JSON', async () => {
+  const chunk = new TextEncoder().encode(
+    'a'.repeat(Math.ceil(DEFAULT_SANHOUSE_MAX_RESPONSE_BYTES * 0.6)),
+  );
+  let pulls = 0;
+  let cancelled = false;
+  const transport = createSanhouseTransport({
+    credentialRef: 'secret/jev',
+    resolveSecret: async () => 'fixture-key',
+    fetcher: async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulls++;
+          controller.enqueue(chunk);
+          if (pulls >= 5) controller.close();
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  const request = { state: { candidates }, instruction: 'Choose', options: ['a', 'b'] };
+  await assert.rejects(transport(request, new AbortController().signal), {
+    message: 'Jev decision unavailable',
+  });
+  assert.equal(cancelled, true);
+  assert.equal(pulls < 5, true);
+});
+
+test('decodeSanhouseResearchChoice supports configurable concentration and margin thresholds', () => {
+  const moderate = { ...observed, probabilities: [0.62, 0.38] };
+  assert.equal(decodeSanhouseResearchChoice(moderate, ['a', 'b']), undefined);
+  assert.equal(
+    decodeSanhouseResearchChoice(moderate, ['a', 'b'], { minProbability: 0.6, minMargin: 0.2 }),
+    'a',
+  );
+  assert.equal(
+    decodeSanhouseResearchChoice(moderate, ['a', 'b'], { minProbability: 0.6, minMargin: 0.3 }),
+    undefined,
+  );
+  assert.equal(
+    decodeSanhouseResearchChoice(moderate, ['a', 'b'], { minProbability: -0.1, minMargin: 0.2 }),
+    undefined,
+  );
+});
+
+test('createJevStrategy short-circuits single candidate and tool-continuation turns with zero network or secret calls', async () => {
+  let secrets = 0;
+  let calls = 0;
+  const fetchDecision = createSanhouseTransport({
+    credentialRef: 'secret/jev',
+    resolveSecret: async () => {
+      secrets++;
+      return 'fixture-key';
+    },
+    fetcher: async () => {
+      calls++;
+      return new Response(JSON.stringify(observed));
+    },
+  });
+  const single = createJevStrategy({
+    enabled: true,
+    environment: 'research',
+    fetchDecision,
+    decode: decodeSanhouseResearchChoice,
+  });
+  const firstCandidate = candidates[0];
+  assert.ok(firstCandidate);
+  assert.equal(await single.select([firstCandidate]), undefined);
+  assert.equal(secrets, 0);
+  assert.equal(calls, 0);
+
+  const continuation = createJevStrategy({
+    enabled: true,
+    environment: 'research',
+    requestState: {
+      signals: {
+        hasTools: true,
+        hasImage: false,
+        messageCount: 3,
+        estimatedContextTokens: 50,
+        isToolContinuation: true,
+      },
+    },
+    fetchDecision,
+    decode: decodeSanhouseResearchChoice,
+  });
+  assert.equal(await continuation.select(candidates), undefined);
+  assert.equal(secrets, 0);
+  assert.equal(calls, 0);
+});
+
+test('createJevStrategy forwards candidate descriptions and sanitized requestState into Jev state', async () => {
+  let seen: unknown;
+  const [first, second] = candidates;
+  assert.ok(first && second);
+  const described = [
+    { ...first, description: 'Fast cheap model for simple edits.' },
+    { ...second, description: 'Strong reasoning model for debugging.' },
+  ];
+  const strategy = createJevStrategy({
+    enabled: true,
+    environment: 'research',
+    sharePrompt: true,
+    requestState: {
+      signals: {
+        hasTools: true,
+        hasImage: false,
+        messageCount: 2,
+        estimatedContextTokens: 120,
+        isToolContinuation: false,
+        requestedMaxOutput: 1024,
+      },
+      messages: [{ role: 'user', text: 'Debug a race condition' }],
+    },
+    fetchDecision: async (request) => {
+      seen = request;
+      return observed;
+    },
+    decode: decodeSanhouseResearchChoice,
+  });
+  assert.deepEqual(await strategy.select(described), { candidateId: 'a' });
+  assert.deepEqual((seen as { state: { candidates: unknown } }).state.candidates, described);
+  assert.deepEqual((seen as { state: { messages: unknown } }).state.messages, [
+    { role: 'user', text: 'Debug a race condition' },
+  ]);
+  assert.deepEqual((seen as { state: { signals: unknown } }).state.signals, {
+    hasTools: true,
+    hasImage: false,
+    messageCount: 2,
+    estimatedContextTokens: 120,
+    isToolContinuation: false,
+    requestedMaxOutput: 1024,
   });
 });

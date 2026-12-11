@@ -1,16 +1,56 @@
 import type { JevChoiceRequest } from './owned-strategy.ts';
 
+export const SANHOUSE_DECISIONS_URL = 'https://jev.sanhouse.kr/v1/decisions';
+export const DEFAULT_SANHOUSE_MAX_RESPONSE_BYTES = 65536;
+export const DEFAULT_SANHOUSE_MIN_PROBABILITY = 0.7;
+export const DEFAULT_SANHOUSE_MIN_MARGIN = 0.2;
+
+export interface SanhouseDecodeThresholds {
+  readonly minProbability?: number;
+  readonly minMargin?: number;
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function validUnitThreshold(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+/** Enforce HTTPS-only, credential-free, exact approved Sanhouse decisions endpoint. */
+export function validateSanhouseEndpoint(endpoint: string): string {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error('Invalid Sanhouse endpoint');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.href !== SANHOUSE_DECISIONS_URL
+  ) {
+    throw new Error('Invalid Sanhouse endpoint');
+  }
+  return url.href;
+}
+
 /** Consumer parser for Infra's historical observation, not a promised server schema.
  * Concentration thresholds are conservative heuristics, never calibrated correctness or IAM.
+ * Probabilities are never re-normalized over filtered candidates.
  */
 export function decodeSanhouseResearchChoice(
   response: unknown,
   options: readonly string[],
+  thresholds?: SanhouseDecodeThresholds,
 ): string | undefined {
+  const minProbability = thresholds?.minProbability ?? DEFAULT_SANHOUSE_MIN_PROBABILITY;
+  const minMargin = thresholds?.minMargin ?? DEFAULT_SANHOUSE_MIN_MARGIN;
+  if (!validUnitThreshold(minProbability) || !validUnitThreshold(minMargin)) return undefined;
   if (
     !record(response) ||
     response.license !== 'CC-BY-NC-4.0' ||
@@ -35,11 +75,55 @@ export function decodeSanhouseResearchChoice(
   const selected = probabilities[response.index];
   if (
     selected === undefined ||
-    selected < 0.7 ||
-    probabilities.some((p, index) => index !== response.index && selected - p < 0.2)
+    selected < minProbability ||
+    probabilities.some((p, index) => index !== response.index && selected - p < minMargin)
   )
     return undefined;
   return options[response.index];
+}
+
+async function readBoundedJson(
+  response: Response,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const declared = response.headers.get('content-length');
+  if (declared !== null) {
+    const length = Number(declared);
+    if (Number.isFinite(length) && length > maxBytes) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error('Oversized');
+    }
+  }
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error('Oversized');
+    return JSON.parse(text) as unknown;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let totalBytes = 0;
+  let text = '';
+  try {
+    for (;;) {
+      if (signal.aborted) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('Aborted');
+      }
+      const next = await reader.read();
+      if (next.done) break;
+      totalBytes += next.value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('Oversized');
+      }
+      text += decoder.decode(next.value, { stream: true });
+    }
+    text += decoder.decode();
+    return JSON.parse(text) as unknown;
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 /** Fixed Sanhouse Choice transport. Resolve only inside an enabled research strategy call. */
@@ -47,25 +131,38 @@ export function createSanhouseTransport(ports: {
   readonly credentialRef: string;
   readonly resolveSecret: (credentialRef: string) => Promise<string | undefined>;
   readonly fetcher?: typeof fetch;
+  readonly maxResponseBytes?: number;
 }): (request: JevChoiceRequest, signal: AbortSignal) => Promise<unknown> {
   const { credentialRef, resolveSecret } = ports;
   const fetcher = ports.fetcher ?? fetch;
+  const maxResponseBytes = ports.maxResponseBytes ?? DEFAULT_SANHOUSE_MAX_RESPONSE_BYTES;
+  const endpoint = validateSanhouseEndpoint(SANHOUSE_DECISIONS_URL);
   return async (request, signal) => {
     try {
+      if (
+        !Number.isSafeInteger(maxResponseBytes) ||
+        maxResponseBytes < 1 ||
+        maxResponseBytes > DEFAULT_SANHOUSE_MAX_RESPONSE_BYTES
+      )
+        throw new Error('Unavailable');
       const key = await resolveSecret(credentialRef);
-      if (!key || signal.aborted) throw new Error('Unavailable');
-      const response = await fetcher('https://jev.sanhouse.kr/v1/decisions', {
+      if (!key || /[\p{Cc}]/u.test(key) || signal.aborted) throw new Error('Unavailable');
+      const response = await fetcher(endpoint, {
         method: 'POST',
         redirect: 'error',
         signal,
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        headers: {
+          authorization: `Bearer ${key}`,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
         body: JSON.stringify(request),
       });
       if (!response.ok) {
-        await response.body?.cancel();
+        await response.body?.cancel().catch(() => undefined);
         throw new Error('Unavailable');
       }
-      return await response.json();
+      return await readBoundedJson(response, maxResponseBytes, signal);
     } catch {
       // No raw error, body, credential, or decision state escapes this boundary.
       throw new Error('Jev decision unavailable');

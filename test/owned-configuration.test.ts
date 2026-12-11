@@ -1272,3 +1272,140 @@ test('publication acknowledgement must match the committed generation or the mut
     await f.db.close();
   }
 });
+
+test('schemaVersion 1 supports backward-compatible jev-research strategy with attested credentialRef, thresholds, and candidate descriptions', async () => {
+  const f = await fixture();
+  try {
+    const baseRegistry = f.registry();
+    f.setRegistry({
+      ...baseRegistry,
+      jev: {
+        origin: 'https://jev.sanhouse.kr',
+        credentialRefs: ['secret:jev-homeserver'],
+      },
+    } as ApprovedConfigurationRegistry);
+
+    const validConfig = {
+      schemaVersion: 1,
+      providers: [provider],
+      routes: [
+        {
+          id: 'owned-chat',
+          alias: 'chat',
+          strategy: 'jev-research',
+          candidates: [
+            {
+              id: 'candidate-1',
+              transportProviderId: 'openai',
+              providerId: 'openai',
+              upstreamModelId: 'gpt-fixture',
+              providerSlug: null,
+              priority: 0,
+              description: 'Fast model for routine single-step tasks.',
+            },
+          ],
+          research: {
+            enabled: true,
+            environment: 'research',
+            sharePrompt: false,
+            credentialRef: 'secret:jev-homeserver',
+            minProbability: 0.75,
+            minMargin: 0.25,
+          },
+        },
+      ],
+    };
+
+    const created = await f.call('create', { configuration: validConfig });
+    assert.equal(created.status, 201);
+    const read = await f.call('read', { revision: 1 });
+    assert.equal(read.status, 200);
+    assert.equal(read.body.configuration?.routes[0]?.strategy, 'jev-research');
+    assert.equal(
+      read.body.configuration?.routes[0]?.candidates[0]?.description,
+      'Fast model for routine single-step tasks.',
+    );
+    assert.deepEqual(read.body.configuration?.routes[0]?.research, {
+      enabled: true,
+      environment: 'research',
+      sharePrompt: false,
+      credentialRef: 'secret:jev-homeserver',
+      minProbability: 0.75,
+      minMargin: 0.25,
+    });
+
+    const published = await f.call('publish', {
+      revision: 1,
+      expectedRevision: null,
+      expectedGeneration: 0,
+    });
+    assert.equal(published.status, 200);
+
+    const validRoute = validConfig.routes[0];
+    assert.ok(validRoute);
+    const validCandidate = validRoute.candidates[0];
+    assert.ok(validCandidate);
+    const invalidCases: unknown[] = [
+      // Missing credentialRef when jev-research is enabled
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            research: { enabled: true, environment: 'research', sharePrompt: false },
+          },
+        ],
+      },
+      // Unattested Jev credentialRef
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            research: {
+              enabled: true,
+              environment: 'research',
+              sharePrompt: false,
+              credentialRef: 'secret:unapproved-jev',
+            },
+          },
+        ],
+      },
+      // Invalid threshold out of [0, 1]
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            research: { ...validRoute.research, minProbability: 1.5 },
+          },
+        ],
+      },
+      // Oversized candidate description (> 256 chars)
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            candidates: [{ ...validCandidate, description: 'a'.repeat(257) }],
+          },
+        ],
+      },
+      // Control character in candidate description
+      {
+        ...validConfig,
+        routes: [
+          {
+            ...validRoute,
+            candidates: [{ ...validCandidate, description: 'bad\u0007desc' }],
+          },
+        ],
+      },
+    ];
+    for (const invalid of invalidCases) {
+      assert.equal((await f.call('create', { configuration: invalid })).status, 400);
+    }
+  } finally {
+    await f.db.close();
+  }
+});

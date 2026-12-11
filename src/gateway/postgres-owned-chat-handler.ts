@@ -27,7 +27,13 @@ import {
   DirectProviderFailure,
   type JevManagedRouteResult,
 } from '../routing/invoke-jev-managed-route.ts';
+import { buildJevRequestState } from '../routing/jev-request-state.ts';
 import { invokeOwnedRoute, type OwnedCandidate } from '../routing/owned-route.ts';
+import { createJevStrategy } from '../routing/owned-strategy.ts';
+import {
+  createSanhouseTransport,
+  decodeSanhouseResearchChoice,
+} from '../routing/sanhouse-choice.ts';
 import type { MigrationConnection } from '../storage/postgres-migrations.ts';
 import { createControlledHttpStreamResponse } from '../streaming/delegated-http-stream.ts';
 import { createFunctionStreamDelivery } from '../streaming/function-stream-delivery.ts';
@@ -75,6 +81,10 @@ export interface PostgresOwnedChatHandlerPorts {
   readonly resolveSecret: (reference: string) => Promise<string | undefined>;
   readonly resolveEvidence: (id: string) => Promise<SettlementEvidence | undefined>;
   readonly fetcher?: typeof fetch;
+  /** Explicit research opt-in required before homeserver Jev transport can execute. */
+  readonly jevEnvironment?: 'research' | 'production';
+  readonly jevFetcher?: typeof fetch;
+  readonly jevTimeoutMs?: number;
 }
 type Candidate = OwnedConfiguration['routes'][number]['candidates'][number];
 type Provider = OwnedConfiguration['providers'][number];
@@ -207,7 +217,13 @@ export function createPostgresOwnedChatHandler(
     resolveEvidence,
   } = ports;
   const fetcher = ports.fetcher ?? fetch;
+  const jevEnvironment = ports.jevEnvironment ?? 'production';
+  const jevFetcher = ports.jevFetcher ?? fetcher;
+  const jevTimeoutMs = ports.jevTimeoutMs;
   if (
+    (jevEnvironment !== 'research' && jevEnvironment !== 'production') ||
+    (jevTimeoutMs !== undefined &&
+      (!Number.isSafeInteger(jevTimeoutMs) || jevTimeoutMs < 1 || jevTimeoutMs > 3000)) ||
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(ports.bindingKey.id) ||
     !(ports.bindingKey.key instanceof Uint8Array) ||
     ports.bindingKey.key.length < 32 ||
@@ -631,12 +647,49 @@ export function createPostgresOwnedChatHandler(
         healthy: true,
         quotaEligible: true,
         ...(d.candidate.providerSlug === null ? {} : { providerSlug: d.candidate.providerSlug }),
+        ...(d.candidate.description === undefined ? {} : { description: d.candidate.description }),
       }));
+      const jevCredentialRef = scope.route.research.credentialRef;
+      const strategy =
+        scope.route.strategy === 'jev-research'
+          ? createJevStrategy({
+              enabled: scope.route.research.enabled,
+              environment: jevEnvironment,
+              sharePrompt: scope.route.research.sharePrompt,
+              requestState: buildJevRequestState({
+                request,
+                sharePrompt: scope.route.research.sharePrompt,
+              }),
+              ...(jevTimeoutMs === undefined ? {} : { timeoutMs: jevTimeoutMs }),
+              fetchDecision: (() => {
+                const transport = createSanhouseTransport({
+                  credentialRef: jevCredentialRef ?? '',
+                  resolveSecret: async (reference) => {
+                    if (!jevCredentialRef || reference !== jevCredentialRef) return undefined;
+                    return resolveSecret(reference);
+                  },
+                  fetcher: jevFetcher,
+                });
+                return (jevRequest, strategySignal) =>
+                  transport(jevRequest, AbortSignal.any([signal, strategySignal]));
+              })(),
+              decode: (response, options) =>
+                decodeSanhouseResearchChoice(response, options, {
+                  ...(scope.route.research.minProbability === undefined
+                    ? {}
+                    : { minProbability: scope.route.research.minProbability }),
+                  ...(scope.route.research.minMargin === undefined
+                    ? {}
+                    : { minMargin: scope.route.research.minMargin }),
+                }),
+            })
+          : undefined;
       const result = await invokeOwnedRoute<ChatCompletion>({
         ...base,
         principalActive: principal.active,
         statements: principal.statements,
         candidates,
+        ...(strategy === undefined ? {} : { strategy }),
         registrations: scope.snapshot.configuration.providers.map((p) =>
           p.kind === 'openrouter'
             ? { id: p.id, providerId: p.id, kind: 'openrouter', credentialRef: p.credentialRef }
