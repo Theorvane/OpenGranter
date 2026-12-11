@@ -324,3 +324,33 @@ test('buildJevRequestState preserves tool_calls summary on empty or whitespace-o
     { role: 'assistant', text: '[tool_calls: write_patch]' },
   ]);
 });
+
+test('redactJevText fully redacts bare secret values containing &, ), or ] at the start, middle, or end (review 6304763559)', () => {
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    // Reviewer examples.
+    ['password=)secret999', 'password=[redacted]'],
+    ['password=&secret999', 'password=[redacted]'],
+    ['password=]secret999', 'password=[redacted]'],
+    ['password=abc&defSecret999', 'password=[redacted]'],
+    ['password=abc)defSecret999', 'password=[redacted]'],
+    // Start, middle, and end positions for each character.
+    ['token=&middleSecret&end&', 'token=[redacted]'],
+    ['token=)middleSecret)end)', 'token=[redacted]'],
+    ['token=]middleSecret]end]', 'token=[redacted]'],
+    ['api_key=pre&fix)mid]dle', 'api_key=[redacted]'],
+    ['secret: ab]cd)ef&gh rest of text', 'secret: [redacted] rest of text'],
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(redactJevText(input), expected, input);
+  }
+
+  // Query-string style: neighbours before the secret are preserved, nothing of the secret survives.
+  const query = redactJevText('a=1&password=hunter2Secret&b=2');
+  assert.ok(query.startsWith('a=1&password=[redacted]'), query);
+  assert.ok(!query.includes('hunter2Secret'), query);
+  const tail = redactJevText('see https://host/cb?code=abc&access_token=tok)en]Secret&x=1 now');
+  assert.ok(!tail.includes('tok)en]Secret'), tail);
+  assert.ok(!tail.includes('en]Secret'), tail);
+  assert.ok(tail.startsWith('see https://host/cb?code=abc&access_token=[redacted]'), tail);
+  assert.ok(tail.endsWith(' now'), tail);
+});

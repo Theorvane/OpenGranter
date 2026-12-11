@@ -184,16 +184,19 @@ function redactPemBlocks(text: string): string {
   return chunks.join('');
 }
 
+/**
+ * Bare secret values end only at whitespace/controls, quotes, `,`, `;`, or `}`.
+ * `&`, `)`, and `]` are deliberately not terminators: secrets may contain them, and
+ * stopping early would leave the remainder (or the whole value) unredacted. Over-redacting
+ * a trailing query-string neighbour is the fail-closed trade-off.
+ */
 function isBareValueDelimiter(code: number): boolean {
   return (
     code <= 32 /* whitespace & ASCII controls */ ||
     code === 34 /* '"' */ ||
-    code === 38 /* '&' */ ||
     code === 39 /* "'" */ ||
-    code === 41 /* ')' */ ||
     code === 44 /* ',' */ ||
     code === 59 /* ';' */ ||
-    code === 93 /* ']' */ ||
     code === 125 /* '}' */
   );
 }
