@@ -8,6 +8,7 @@ import { parseBootstrapSignupConfig } from '../src/gateway/builtin-management-bo
 import { managementAuthMode } from '../src/gateway/private-management-service.ts';
 import {
   hashManagementPassword,
+  validManagementPassword,
   verifyManagementPassword,
 } from '../src/identity/builtin-management-password.ts';
 
@@ -36,6 +37,43 @@ test('versioned salted scrypt verifies exact passwords and rejects malformed rec
   assert.equal(await verifyManagementPassword(password, 'scrypt$unbounded$record'), false);
   await assert.rejects(hashManagementPassword('short'));
   await assert.rejects(hashManagementPassword('x'.repeat(1025)));
+});
+
+test('management password boundary enforces 12..1024 UTF-8 bytes without NUL or trimming', async () => {
+  const elevenBytes = 'a'.repeat(11);
+  const twelveBytes = 'exact12bytes';
+  const twelveBytesWithNewline = `${'a'.repeat(11)}\n`;
+  const twelveBytesWithNul = `${'a'.repeat(11)}\0`;
+  const elevenUtf8Bytes = `${'é'.repeat(5)}a`;
+  const twelveUtf8Bytes = 'é'.repeat(6);
+
+  assert.equal(validManagementPassword(elevenBytes), false);
+  assert.equal(validManagementPassword(elevenUtf8Bytes), false);
+  assert.equal(validManagementPassword(twelveBytesWithNul), false);
+  assert.equal(validManagementPassword('x'.repeat(1025)), false);
+
+  assert.equal(validManagementPassword(twelveBytes), true);
+  assert.equal(validManagementPassword(twelveBytesWithNewline), true);
+  assert.equal(validManagementPassword(twelveUtf8Bytes), true);
+  assert.equal(validManagementPassword('x'.repeat(1024)), true);
+
+  await assert.rejects(hashManagementPassword(elevenBytes));
+  await assert.rejects(hashManagementPassword(elevenUtf8Bytes));
+  await assert.rejects(hashManagementPassword(twelveBytesWithNul));
+  assert.equal(await verifyManagementPassword(elevenBytes), false);
+
+  const hash12 = await hashManagementPassword(twelveBytes);
+  assert.match(hash12, /^scrypt-v1\$32768\$8\$3\$[0-9a-f]{64}\$[0-9a-f]{128}$/u);
+  assert.equal(await verifyManagementPassword(twelveBytes, hash12), true);
+  assert.equal(await verifyManagementPassword(elevenBytes, hash12), false);
+  assert.equal(await verifyManagementPassword(`${twelveBytes} `, hash12), false);
+
+  const hashUtf8 = await hashManagementPassword(twelveUtf8Bytes);
+  assert.equal(await verifyManagementPassword(twelveUtf8Bytes, hashUtf8), true);
+
+  const hashNewline = await hashManagementPassword(twelveBytesWithNewline);
+  assert.equal(await verifyManagementPassword(twelveBytesWithNewline, hashNewline), true);
+  assert.equal(await verifyManagementPassword('a'.repeat(11), hashNewline), false);
 });
 
 test('bootstrap signup config is disabled by default and fails closed on invalid or partial env', async () => {
