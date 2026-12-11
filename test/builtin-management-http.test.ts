@@ -956,3 +956,85 @@ test('concurrent signup race enrolls at most one owner and synchronous_commit=of
     await raceFixture.db.close();
   }
 });
+
+test('bootstrap signup and standard login enforce 12-byte minimum password boundary', async () => {
+  const f = await bootstrapFixture();
+  try {
+    const elevenBytePassword = 'p'.repeat(11);
+    const twelveBytePassword = 'exact12bytes';
+
+    // 11-byte password fails closed (400) without opening bootstrap writer or creating credentials
+    const c11 = await f.bootstrap();
+    const rejected11 = await f.request('/management/auth/signup', 'POST', c11.cookie, {
+      account: 'owner.min12',
+      password: elevenBytePassword,
+      bootstrapToken: f.bootstrapToken,
+      csrf: c11.payload.csrf,
+    });
+    assert.equal(rejected11.status, 400);
+    assert.deepEqual(await rejected11.json(), { error: 'invalid_request' });
+    assert.equal(f.stats().writerOpens, 0);
+    assert.equal((await f.db.query('SELECT * FROM management_credentials')).rows.length, 0);
+
+    // 12-byte password succeeds on bootstrap signup (201)
+    const c12 = await f.bootstrap();
+    const accepted12 = await f.request('/management/auth/signup', 'POST', c12.cookie, {
+      account: 'owner.min12',
+      password: twelveBytePassword,
+      bootstrapToken: f.bootstrapToken,
+      csrf: c12.payload.csrf,
+    });
+    assert.equal(accepted12.status, 201);
+    assert.deepEqual(await accepted12.json(), {
+      enrolled: true,
+      principalId: 'human:owner.min12',
+    });
+    assert.equal(f.stats().writerOpens, 1);
+    assert.equal(f.stats().writerCloses, 1);
+
+    // Standard login rejects 11-byte password (401) and accepts the enrolled 12-byte password (200)
+    const cLoginBad = await f.bootstrap();
+    const deniedLogin = await f.request('/management/auth/login', 'POST', cLoginBad.cookie, {
+      account: 'owner.min12',
+      password: elevenBytePassword,
+      csrf: cLoginBad.payload.csrf,
+    });
+    assert.equal(deniedLogin.status, 401);
+
+    const cLoginGood = await f.bootstrap();
+    const allowedLogin = await f.request('/management/auth/login', 'POST', cLoginGood.cookie, {
+      account: 'owner.min12',
+      password: twelveBytePassword,
+      csrf: cLoginGood.payload.csrf,
+    });
+    assert.equal(allowedLogin.status, 200);
+    const sessionCookie = allowedLogin.headers.get('set-cookie')?.split(';')[0] ?? '';
+    assert.deepEqual(await (await f.request('/management/v1/me', 'GET', sessionCookie)).json(), {
+      principalId: 'human:owner.min12',
+    });
+
+    // Operator-enrolled account with an exact 12-byte password also authenticates via standard login
+    await f.db.exec("INSERT INTO iam_principals VALUES ('human:operator.min12','human',true)");
+    await createBuiltinManagementStore({
+      query: (sql, params) => f.db.query(sql, [...params]),
+    }).enroll(
+      'operator.min12',
+      'human:operator.min12',
+      await hashManagementPassword(twelveBytePassword),
+      'req-operator-12',
+    );
+    const cOpLogin = await f.bootstrap();
+    const opLogin = await f.request('/management/auth/login', 'POST', cOpLogin.cookie, {
+      account: 'operator.min12',
+      password: twelveBytePassword,
+      csrf: cOpLogin.payload.csrf,
+    });
+    assert.equal(opLogin.status, 200);
+    const opCookie = opLogin.headers.get('set-cookie')?.split(';')[0] ?? '';
+    assert.deepEqual(await (await f.request('/management/v1/me', 'GET', opCookie)).json(), {
+      principalId: 'human:operator.min12',
+    });
+  } finally {
+    await f.db.close();
+  }
+});
