@@ -47,6 +47,8 @@ const HARNESS_TAG_NAMES = new Set([
   'current_datetime',
   'environment_context',
 ]);
+const MAX_HARNESS_TAG_INNER_LEN = 20; // '/environment_context'.length
+const MAX_PEM_LABEL_LEN = 40;
 
 // All regexes use non-overlapping boundaries / fixed prefixes to guarantee O(N) linear time.
 const TOKEN_PATTERNS: readonly RegExp[] = [
@@ -63,8 +65,8 @@ const TOKEN_PATTERNS: readonly RegExp[] = [
 const COOKIE_HEADER_PATTERN = /(?<![A-Za-z0-9_-])((?:set-)?cookie)([ \t]*:[ \t]*)[^\r\n]+/giu;
 
 // Disjoint character classes: (?<![\w.-])([\w.-]+) cannot overlap with ["' \t=:], guaranteeing O(N).
-const ASSIGNMENT_PATTERN =
-  /(?<![\w.-])([\w.-]+)(["']?[ \t]*[=:][ \t]*)(?:"([^"\r\n]{1,512})"|'([^'\r\n]{1,512})'|([^\s"',;}\r\n]{3,}))/gu;
+// Matches only key + separator so non-secret quoted values are never swallowed.
+const ASSIGNMENT_KEY_PATTERN = /(?<![\w.-])([\w.-]+)(["']?[ \t]*[=:][ \t]*)/gu;
 
 const SECRET_KEY_NAME_PATTERN =
   /(?:password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|(?:private|access|signing|encryption|deploy|ssh)[_-]?key)/iu;
@@ -91,71 +93,207 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Strip balanced, nested, or unclosed client harness tags in strict O(N) time. */
 function stripHarnessTags(text: string): string {
   const stack: string[] = [];
-  let output = '';
+  const chunks: string[] = [];
+  let copyStart = 0;
   let index = 0;
   while (index < text.length) {
     const open = text.indexOf('<', index);
     if (open === -1) {
-      if (stack.length === 0) output += text.slice(index);
-      break;
-    }
-    if (stack.length === 0 && open > index) output += text.slice(index, open);
-    const close = text.indexOf('>', open + 1);
-    if (close === -1) {
-      if (stack.length === 0) output += text.slice(open);
-      break;
-    }
-    const rawTag = text.slice(open + 1, close);
-    const isClosing = rawTag.startsWith('/');
-    const tagName = (isClosing ? rawTag.slice(1) : rawTag).toLowerCase();
-    if (HARNESS_TAG_NAMES.has(tagName)) {
-      if (!isClosing) {
-        stack.push(tagName);
-      } else {
-        const matchIdx = stack.lastIndexOf(tagName);
-        if (matchIdx !== -1) stack.length = matchIdx;
+      if (stack.length === 0) {
+        if (chunks.length === 0 && copyStart === 0) return text;
+        if (copyStart < text.length) chunks.push(text.slice(copyStart));
       }
-      index = close + 1;
-      continue;
+      break;
     }
-    if (stack.length === 0) output += '<';
+    const limit = Math.min(text.length, open + 1 + MAX_HARNESS_TAG_INNER_LEN + 1);
+    let close = -1;
+    for (let pos = open + 1; pos < limit; pos++) {
+      const code = text.charCodeAt(pos);
+      if (code === 62 /* '>' */) {
+        close = pos;
+        break;
+      }
+      if (code === 60 /* '<' */) break;
+    }
+    if (close !== -1) {
+      const rawTag = text.slice(open + 1, close);
+      const isClosing = rawTag.startsWith('/');
+      const tagName = (isClosing ? rawTag.slice(1) : rawTag).toLowerCase();
+      if (HARNESS_TAG_NAMES.has(tagName)) {
+        if (!isClosing) {
+          if (stack.length === 0 && open > copyStart) chunks.push(text.slice(copyStart, open));
+          stack.push(tagName);
+        } else {
+          const matchIdx = stack.lastIndexOf(tagName);
+          if (matchIdx !== -1) {
+            stack.length = matchIdx;
+            if (stack.length === 0) copyStart = close + 1;
+          } else if (stack.length === 0) {
+            if (open > copyStart) chunks.push(text.slice(copyStart, open));
+            copyStart = close + 1;
+          }
+        }
+        index = close + 1;
+        continue;
+      }
+    }
     index = open + 1;
   }
-  return output;
+  return chunks.join('');
 }
 
 /** Redact closed and truncated/unclosed PEM private key blocks in strict O(N) time. */
 function redactPemBlocks(text: string): string {
   const beginPrefix = '-----BEGIN ';
   const keySuffix = 'PRIVATE KEY-----';
-  let output = '';
+  const maxHeaderWindow = MAX_PEM_LABEL_LEN + keySuffix.length;
+  const chunks: string[] = [];
+  let copyStart = 0;
   let index = 0;
   while (index < text.length) {
     const start = text.indexOf(beginPrefix, index);
     if (start === -1) {
-      output += text.slice(index);
+      if (chunks.length === 0 && copyStart === 0) return text;
+      if (copyStart < text.length) chunks.push(text.slice(copyStart));
       break;
     }
-    const headerEnd = text.indexOf(keySuffix, start + beginPrefix.length);
-    if (headerEnd === -1 || headerEnd - (start + beginPrefix.length) > 40) {
-      output += text.slice(index, start + beginPrefix.length);
-      index = start + beginPrefix.length;
+    const afterBegin = start + beginPrefix.length;
+    const headerWindow = text.slice(afterBegin, afterBegin + maxHeaderWindow);
+    const relHeaderEnd = headerWindow.indexOf(keySuffix);
+    if (relHeaderEnd === -1) {
+      index = afterBegin;
       continue;
     }
-    const label = text.slice(start + beginPrefix.length, headerEnd);
+    const label = headerWindow.slice(0, relHeaderEnd);
     if (!/^[A-Z0-9 ]*$/u.test(label)) {
-      output += text.slice(index, start + beginPrefix.length);
-      index = start + beginPrefix.length;
+      index = afterBegin;
       continue;
     }
-    output += text.slice(index, start);
-    output += '[redacted]';
+    if (start > copyStart) chunks.push(text.slice(copyStart, start));
+    chunks.push('[redacted]');
+    const headerEnd = afterBegin + relHeaderEnd;
     const endMarker = `-----END ${label}${keySuffix}`;
     const endPos = text.indexOf(endMarker, headerEnd + keySuffix.length);
-    if (endPos === -1) break; // Unclosed PEM block: redact through end of text.
+    if (endPos === -1) {
+      copyStart = text.length;
+      break; // Unclosed PEM block: redact through end of text.
+    }
     index = endPos + endMarker.length;
+    copyStart = index;
   }
-  return output;
+  return chunks.join('');
+}
+
+function isBareValueDelimiter(code: number): boolean {
+  return (
+    code <= 32 /* whitespace & ASCII controls */ ||
+    code === 34 /* '"' */ ||
+    code === 38 /* '&' */ ||
+    code === 39 /* "'" */ ||
+    code === 41 /* ')' */ ||
+    code === 44 /* ',' */ ||
+    code === 59 /* ';' */ ||
+    code === 93 /* ']' */ ||
+    code === 125 /* '}' */
+  );
+}
+
+/** Redact secret key=value / key: value assignments in strict O(N) time without swallowing non-secret quoted values. */
+function redactSecretAssignments(text: string): string {
+  ASSIGNMENT_KEY_PATTERN.lastIndex = 0;
+  const chunks: string[] = [];
+  let cursor = 0;
+  for (;;) {
+    const match = ASSIGNMENT_KEY_PATTERN.exec(text);
+    if (match === null) break;
+    const key = match[1] ?? '';
+    if (!SECRET_KEY_NAME_PATTERN.test(key)) continue;
+
+    const valueStart = match.index + match[0].length;
+    if (valueStart >= text.length) break;
+
+    const first = text[valueStart];
+    if (first === '"' || first === "'") {
+      let pos = valueStart + 1;
+      let closed = false;
+      while (pos < text.length) {
+        const ch = text[pos];
+        if (ch === '\r' || ch === '\n') break;
+        if (
+          ch === '\\' &&
+          pos + 1 < text.length &&
+          text[pos + 1] !== '\r' &&
+          text[pos + 1] !== '\n'
+        ) {
+          pos += 2;
+          continue;
+        }
+        if (ch === first) {
+          closed = true;
+          break;
+        }
+        pos++;
+      }
+      if (closed) {
+        const valueEnd = pos + 1;
+        if (pos > valueStart + 1) {
+          chunks.push(text.slice(cursor, valueStart), `${first}[redacted]${first}`);
+          cursor = valueEnd;
+        }
+        ASSIGNMENT_KEY_PATTERN.lastIndex = valueEnd;
+      } else if (pos > valueStart + 1) {
+        chunks.push(text.slice(cursor, valueStart), `${first}[redacted]`);
+        cursor = pos;
+        ASSIGNMENT_KEY_PATTERN.lastIndex = pos;
+      }
+      continue;
+    }
+
+    if (first === '\\' && (text[valueStart + 1] === '"' || text[valueStart + 1] === "'")) {
+      const quote = text[valueStart + 1];
+      let pos = valueStart + 2;
+      let closedEscaped = false;
+      while (pos < text.length) {
+        const ch = text[pos];
+        if (ch === '\r' || ch === '\n' || ch === quote) break;
+        if (ch === '\\' && pos + 1 < text.length) {
+          if (text[pos + 1] === quote) {
+            closedEscaped = true;
+            break;
+          }
+          if (text[pos + 1] !== '\r' && text[pos + 1] !== '\n') {
+            pos += 2;
+            continue;
+          }
+        }
+        pos++;
+      }
+      if (closedEscaped) {
+        const valueEnd = pos + 2;
+        if (pos > valueStart + 2) {
+          chunks.push(text.slice(cursor, valueStart), `\\${quote}[redacted]\\${quote}`);
+          cursor = valueEnd;
+        }
+        ASSIGNMENT_KEY_PATTERN.lastIndex = valueEnd;
+      } else if (pos > valueStart + 2) {
+        chunks.push(text.slice(cursor, valueStart), `\\${quote}[redacted]`);
+        cursor = pos;
+        ASSIGNMENT_KEY_PATTERN.lastIndex = pos;
+      }
+      continue;
+    }
+
+    let pos = valueStart;
+    while (pos < text.length && !isBareValueDelimiter(text.charCodeAt(pos))) pos++;
+    const rawValue = text.slice(valueStart, pos);
+    if (rawValue.length < 3 || TYPE_LITERAL_VALUES.has(rawValue.toLowerCase())) continue;
+    chunks.push(text.slice(cursor, valueStart), '[redacted]');
+    cursor = pos;
+    ASSIGNMENT_KEY_PATTERN.lastIndex = pos;
+  }
+  if (chunks.length === 0) return text;
+  if (cursor < text.length) chunks.push(text.slice(cursor));
+  return chunks.join('');
 }
 
 /** Remove client harness wrappers and redact credentials/tokens in linear O(N) time. */
@@ -164,23 +302,7 @@ export function redactJevText(text: string): string {
   cleaned = redactPemBlocks(cleaned);
   for (const pattern of TOKEN_PATTERNS) cleaned = cleaned.replace(pattern, '[redacted]');
   cleaned = cleaned.replace(COOKIE_HEADER_PATTERN, '$1$2[redacted]');
-  cleaned = cleaned.replace(
-    ASSIGNMENT_PATTERN,
-    (
-      full: string,
-      key: string,
-      sep: string,
-      doubleQuoted: string | undefined,
-      singleQuoted: string | undefined,
-      bare: string | undefined,
-    ) => {
-      if (!SECRET_KEY_NAME_PATTERN.test(key)) return full;
-      if (doubleQuoted !== undefined) return `${key}${sep}"[redacted]"`;
-      if (singleQuoted !== undefined) return `${key}${sep}'[redacted]'`;
-      if (bare !== undefined && TYPE_LITERAL_VALUES.has(bare.toLowerCase())) return full;
-      return `${key}${sep}[redacted]`;
-    },
-  );
+  cleaned = redactSecretAssignments(cleaned);
   cleaned = cleaned.replace(URL_CREDENTIAL_PATTERN, '$1:[redacted]@');
   return cleaned.trim();
 }
@@ -199,7 +321,10 @@ function contentHasToolResult(content: unknown): boolean {
 
 function extractMessageText(message: JevMessageLike): string {
   const { content } = message;
-  if (typeof content === 'string' && content.length > 0) return content;
+  if (typeof content === 'string') {
+    const trimmed = content.trim();
+    if (trimmed.length > 0) return trimmed;
+  }
   if (Array.isArray(content)) {
     const parts: string[] = [];
     for (const part of content) {

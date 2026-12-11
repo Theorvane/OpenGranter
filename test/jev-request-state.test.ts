@@ -167,13 +167,15 @@ test('isToolContinuationRequest detects tool-result continuation turns accuratel
   );
 });
 
-test('redactJevText runs in linear time without ReDoS on adversarial hyphenated inputs', () => {
+test('redactJevText runs in linear time without ReDoS or quadratic blowup on adversarial inputs', () => {
   const cases = [
     'password-'.repeat(2000),
     'a-'.repeat(20000),
     'https://a-'.repeat(2000),
     '<system-reminder>'.repeat(2000),
     '-----BEGIN PRIVATE KEY-----'.repeat(500),
+    `${'<'.repeat(60000)}>`,
+    '-----BEGIN '.repeat(20000),
   ];
   for (const input of cases) {
     const start = performance.now();
@@ -183,6 +185,83 @@ test('redactJevText runs in linear time without ReDoS on adversarial hyphenated 
       elapsedMs < 20,
       true,
       `Expected linear-time redaction (<20ms), got ${elapsedMs.toFixed(1)}ms for len=${input.length}`,
+    );
+  }
+  const fourMessagesStart = performance.now();
+  buildJevRequestState({
+    sharePrompt: true,
+    request: {
+      messages: Array.from({ length: 4 }, () => ({
+        role: 'user',
+        content: `${'<'.repeat(60000)}>`,
+      })),
+    },
+  });
+  const fourMessagesMs = performance.now() - fourMessagesStart;
+  assert.equal(
+    fourMessagesMs < 50,
+    true,
+    `Expected linear-time 4x60KB state build (<50ms), got ${fourMessagesMs.toFixed(1)}ms`,
+  );
+});
+
+test('redactJevText redacts secret assignments inside non-secret quoted values, unclosed quotes, >512-char quotes, and escaped JSON quotes', () => {
+  const longSecret = `${'a'.repeat(600)}TAIL_SECRET_999`;
+  const samples = [
+    {
+      input: '{"content": "please check password=supersecret123 now"}',
+      leaks: ['supersecret123'],
+      keep: 'please check',
+    },
+    {
+      input: 'message="failed with api_key=myRawKey999888"',
+      leaks: ['myRawKey999888'],
+      keep: 'failed with',
+    },
+    {
+      input: "note='use token=rawTokenValue123'",
+      leaks: ['rawTokenValue123'],
+      keep: 'use',
+    },
+    {
+      input: '{"log": "password=\\"nestedEscapedSecret456\\" done"}',
+      leaks: ['nestedEscapedSecret456'],
+      keep: 'done',
+    },
+    {
+      input: 'password="unclosedSecretValue123',
+      leaks: ['unclosedSecretValue123'],
+      keep: '[redacted]',
+    },
+    {
+      input: 'password="unclosedLineSecret\nsafe next line',
+      leaks: ['unclosedLineSecret'],
+      keep: 'safe next line',
+    },
+    {
+      input: `password="${longSecret}" trailing safe`,
+      leaks: ['TAIL_SECRET_999'],
+      keep: 'trailing safe',
+    },
+    {
+      input: '{"password": "part1 \\"part2Secret999\\""}',
+      leaks: ['part1', 'part2Secret999'],
+      keep: '[redacted]',
+    },
+  ];
+  for (const sample of samples) {
+    const cleaned = redactJevText(sample.input);
+    for (const leak of sample.leaks) {
+      assert.equal(
+        cleaned.includes(leak),
+        false,
+        `Expected "${leak}" to be redacted in: ${cleaned}`,
+      );
+    }
+    assert.equal(
+      cleaned.includes(sample.keep),
+      true,
+      `Expected "${sample.keep}" to remain in: ${cleaned}`,
     );
   }
 });
@@ -219,7 +298,7 @@ test('redactJevText redacts og1 proxy tokens, Gemini AIza keys, fine-grained Git
   assert.equal(cleaned.includes('Keep this safe summary line.'), true);
 });
 
-test('buildJevRequestState preserves tool_calls summary on empty string content and tolerates malformed null tool_calls entries', () => {
+test('buildJevRequestState preserves tool_calls summary on empty or whitespace-only string content and tolerates malformed null tool_calls entries', () => {
   const state = buildJevRequestState({
     sharePrompt: true,
     request: {
@@ -232,8 +311,16 @@ test('buildJevRequestState preserves tool_calls summary on empty string content 
             { function: { name: 'read_file' } },
           ],
         },
+        {
+          role: 'assistant',
+          content: '   \t\n  ',
+          tool_calls: [{ function: { name: 'write_patch' } }],
+        },
       ],
     },
   });
-  assert.deepEqual(state.messages, [{ role: 'assistant', text: '[tool_calls: read_file]' }]);
+  assert.deepEqual(state.messages, [
+    { role: 'assistant', text: '[tool_calls: read_file]' },
+    { role: 'assistant', text: '[tool_calls: write_patch]' },
+  ]);
 });
