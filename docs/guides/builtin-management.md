@@ -12,6 +12,8 @@ For built-in, set `OPENGRANTER_MANAGEMENT_BOOTSTRAP_MODULE` to the absolute inst
 
 The trusted bootstrap uses standard pg configuration. Operators must provide a committed/autocommit connection with the required schema and least-privilege permissions. Runtime reads no issuer/JWKS configuration, runs no migrations and enrolls nobody. The listener is plain HTTP on loopback; an independently reviewed private TLS ingress must preserve the exact configured Host and enforce ownership, HTTPS and external denial. Forwarding headers grant no authority. Do not expose the loopback protocol directly.
 
+Reverse proxies that enforce an explicit path allowlist for Phase 1 of the unified `/management` login screen must allow all 9 paths, adding `/management.css` as the 9th path: `/management`, `/management.js`, `/management.css`, `/management/auth/bootstrap`, `/management/auth/login`, `/management/auth/logout`, `/management/auth/session`, `/management/v1/me`, and `/management/v1/models`. In Phase 1, `GET /management/auth/bootstrap` reports `{ csrf, methods: { standard: { enabled: true }, sso: { enabled: false } } }` with no issuer or secret disclosure, and `/management/auth/sso/login`, `/management/auth/sso/callback`, and `/management/auth/sso/cancel` fail closed with fixed JSON denials and no cookie/session side effects or fallback. Phase 2 will integrate `#1127`'s OIDC/PKCE/`form_post` engine behind `/management/auth/sso/*`.
+
 ## Migration and operator enrollment
 
 Apply the existing migration workflow through migration `018_builtin_management.sql` explicitly before enabling this executable. Preserve prior migration checksums. Runtime checks required tables before listening and denies login/private data if required audit cannot be appended.

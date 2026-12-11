@@ -491,3 +491,69 @@ test('bounded per-account throttle and backward clock deny access', async () => 
     await f.db.close();
   }
 });
+
+test('bootstrap reports non-secret auth method capabilities while preserving csrf', async () => {
+  const f = await fixture();
+  try {
+    const response = await f.request('/management/auth/bootstrap');
+    assert.equal(response.status, 200);
+    const payload = (await response.json()) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(payload).sort(), ['csrf', 'methods']);
+    assert.equal(typeof payload.csrf, 'string');
+    assert.ok((payload.csrf as string).length >= 32);
+    assert.deepEqual(payload.methods, {
+      standard: { enabled: true },
+      sso: { enabled: false },
+    });
+    assert.doesNotMatch(JSON.stringify(payload), /issuer|client_id|secret|keycloak|http/iu);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('unconfigured /management/auth/sso/* seam fails closed without cookie, session, or fallback side effects', async () => {
+  const f = await fixture();
+  try {
+    const control = await f.bootstrap();
+    for (const path of [
+      '/management/auth/sso/login',
+      '/management/auth/sso/callback',
+      '/management/auth/sso/cancel',
+    ]) {
+      for (const method of ['GET', 'POST'] as const) {
+        const res = await f.request(
+          path,
+          method,
+          control.cookie,
+          method === 'POST'
+            ? { csrf: control.csrf, code: 'synthetic', state: 'synthetic' }
+            : undefined,
+        );
+        assert.equal(res.status, 404);
+        assert.equal(res.headers.get('content-type'), 'application/json');
+        assert.equal(res.headers.get('cache-control'), 'no-store');
+        assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+        assert.equal(res.headers.has('set-cookie'), false);
+        assert.deepEqual(await res.json(), { error: 'not_found' });
+      }
+      const queryRes = await f.handle(
+        new Request(`${origin}${path}?code=synthetic&state=synthetic`, {
+          method: 'GET',
+          headers: {
+            host: new URL(origin).host,
+            cookie: control.cookie,
+          },
+        }),
+      );
+      assert.equal(queryRes.status, 404);
+      assert.equal(queryRes.headers.has('set-cookie'), false);
+      assert.equal(queryRes.headers.get('cache-control'), 'no-store');
+      assert.equal(queryRes.headers.get('x-content-type-options'), 'nosniff');
+    }
+    // Control cookie was not promoted to an authenticated session and no fallback happened.
+    assert.equal((await f.request('/management/auth/session', 'GET', control.cookie)).status, 401);
+    assert.equal((await f.request('/management/v1/me', 'GET', control.cookie)).status, 401);
+  } finally {
+    await f.db.close();
+  }
+});

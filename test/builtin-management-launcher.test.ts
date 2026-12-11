@@ -185,8 +185,10 @@ test('missing durable startup schema closes owned connection and external bindin
   assert.equal(opened, 1);
 });
 
-test('browser document uses a same-origin script with a browser-compatible referrer/provenance contract', async () => {
+test('browser document uses same-origin script and stylesheet with strict CSP, zero inline styles, and zero innerHTML', async () => {
   const origin = 'https://management.synthetic.test';
+  const expectedCsp =
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
   const html = managementBrowserResponse(
     new Request(`${origin}/management`, {
       headers: {
@@ -200,8 +202,61 @@ test('browser document uses a same-origin script with a browser-compatible refer
   );
   assert.equal(html?.status, 200);
   assert.equal(html?.headers.get('referrer-policy'), 'strict-origin');
-  assert.match(html?.headers.get('content-security-policy') ?? '', /connect-src 'self'/u);
-  assert.match((await html?.text()) ?? '', /<script src="\/management.js" defer><\/script>/u);
+  assert.equal(html?.headers.get('content-security-policy'), expectedCsp);
+  assert.equal(html?.headers.get('content-type'), 'text/html; charset=utf-8');
+  const htmlSource = (await html?.text()) ?? '';
+  assert.match(htmlSource, /<link rel="stylesheet" href="\/management\.css">/u);
+  assert.match(htmlSource, /<script src="\/management\.js" defer><\/script>/u);
+  assert.doesNotMatch(htmlSource, /\sstyle=/iu);
+  assert.doesNotMatch(htmlSource, /<style\b/iu);
+  assert.doesNotMatch(
+    htmlSource,
+    /toggle-sso-config|quick-session-toggle|request-access-link|OIDC_ISSUER_URL|OIDC_CLIENT_ID|gpt-4\.1-mini|claude-3\.7-sonnet|llama-3\.3-70b-instruct|op-admin@internal|https?:\/\//iu,
+  );
+  assert.match(htmlSource, /id="standard-status-badge"[^>]*>[\s\S]*Enabled/u);
+  assert.doesNotMatch(htmlSource, />\s*Passed\s*</u);
+
+  const css = managementBrowserResponse(
+    new Request(`${origin}/management.css`, {
+      headers: {
+        host: new URL(origin).host,
+        'sec-fetch-site': 'same-origin',
+        'sec-fetch-mode': 'no-cors',
+        'sec-fetch-dest': 'style',
+      },
+    }),
+    origin,
+  );
+  assert.equal(css?.status, 200);
+  assert.equal(css?.headers.get('content-type'), 'text/css; charset=utf-8');
+  assert.equal(css?.headers.get('cache-control'), 'no-store');
+  assert.equal(css?.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(css?.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(css?.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.equal(css?.headers.get('content-security-policy'), expectedCsp);
+  const cssSource = (await css?.text()) ?? '';
+  assert.match(cssSource, /--bg-canvas:\s*#f0f0f3;/u);
+  assert.match(cssSource, /\.canvas-glows/u);
+  assert.match(cssSource, /\.form-panel/u);
+  assert.match(cssSource, /\.tabs\[data-active="sso"\]/u);
+  assert.match(cssSource, /\.status-bar/u);
+  assert.match(cssSource, /prefers-reduced-motion:\s*reduce/u);
+  assert.doesNotMatch(cssSource, /@import|url\(/iu);
+
+  const cssWithExactOrigin = managementBrowserResponse(
+    new Request(`${origin}/management.css`, {
+      headers: {
+        host: new URL(origin).host,
+        origin,
+        'sec-fetch-site': 'same-origin',
+        'sec-fetch-mode': 'no-cors',
+        'sec-fetch-dest': 'style',
+      },
+    }),
+    origin,
+  );
+  assert.equal(cssWithExactOrigin?.status, 200);
+
   const js = managementBrowserResponse(
     new Request(`${origin}/management.js`, {
       headers: {
@@ -217,7 +272,65 @@ test('browser document uses a same-origin script with a browser-compatible refer
   const source = (await js?.text()) ?? '';
   assert.match(source, /mode:'same-origin'/u);
   assert.match(source, /'x-opengranter-management':'1'/u);
-  assert.doesNotMatch(source, /innerHTML|localStorage|sessionStorage|issuer|keycloak/iu);
+  assert.match(source, /\/management\/auth\/bootstrap/u);
+  assert.match(source, /\/management\/v1\/me/u);
+  assert.match(source, /\/management\/v1\/models/u);
+  assert.doesNotMatch(
+    source,
+    /innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|issuer|keycloak/iu,
+  );
+});
+
+test('management.css enforces strict same-origin style provenance and denies mismatches', async () => {
+  const origin = 'https://management.synthetic.test';
+  const validHeaders = {
+    host: new URL(origin).host,
+    'sec-fetch-site': 'same-origin',
+    'sec-fetch-mode': 'no-cors',
+    'sec-fetch-dest': 'style',
+  };
+  for (const headers of [
+    { ...validHeaders, 'sec-fetch-dest': 'script' },
+    { ...validHeaders, 'sec-fetch-dest': 'document' },
+    { ...validHeaders, 'sec-fetch-dest': 'empty' },
+    { ...validHeaders, 'sec-fetch-site': 'cross-site' },
+    { ...validHeaders, 'sec-fetch-site': 'same-site' },
+    { ...validHeaders, 'sec-fetch-site': 'none' },
+    { ...validHeaders, 'sec-fetch-mode': 'cors' },
+    { ...validHeaders, 'sec-fetch-mode': 'navigate' },
+    { ...validHeaders, host: 'evil.synthetic.test' },
+    { ...validHeaders, authorization: 'Bearer synthetic-token' },
+    { ...validHeaders, origin: 'https://evil.synthetic.test' },
+    { ...validHeaders, origin: 'null' },
+  ]) {
+    const denied = managementBrowserResponse(
+      new Request(`${origin}/management.css`, { headers }),
+      origin,
+    );
+    assert.equal(denied?.status, 403);
+    assert.equal(await denied?.text(), '');
+  }
+  assert.equal(
+    managementBrowserResponse(
+      new Request(`${origin}/management.css?v=1`, { headers: validHeaders }),
+      origin,
+    )?.status,
+    403,
+  );
+  assert.equal(
+    managementBrowserResponse(
+      new Request(`${origin}/management.css`, { method: 'POST', headers: validHeaders }),
+      origin,
+    )?.status,
+    403,
+  );
+  assert.equal(
+    managementBrowserResponse(
+      new Request(`${origin}/management.css`, { method: 'HEAD', headers: validHeaders }),
+      origin,
+    )?.status,
+    403,
+  );
 });
 
 test('operator password input is bounded, exact UTF-8 and rejects interactive input', async () => {
@@ -261,12 +374,16 @@ test('separate socket boundary uses trusted origin and rejects noncanonical targ
   }
   try {
     assert.equal(await get('/management/v1/me'), 200);
+    assert.equal(await get('/management.css'), 200);
     for (const path of [
       '/management/v1/me?',
       '/management/v1/me#x',
       '/management/%76%31/me',
       '//management/v1/me',
       'http://evil.test/management/v1/me',
+      '/management/auth/sso/login',
+      '/management/auth/sso/callback',
+      '/management/auth/sso/cancel',
     ])
       assert.equal(await get(path), 403);
     assert.equal(await get('/management/v1/me', { host: 'evil.test' }), 403);
@@ -277,7 +394,7 @@ test('separate socket boundary uses trusted origin and rejects noncanonical targ
       }),
       403,
     );
-    assert.equal(calls, 1);
+    assert.equal(calls, 2);
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
