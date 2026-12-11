@@ -271,6 +271,9 @@ test('browser document uses same-origin script and stylesheet with strict CSP, z
   assert.match(htmlSource, /id="standard-status-badge"[^>]*>[\s\S]*Enabled/u);
   assert.match(htmlSource, /id="bootstrap-banner"[^>]*class="[^"]*\bis-hidden\b/u);
   assert.match(htmlSource, /id="bootstrap-signup-form"[^>]*class="[^"]*\bis-hidden\b/u);
+  assert.match(htmlSource, /placeholder="At least 12 UTF-8 bytes"/u);
+  assert.match(htmlSource, /<span class="field-hint">12-1024 UTF-8 bytes<\/span>/u);
+  assert.doesNotMatch(htmlSource, /At least 15 UTF-8 bytes|15-1024 UTF-8 bytes/u);
   assert.doesNotMatch(htmlSource, />\s*Passed\s*</u);
 
   const css = managementBrowserResponse(
@@ -333,6 +336,9 @@ test('browser document uses same-origin script and stylesheet with strict CSP, z
   assert.match(source, /\/management\/auth\/signup/u);
   assert.match(source, /\/management\/v1\/me/u);
   assert.match(source, /\/management\/v1\/models/u);
+  assert.match(source, /passwordBytes < 12 \|\| passwordBytes > 1024/u);
+  assert.match(source, /Password must be 12 to 1024 UTF-8 bytes\./u);
+  assert.doesNotMatch(source, /passwordBytes < 15|Password must be 15 to 1024 UTF-8 bytes\./u);
   assert.doesNotMatch(
     source,
     /innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|issuer|keycloak/iu,
@@ -395,6 +401,18 @@ test('operator password input is bounded, exact UTF-8 and rejects interactive in
   assert.equal(
     await readManagementPassword(Readable.from([Buffer.from('synthetic private password')]), false),
     'synthetic private password',
+  );
+  assert.equal(
+    await readManagementPassword(Readable.from([Buffer.from('exact12bytes')]), false),
+    'exact12bytes',
+  );
+  assert.equal(
+    await readManagementPassword(Readable.from([Buffer.from(`${'a'.repeat(11)}\n`)]), false),
+    `${'a'.repeat(11)}\n`,
+  );
+  await assert.rejects(readManagementPassword(Readable.from([Buffer.from('a'.repeat(11))]), false));
+  await assert.rejects(
+    readManagementPassword(Readable.from([Buffer.from(`${'a'.repeat(11)}\0`)]), false),
   );
   await assert.rejects(readManagementPassword(Readable.from(['synthetic private password']), true));
   await assert.rejects(readManagementPassword(Readable.from(['x'.repeat(1025)]), false));

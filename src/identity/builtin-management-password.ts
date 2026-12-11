@@ -6,7 +6,7 @@ let activeHashes = 0;
 
 export function validManagementPassword(password: string): boolean {
   const bytes = Buffer.byteLength(password, 'utf8');
-  return bytes >= 15 && bytes <= 1024 && !password.includes('\0');
+  return bytes >= 12 && bytes <= 1024 && !password.includes('\0');
 }
 export function validManagementPasswordRecord(record: string): boolean {
   return recordPattern.test(record);

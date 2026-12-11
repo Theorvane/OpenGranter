@@ -467,8 +467,8 @@ const script = `(function () {
       signupAccountInput.focus();
       return;
     }
-    if (passwordBytes < 15 || passwordBytes > 1024 || password.includes('\\u0000')) {
-      renderErrorInto(signupStatus, 'Password must be 15 to 1024 UTF-8 bytes.');
+    if (passwordBytes < 12 || passwordBytes > 1024 || password.includes('\\u0000')) {
+      renderErrorInto(signupStatus, 'Password must be 12 to 1024 UTF-8 bytes.');
       signupPasswordInput.focus();
       return;
     }
@@ -807,7 +807,7 @@ const document = `<!DOCTYPE html>
                       name="password"
                       type="password"
                       autocomplete="new-password"
-                      placeholder="At least 15 UTF-8 bytes"
+                      placeholder="At least 12 UTF-8 bytes"
                       required
                     >
                     <button
@@ -823,7 +823,7 @@ const document = `<!DOCTYPE html>
                       </svg>
                     </button>
                   </div>
-                  <span class="field-hint">15-1024 UTF-8 bytes</span>
+                  <span class="field-hint">12-1024 UTF-8 bytes</span>
                 </div>
 
                 <div class="field">
