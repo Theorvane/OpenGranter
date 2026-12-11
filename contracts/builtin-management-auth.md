@@ -41,6 +41,27 @@ When configured:
 - `POST /management/auth/sso/cancel` accepts a same-origin fetch (`Origin`, `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: same-origin`, `Sec-Fetch-Dest: empty`, `X-OpenGranter-Management: 1`, valid control CSRF in JSON <= 4 KiB or empty body with `X-CSRF-Token`), bumps control generation to prevent any in-flight exchange from committing, aborts pending transactions, and clears `__Host-og-sso-login` (`Max-Age=0`).
 - `GET /management/auth/session` returns `{ principalId, csrf, authMethod: 'standard' | 'sso' }`. Protected reads re-verify the fresh IAM snapshot, active human principal, and (for `'sso'` sessions) the fresh active `iam_sso_identity_bindings` mapping on every request; revoking or disabling a binding immediately invalidates the session (`401`). `POST /management/auth/logout` revokes active sessions and linked pending SSO transactions and clears both `__Host-og-management` and `__Host-og-sso-login` (`Max-Age=0`). No new DB migration is required beyond existing `011_sso_identity_bindings.sql` and `018_builtin_management.sql`; when SSO is enabled, the runtime role additionally requires `SELECT` on `iam_sso_identity_bindings`.
 
+## Unified admin dashboard (#1135 / THE-183)
+
+[Plan](../docs/plans/1135-unified-management-dashboard.md). The post-login view becomes a six-section dashboard inside the same three static assets. Eight session-authorized routes are added:
+
+- `GET /management/v1/models/<one encoded alias segment>` (no query)
+- `GET /management/v1/usage` (query <= 2 KiB, printable ASCII; existing usage parameter allowlist)
+- `GET /management/v1/audit` (query <= 2 KiB, printable ASCII; existing audit parameter allowlist)
+- `POST /management/v1/routing-configurations/read` (JSON <= 4 KiB)
+- `POST /management/v1/proxy-tokens` (JSON <= 4 KiB; opt-in writer)
+- `POST /management/v1/proxy-tokens/revoke` (JSON <= 4 KiB; opt-in writer)
+- `POST /management/v1/routing-configurations/create` (JSON <= 256 KiB; opt-in writer)
+- `POST /management/v1/routing-configurations/publish` (JSON <= 4 KiB; opt-in writer)
+
+Unwired routes return fixed `404` before authentication. New `POST` routes require the session CSRF value in `X-CSRF-Token`; a missing or wrong header is `403` before any domain read. Request bodies reuse the Bearer API schemas unchanged. Query strings are accepted only on usage and audit; every other route, including model detail, still rejects any query. Model detail accepts exactly one percent-encoded path segment, rejects `.`/`..`, and returns `404` when IAM hides the model.
+
+`GET /management/auth/session` additively returns `capabilities: { usage, audit, routingConfiguration, approvedRegistry, tokenWrites, routingWrites }` as booleans only; no configuration value is disclosed. `GET /management/v1/models` now carries the published metadata projection used by the Bearer catalog (without descriptions in the list), falling back to base fields with `metadata_omitted: true` if the list would exceed the response cap.
+
+Every domain request first appends a durable `management_auth_audit` row (`operation='session'`, outcome `allowed`, policy versions). The domain decision is then written to its existing dedicated table under the same request ID: `sso_usage_audit_events`, `sso_audit_history_access_events`, `owned_configuration_audit`, `token_management_decisions`. Model detail is audited as `operation='models'`. Migration 018 is unchanged. Appends verify `synchronous_commit <> 'off'` and a logged ordinary audit relation, failing closed with `503`. Routing read responses remove every `credentialRef`. Publication conflicts return `409`. Token issue denial returns `403`, invalid lifetime/input `400`, and writer failure `503`.
+
+Writer ports (`tokenWrites`, `routingWrites`) use a separate writer database role and are opt-in. The default runtime role stays read-only.
+
 Every API fetch requires the exact `Sec-Fetch-Dest: empty` token, as serialized by native browsers for Fetch's empty destination. An absent, blank, wrong-case, wrong-destination or combined value is denied; raw duplicate headers are denied by the socket adapter. This corrects a blank-string comparison, without relaxing any Site/Mode/Origin/marker/CSRF condition. See [Fetch Metadata](https://www.w3.org/TR/fetch-metadata/#sec-fetch-dest-header).
 
 Sessions have 15-minute idle/eight-hour absolute limits, capacity 1024 and restart invalidation. Control sessions expire in five minutes. Both wall and monotonic clocks must remain within deadlines. Logout deletes local authority even if durable audit fails; failure returns no success. Credential disable/change and inactive/nonhuman principals invalidate sessions on the next request. Fresh complete IAM snapshots apply to every authenticated read; model and final-provider authorization filter the catalog, including explicit Deny precedence. Independent reads do not promise atomic cross-process revocation.

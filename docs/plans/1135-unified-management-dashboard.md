@@ -27,7 +27,7 @@
   - Every new route requires an authenticated built-in session (standard or SSO). It also requires exact Host, same-origin Fetch Metadata, `X-OpenGranter-Management: 1` and `Accept: application/json`, with no `Authorization` header. Every request re-verifies the credential or SSO binding and loads fresh IAM.
   - New `POST` routes also require exact `Origin`, `Content-Type: application/json` and the session CSRF token in `X-CSRF-Token`. The JSON bodies keep the existing Bearer API schemas unchanged.
   - Query strings are accepted only on `/management/v1/usage` and `/management/v1/audit`, bounded to 2048 bytes and restricted to printable ASCII. The usage and audit parsers keep their existing parameter allowlists. Every other route still rejects any query string.
-  - `GET /management/auth/session` additively returns `capabilities` (`routingConfiguration`, `approvedRegistry`, `tokenWrites`, `routingWrites`), so the browser shows "not available" for routes the runtime has not wired. It never discloses configuration values.
+  - `GET /management/auth/session` additively returns `capabilities` (`usage`, `audit`, `routingConfiguration`, `approvedRegistry`, `tokenWrites`, `routingWrites`), so the browser shows "not available" for routes the runtime has not wired. It never discloses configuration values.
   - The routing read response removes every `credentialRef` server-side before it reaches the browser.
   - A `401` from any route wipes private browser state and returns to sign-in. A `403` or `503` is shown only inside the affected card.
 - Permission, secret, usage, and audit effects:

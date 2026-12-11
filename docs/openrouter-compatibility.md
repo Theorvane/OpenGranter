@@ -1,5 +1,9 @@
 # OpenRouter external-client compatibility
 
+## Built-in management dashboard (#1135 / THE-183)
+
+The dashboard adds session-authorized management routes only on the separate private management listener. It changes no public OpenAI/OpenRouter request, response, streaming, tool-call, discovery or provider adapter path, and no external conformance case. The model detail projection reuses the existing published metadata. This is no claim of complete OpenRouter compatibility.
+
 ## Private management authentication (#1128 / THE-170)
 
 The new opt-in private management launcher changes no public OpenAI/OpenRouter API, provider adapter or inference accounting path. Its read-only model catalog reuses existing publication parsing and model/final-provider IAM checks, with fresh principal policies and required durable management audit; it exposes no provider invocation. Existing client discovery and all external conformance cases remain unchanged. Built-in browser credentials/cookies are accepted only on this separate management listener; explicit OIDC remains the existing Bearer API without fallback. Interactive OIDC remains draft #1127. This is no claim of complete OpenRouter compatibility. See [contract](../contracts/builtin-management-auth.md).
