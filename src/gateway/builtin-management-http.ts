@@ -1,7 +1,12 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { verifyManagementPassword } from '../identity/builtin-management-password.ts';
 import {
+  hashManagementPassword,
+  validManagementPassword,
+  verifyManagementPassword,
+} from '../identity/builtin-management-password.ts';
+import {
+  bootstrapFirstOwner,
   createBuiltinManagementStore,
   type ManagementAuthOperation,
   type ManagementAuthOutcome,
@@ -13,6 +18,10 @@ import {
 } from '../identity/postgres-snapshots.ts';
 import { type PolicyVersion, resolvePolicyAttachments } from '../policy/evaluate-attachments.ts';
 import { authorizeCandidates } from '../routing/authorize-candidates.ts';
+import {
+  type BuiltinManagementBootstrapSignupPort,
+  isValidBootstrapSignupPort,
+} from './builtin-management-bootstrap-config.ts';
 import { createPostgresModelCatalogReader } from './postgres-model-catalog.ts';
 
 const cookieName = '__Host-og-management';
@@ -32,6 +41,9 @@ const bootstrapMethods = Object.freeze({
 });
 const token = () => randomBytes(32).toString('base64url');
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+const digestBytes = (value: string) => createHash('sha256').update(value, 'utf8').digest();
+const signupMaxInvalidTokens = 5;
+const signupMaxAttemptsPerMinute = 10;
 interface Session {
   readonly csrf: string;
   readonly birth: number;
@@ -48,6 +60,7 @@ export interface BuiltinManagementPorts {
   readonly origin: string;
   readonly now?: () => number;
   readonly monotonic?: () => number;
+  readonly bootstrapSignup?: BuiltinManagementBootstrapSignupPort;
 }
 export function managementOrigin(value: string): string {
   const url = new URL(value);
@@ -71,15 +84,17 @@ function response(status: number, body: unknown): Response {
 function error(status: number): Response {
   return response(status, {
     error:
-      status === 401
-        ? 'unauthorized'
-        : status === 403
-          ? 'forbidden'
-          : status === 429
-            ? 'try_later'
-            : status === 404
-              ? 'not_found'
-              : 'unavailable',
+      status === 400
+        ? 'invalid_request'
+        : status === 401
+          ? 'unauthorized'
+          : status === 403
+            ? 'forbidden'
+            : status === 429
+              ? 'try_later'
+              : status === 404
+                ? 'not_found'
+                : 'unavailable',
   });
 }
 function cookie(value: string, seconds: number): string {
@@ -114,6 +129,9 @@ async function json(request: Request): Promise<Record<string, unknown>> {
 
 /** Private read-only management boundary. No issuer, provider or account-enrollment port. */
 export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
+  if (ports.bootstrapSignup !== undefined && !isValidBootstrapSignupPort(ports.bootstrapSignup)) {
+    throw new Error('Invalid management bootstrap signup configuration');
+  }
   const origin = managementOrigin(ports.origin);
   const host = new URL(origin).host;
   const now = ports.now ?? Date.now;
@@ -123,6 +141,33 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
   const catalog = createPostgresModelCatalogReader(ports.client);
   const sessions = new Map<string, Session>();
   const commitGuards = new WeakMap<Response, () => boolean>();
+  const bootstrapConfigured = ports.bootstrapSignup !== undefined;
+  let bootstrapGateOpen = bootstrapConfigured;
+  let bootstrapTokenDigest: Buffer | undefined = ports.bootstrapSignup
+    ? Buffer.from(ports.bootstrapSignup.tokenSha256)
+    : undefined;
+  let openBootstrapConnection = ports.bootstrapSignup?.openBootstrapConnection;
+  let invalidBootstrapTokenAttempts = 0;
+  let signupWindowStart = monotonic();
+  let signupAttempts = 0;
+  let signupInFlight = false;
+  function closeBootstrapGate() {
+    bootstrapGateOpen = false;
+    bootstrapTokenDigest?.fill(0);
+    bootstrapTokenDigest = undefined;
+    openBootstrapConnection = undefined;
+  }
+  function throttleSignup(): boolean {
+    const time = monotonic();
+    if (!Number.isFinite(time) || time < signupWindowStart) return false;
+    if (time - signupWindowStart >= 60000) {
+      signupWindowStart = time;
+      signupAttempts = 0;
+    }
+    if (signupAttempts >= signupMaxAttemptsPerMinute) return false;
+    signupAttempts++;
+    return true;
+  }
   function protect(result: Response, guard: () => boolean): Response {
     commitGuards.set(result, guard);
     return result;
@@ -217,18 +262,20 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
     try {
       const url = new URL(request.url);
       if (ssoSeamPaths.has(url.pathname)) return error(404);
+      if (url.pathname === '/management/auth/signup' && !bootstrapConfigured) return error(404);
       const routes: Record<string, ManagementAuthOperation> = {
         '/management/auth/bootstrap': 'session',
         '/management/auth/session': 'session',
         '/management/auth/login': 'login',
         '/management/auth/logout': 'logout',
+        '/management/auth/signup': 'enroll',
         '/management/v1/me': 'principal',
         '/management/v1/models': 'models',
       };
       const route = routes[url.pathname];
       if (!route) return error(404);
       operation = route;
-      const mutation = operation === 'login' || operation === 'logout';
+      const mutation = operation === 'login' || operation === 'logout' || operation === 'enroll';
       if (
         request.method !== (mutation ? 'POST' : 'GET') ||
         url.search ||
@@ -262,6 +309,12 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
       if (url.pathname === '/management/auth/bootstrap') {
         sweep();
         if (found?.session.account || sessions.size >= capacity) return error(429);
+        let signupEnabled = false;
+        if (bootstrapGateOpen) {
+          const hasCredentials = await store.hasCredentials();
+          if (hasCredentials) closeBootstrapGate();
+          else signupEnabled = true;
+        }
         if (found) sessions.delete(found.key);
         const raw = token(),
           wall = now(),
@@ -271,12 +324,120 @@ export function createBuiltinManagementHandler(ports: BuiltinManagementPorts) {
         const control: Session = { csrf, birth: wall, monoBirth: mono, wall, mono };
         const key = digest(raw);
         sessions.set(key, control);
-        const result = response(200, { csrf, methods: bootstrapMethods });
+        const result = response(200, {
+          csrf,
+          methods: bootstrapMethods,
+          signup: { enabled: signupEnabled },
+        });
         result.headers.set('set-cookie', cookie(raw, 300));
         return protect(
           result,
           () => !request.signal.aborted && sessions.get(key) === control && alive(control),
         );
+      }
+      if (operation === 'enroll') {
+        if (!bootstrapGateOpen || !bootstrapTokenDigest || !openBootstrapConnection) {
+          await audit('denied');
+          return error(403);
+        }
+        if (!found || found.session.account) {
+          await audit('denied');
+          return error(401);
+        }
+        // Consume one-use control session before async parsing, hashing or SQL.
+        sessions.delete(found.key);
+        let body: Record<string, unknown>;
+        try {
+          body = await json(request);
+        } catch {
+          await audit('denied');
+          return error(403);
+        }
+        if (
+          Object.keys(body).some(
+            (key) => !['account', 'password', 'bootstrapToken', 'csrf'].includes(key),
+          ) ||
+          typeof body.account !== 'string' ||
+          typeof body.password !== 'string' ||
+          typeof body.bootstrapToken !== 'string' ||
+          typeof body.csrf !== 'string'
+        ) {
+          await audit('denied');
+          return error(403);
+        }
+        if (!timingSafeEqual(digestBytes(body.csrf), digestBytes(found.session.csrf))) {
+          await audit('denied');
+          return error(403);
+        }
+        if (!throttleSignup()) {
+          await audit('throttled');
+          return error(429);
+        }
+        const suppliedTokenDigest = digestBytes(body.bootstrapToken);
+        const tokenMatched =
+          bootstrapTokenDigest !== undefined &&
+          suppliedTokenDigest.byteLength === bootstrapTokenDigest.byteLength &&
+          timingSafeEqual(suppliedTokenDigest, bootstrapTokenDigest);
+        if (!tokenMatched) {
+          invalidBootstrapTokenAttempts++;
+          if (invalidBootstrapTokenAttempts >= signupMaxInvalidTokens) {
+            closeBootstrapGate();
+            await audit('throttled');
+            return error(429);
+          }
+          await audit('denied');
+          return error(401);
+        }
+        if (!validManagementAccount(body.account) || !validManagementPassword(body.password)) {
+          await audit('denied');
+          return error(400);
+        }
+        if (signupInFlight) {
+          await audit('denied');
+          return error(403);
+        }
+        signupInFlight = true;
+        try {
+          if (await store.hasCredentials()) {
+            closeBootstrapGate();
+            await audit('denied');
+            return error(403);
+          }
+          const passwordRecord = await hashManagementPassword(body.password);
+          if (!bootstrapGateOpen || !openBootstrapConnection || request.signal.aborted) {
+            await audit('denied');
+            return error(403);
+          }
+          const writer = await openBootstrapConnection();
+          let committed = false;
+          try {
+            const enrolled = await bootstrapFirstOwner(
+              writer,
+              body.account,
+              passwordRecord,
+              requestId,
+            );
+            if (enrolled.status === 'already_initialized') {
+              closeBootstrapGate();
+              await audit('denied');
+              return error(403);
+            }
+            if (enrolled.status === 'principal_conflict') {
+              await audit('denied');
+              return error(403);
+            }
+            committed = true;
+            closeBootstrapGate();
+            const result = response(201, { enrolled: true, principalId: enrolled.principalId });
+            result.headers.set('set-cookie', cookie('', 0));
+            return result;
+          } finally {
+            if (committed) await writer.close().catch(() => {});
+            else await writer.close();
+          }
+        } finally {
+          signupInFlight = false;
+        }
       }
       if (operation === 'login') {
         if (!found || found.session.account) {

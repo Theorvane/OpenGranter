@@ -1,3 +1,4 @@
+import { isValidBootstrapSignupPort } from './builtin-management-bootstrap-config.ts';
 import { managementOrigin } from './builtin-management-http.ts';
 import {
   type BuiltinManagementBootstrapPorts,
@@ -27,7 +28,8 @@ function validPorts(value: unknown): value is BuiltinManagementBootstrapPorts {
     return (
       typeof row.openConnection === 'function' &&
       typeof row.origin === 'string' &&
-      managementOrigin(row.origin) === row.origin
+      managementOrigin(row.origin) === row.origin &&
+      (row.bootstrapSignup === undefined || isValidBootstrapSignupPort(row.bootstrapSignup))
     );
   } catch {
     return false;

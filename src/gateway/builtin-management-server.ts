@@ -9,6 +9,7 @@ const paths = new Set([
   '/management/auth/login',
   '/management/auth/logout',
   '/management/auth/session',
+  '/management/auth/signup',
   '/management/v1/me',
   '/management/v1/models',
 ]);
