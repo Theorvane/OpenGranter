@@ -381,7 +381,7 @@ export function mountConfigurationRegistration(
         routes = seed.routes.map((route) => ({
           id: route.id,
           alias: route.alias,
-          strategy: route.strategy,
+          strategy: 'administrator-priority',
           candidates: route.candidates.map((candidate) => ({ ...candidate })),
           research: { enabled: false, environment: 'research', sharePrompt: false },
         }));

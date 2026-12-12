@@ -11,6 +11,7 @@ export interface Destination {
   readonly upstreamModelId: string;
   readonly providerSlug: string | null;
   readonly priority: number;
+  readonly description?: string;
 }
 export interface ConfigurationDisplay {
   readonly providers: readonly {
@@ -21,9 +22,10 @@ export interface ConfigurationDisplay {
   readonly routes: readonly {
     readonly id: string;
     readonly alias: string;
-    readonly strategy: 'administrator-priority';
+    readonly strategy: 'administrator-priority' | 'jev-research';
     readonly candidates: readonly Destination[];
     readonly sharePrompt: boolean;
+    readonly jevEnabled?: boolean;
   }[];
 }
 export interface ConfigurationRead {
@@ -97,23 +99,69 @@ function display(value: unknown): ConfigurationDisplay {
   unique(providers.map((p) => p.id));
   const routes = list(row.routes).map((value) => {
     const route = object(value);
-    if (route.strategy !== 'administrator-priority') throw new Error();
+    const strategy: 'administrator-priority' | 'jev-research' =
+      route.strategy === 'administrator-priority'
+        ? 'administrator-priority'
+        : route.strategy === 'jev-research'
+          ? 'jev-research'
+          : (() => {
+              throw new Error();
+            })();
     const research = object(route.research);
     if (
-      research.enabled !== false ||
+      typeof research.enabled !== 'boolean' ||
       research.environment !== 'research' ||
       typeof research.sharePrompt !== 'boolean'
     )
       throw new Error();
+    if (
+      strategy === 'administrator-priority' &&
+      (research.enabled || research.credentialRef !== undefined)
+    )
+      throw new Error();
+    if (
+      research.credentialRef !== undefined &&
+      (typeof research.credentialRef !== 'string' ||
+        research.credentialRef.length < 1 ||
+        research.credentialRef.length > 1024 ||
+        /[\s\p{Cc}]/u.test(research.credentialRef))
+    )
+      throw new Error();
+    if (strategy === 'jev-research' && research.enabled && research.credentialRef === undefined)
+      throw new Error();
+    for (const key of ['minProbability', 'minMargin'] as const) {
+      const threshold = research[key];
+      if (
+        threshold !== undefined &&
+        (typeof threshold !== 'number' ||
+          !Number.isFinite(threshold) ||
+          threshold < 0 ||
+          threshold > 1)
+      )
+        throw new Error();
+    }
     const candidates = list(route.candidates).map((value) => {
       const candidate = object(value);
-      const result = {
+      let description: string | undefined;
+      if (candidate.description !== undefined) {
+        if (typeof candidate.description !== 'string') throw new Error();
+        const trimmed = candidate.description.trim();
+        if (
+          trimmed.length < 1 ||
+          trimmed.length > 256 ||
+          /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(trimmed)
+        )
+          throw new Error();
+        description = trimmed;
+      }
+      const result: Destination = {
         id: id(candidate.id),
         transportProviderId: id(candidate.transportProviderId),
         providerId: id(candidate.providerId),
         upstreamModelId: id(candidate.upstreamModelId),
         providerSlug: candidate.providerSlug === null ? null : id(candidate.providerSlug),
         priority: integer(candidate.priority, Number.MIN_SAFE_INTEGER),
+        ...(description === undefined ? {} : { description }),
       };
       const provider = providers.find((p) => p.id === result.transportProviderId);
       if (
@@ -134,9 +182,10 @@ function display(value: unknown): ConfigurationDisplay {
     return {
       id: id(route.id),
       alias: id(route.alias),
-      strategy: 'administrator-priority' as const,
+      strategy,
       candidates,
       sharePrompt: research.sharePrompt,
+      ...(research.enabled ? { jevEnabled: true } : {}),
     };
   });
   unique(routes.map((r) => r.id));

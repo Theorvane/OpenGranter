@@ -61,6 +61,9 @@ export async function startPostgresOwnedRoutingGateway(
         resolveSecret: ports.resolveSecret,
         resolveEvidence: ports.resolveEvidence,
         ...(ports.fetcher === undefined ? {} : { fetcher: ports.fetcher }),
+        ...(ports.jevEnvironment === undefined ? {} : { jevEnvironment: ports.jevEnvironment }),
+        ...(ports.jevFetcher === undefined ? {} : { jevFetcher: ports.jevFetcher }),
+        ...(ports.jevTimeoutMs === undefined ? {} : { jevTimeoutMs: ports.jevTimeoutMs }),
       }),
     ),
   );

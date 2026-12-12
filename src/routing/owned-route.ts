@@ -31,6 +31,8 @@ export interface OwnedCandidate {
   readonly quotaEligible: boolean;
   /** Verified final-provider slug for this exact OpenRouter model/provider pair. */
   readonly providerSlug?: string;
+  /** Optional bounded administrator rubric describing when this candidate is suitable. */
+  readonly description?: string;
 }
 
 export type OwnedProviderRegistration =
@@ -218,8 +220,14 @@ export async function invokeOwnedRoute<T>(input: OwnedRouteInput<T>): Promise<Ow
     });
     // Project only strategy metadata: no credential references, routing slug, or request bodies.
     const metadata = Object.freeze(
-      eligible.map(({ id, priority, providerId, upstreamModelId }) =>
-        Object.freeze({ id, priority, providerId, upstreamModelId }),
+      eligible.map(({ id, priority, providerId, upstreamModelId, description }) =>
+        Object.freeze({
+          id,
+          priority,
+          providerId,
+          upstreamModelId,
+          ...(description === undefined ? {} : { description }),
+        }),
       ),
     );
     let chosen: string | undefined;

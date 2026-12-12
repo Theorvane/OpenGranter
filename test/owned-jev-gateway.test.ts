@@ -1,0 +1,458 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { test } from 'node:test';
+import { runGatewayService } from '../src/gateway/gateway-service.ts';
+import {
+  createPostgresOwnedChatHandler,
+  ownedHealthDestination,
+} from '../src/gateway/postgres-owned-chat-handler.ts';
+import { createPostgresProxyCredentialStore } from '../src/gateway/postgres-proxy-credentials.ts';
+import { createProxyTokenService } from '../src/gateway/proxy-tokens.ts';
+import { createHealthCollector } from '../src/routing/automatic-health.ts';
+import { loadPostgresMigrationSources } from '../src/storage/postgres-migration-sources.ts';
+import { applyPostgresMigrations } from '../src/storage/postgres-migrations.ts';
+import { openMigrationTestDatabase } from './helpers/migration-test-database.ts';
+
+function sanhouseResponse(choice: string, index: number, probabilities: number[]) {
+  return {
+    model: 'dhtocks/malkuth-2b',
+    revision: '37ae1672eebcf9ee5417418bd0be49f2e53d9087',
+    index,
+    choice,
+    probabilities,
+    inference_ms: 42.5,
+    server_ms: 44.1,
+    queue_ms: 0.01,
+    input_tokens: [32],
+    state_tokens: 12,
+    temperature: 1.0,
+    truncated: false,
+    license: 'CC-BY-NC-4.0',
+    commercial_use_authorized: false,
+    action_authorization: false,
+    probabilities_calibrated: false,
+  };
+}
+
+async function setupOwnedJevFixture(
+  options: {
+    readonly jevEnvironment?: 'research' | 'production';
+    readonly jevEnabled?: boolean;
+    readonly sharePrompt?: boolean;
+    readonly minProbability?: number;
+    readonly minMargin?: number;
+    readonly statements?: readonly unknown[];
+    readonly jevHandler?: (url: string, init?: RequestInit) => Promise<Response>;
+    readonly jevTimeoutMs?: number;
+  } = {},
+) {
+  const db = await openMigrationTestDatabase();
+  const client = {
+    transaction: db.transaction,
+    query: (sql: string, params: readonly unknown[]) =>
+      db.transaction((tx) => tx.query(sql, params)),
+  };
+  const now = 1000;
+  let reqCounter = 0;
+  await applyPostgresMigrations(client, await loadPostgresMigrationSources(), () => now);
+  const statements = options.statements ?? [
+    { effect: 'Allow', actions: ['llm:*'], resources: ['*'] },
+  ];
+  await db.exec(`INSERT INTO iam_principals VALUES ('person','service',true);
+    INSERT INTO iam_policies VALUES ('invoke','v1','[]');
+    INSERT INTO iam_principal_policies VALUES ('person','invoke');
+    INSERT INTO reservation_principals VALUES ('person','limit-v1','USD',100000,100,100,100000,false);`);
+  await client.query('UPDATE iam_policies SET statements=$1::jsonb', [JSON.stringify(statements)]);
+
+  const providers = [
+    {
+      id: 'direct',
+      kind: 'openai' as const,
+      origin: 'https://api.openai.com',
+      credentialRef: 'secret:direct',
+    },
+    {
+      id: 'router',
+      kind: 'openrouter' as const,
+      origin: 'https://openrouter.ai',
+      credentialRef: 'secret:router',
+    },
+  ];
+  const candidates = [
+    {
+      id: 'direct-fast',
+      transportProviderId: 'direct',
+      providerId: 'direct',
+      upstreamModelId: 'gpt-fast',
+      providerSlug: null,
+      priority: 0,
+      description: 'Fast lowest-cost model for simple formatting and quick questions.',
+    },
+    {
+      id: 'router-strong',
+      transportProviderId: 'router',
+      providerId: 'final-anthropic',
+      upstreamModelId: 'anthropic/claude-strong',
+      providerSlug: 'Anthropic',
+      priority: 1,
+      description: 'Strong reasoning model for debugging, architecture, and hard tasks.',
+    },
+  ];
+  const configuration = {
+    schemaVersion: 1,
+    providers,
+    routes: [
+      {
+        id: 'owned-auto',
+        alias: 'auto',
+        strategy: 'jev-research',
+        candidates,
+        research: {
+          enabled: options.jevEnabled ?? true,
+          environment: 'research',
+          sharePrompt: options.sharePrompt ?? false,
+          credentialRef: 'secret:jev-sanhouse',
+          ...(options.minProbability === undefined
+            ? {}
+            : { minProbability: options.minProbability }),
+          ...(options.minMargin === undefined ? {} : { minMargin: options.minMargin }),
+        },
+      },
+    ],
+  };
+  await client.query(
+    `INSERT INTO owned_configuration_revisions(schema_version,configuration,registry_version,created_at_ms,principal_id,policy_versions)
+    VALUES(1,$1::jsonb,'registry-v1',1000,'administrator','[]')`,
+    [JSON.stringify(configuration)],
+  );
+  await db.exec(
+    'UPDATE owned_configuration_publication SET revision_id=1,generation=1 WHERE singleton=true',
+  );
+
+  const policy = {
+    version: 'health-v1',
+    mode: 'passive' as const,
+    windowMs: 10000,
+    freshnessMs: 8000,
+    minimumSamples: 1,
+    maxSamples: 10,
+    maxFailurePermille: 0,
+    pollIntervalMs: 1000,
+    timeoutMs: 1000,
+    backoffBaseMs: 1000,
+    backoffMaxMs: 4000,
+  };
+  const destinations = candidates.map((c) =>
+    ownedHealthDestination(
+      'auto',
+      c,
+      providers.find((p) => p.id === c.transportProviderId)?.origin ?? '',
+    ),
+  );
+  const health = createHealthCollector({ policy, destinations, now: () => now });
+  for (const destination of destinations) {
+    assert.equal(
+      health.ingest(destination.id, { id: 'initial', observedAt: now, outcome: 'success' }),
+      true,
+    );
+  }
+  const approval = {
+    schemaVersion: 1,
+    version: 'runtime-v1',
+    approvedAt: 900,
+    validUntil: 10000,
+    registry: {
+      version: 'registry-v1',
+      providers,
+      mappings: candidates.map((c) => ({
+        alias: 'auto',
+        transportProviderId: c.transportProviderId,
+        providerId: c.providerId,
+        upstreamModelId: c.upstreamModelId,
+        providerSlug: c.providerSlug,
+        verified: true,
+      })),
+      jev: {
+        origin: 'https://jev.sanhouse.kr',
+        credentialRefs: ['secret:jev-sanhouse'],
+      },
+    },
+    healthPolicy: policy,
+    limitPolicyVersion: 'limit-v1',
+    executionLeaseMs: 5000,
+    providerTimeoutMs: 5000,
+    entries: candidates.map((c) => ({
+      candidateId: c.id,
+      alias: 'auto',
+      transportProviderId: c.transportProviderId,
+      providerId: c.providerId,
+      upstreamModelId: c.upstreamModelId,
+      providerSlug: c.providerSlug,
+      origin: providers.find((p) => p.id === c.transportProviderId)?.origin ?? '',
+      registryVersion: 'registry-v1',
+      capability: 'nonstream-text-v1',
+      maxInputBytes: 65536,
+      maxMessages: 32,
+      defaultOutputTokens: 256,
+      maxOutputTokens: 4096,
+      liability: '1.00',
+      currency: 'USD',
+      attestationId: `attest-${c.id}`,
+      validUntil: 10000,
+    })),
+  };
+
+  const issued = await createProxyTokenService({
+    store: createPostgresProxyCredentialStore(client),
+    now: () => now,
+  }).issue({
+    principalId: 'person',
+    actorId: 'administrator',
+    requestId: 'issue',
+    expiresAt: now + 60000,
+  });
+
+  const jevRequests: Array<{ url: string; body: Record<string, unknown>; auth: string | null }> =
+    [];
+  const upstreamCalls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const resolvedSecrets: string[] = [];
+
+  const handler = createPostgresOwnedChatHandler({
+    connection: client,
+    now: () => now,
+    newRequestId: () => `req-${++reqCounter}`,
+    loadRuntimeApproval: async () => approval,
+    readHealth: (destination) => health.evidence(destination.id),
+    bindingKey: { id: 'key-1', key: Buffer.alloc(32, 7) },
+    resolveSecret: async (ref) => {
+      resolvedSecrets.push(ref);
+      return `token-for-${ref}`;
+    },
+    resolveEvidence: async () => undefined,
+    ...(options.jevEnvironment === undefined ? {} : { jevEnvironment: options.jevEnvironment }),
+    ...(options.jevTimeoutMs === undefined ? {} : { jevTimeoutMs: options.jevTimeoutMs }),
+    jevFetcher: async (input, init) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      jevRequests.push({
+        url,
+        body,
+        auth: new Headers(init?.headers).get('authorization'),
+      });
+      if (options.jevHandler) return options.jevHandler(url, init);
+      return new Response(JSON.stringify(sanhouseResponse('router-strong', 1, [0.05, 0.95])), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+    fetcher: async (input, init) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      upstreamCalls.push({ url, body });
+      return new Response(
+        JSON.stringify({
+          id: 'gen-1',
+          object: 'chat.completion',
+          created: 1,
+          model: String(body.model),
+          ...(url.includes('openrouter') ? { provider: 'Anthropic' } : {}),
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: `served by ${String(body.model)}` },
+              finish_reason: 'stop',
+            },
+          ],
+          usage: { prompt_tokens: 4, completion_tokens: 5, total_tokens: 9 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    },
+  });
+
+  const postChat = (body: Record<string, unknown>) =>
+    handler(
+      new Request('http://127.0.0.1/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${issued.token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  const auditEvents = async () =>
+    (await client.query('SELECT kind, details FROM gateway_audit_events ORDER BY event_id', []))
+      .rows as Array<{
+      kind: string;
+      details: Record<string, unknown>;
+    }>;
+
+  return { db, postChat, jevRequests, upstreamCalls, resolvedSecrets, auditEvents };
+}
+
+test('owned gateway routes via mocked Sanhouse Jev across direct and OpenRouter candidates in research mode', async () => {
+  const f = await setupOwnedJevFixture({ jevEnvironment: 'research', sharePrompt: false });
+  try {
+    const res = await f.postChat({
+      model: 'auto',
+      messages: [{ role: 'user', content: 'private prompt never shared by default' }],
+      max_tokens: 512,
+    });
+    assert.equal(res.status, 200);
+    assert.equal(f.jevRequests.length, 1);
+    assert.equal(f.jevRequests[0]?.url, 'https://jev.sanhouse.kr/v1/decisions');
+    assert.equal(f.jevRequests[0]?.auth, 'Bearer token-for-secret:jev-sanhouse');
+    assert.deepEqual(f.jevRequests[0]?.body.options, ['direct-fast', 'router-strong']);
+    assert.equal(
+      JSON.stringify(f.jevRequests[0]?.body).includes('private prompt never shared by default'),
+      false,
+    );
+    const state = f.jevRequests[0]?.body.state as {
+      candidates: Array<{ id: string; description?: string }>;
+      signals: Record<string, unknown>;
+    };
+    assert.equal(
+      state.candidates[1]?.description,
+      'Strong reasoning model for debugging, architecture, and hard tasks.',
+    );
+    assert.equal(state.signals.requestedMaxOutput, 512);
+
+    assert.equal(f.upstreamCalls.length, 1);
+    assert.equal(f.upstreamCalls[0]?.url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(f.upstreamCalls[0]?.body.model, 'anthropic/claude-strong');
+
+    const events = await f.auditEvents();
+    const selection = events.find((event) => event.kind === 'owned-selection');
+    assert.equal(selection?.details.candidateId, 'router-strong');
+    assert.equal(selection?.details.selection, 'strategy');
+    assert.equal(selection?.details.strategy, 'jev-research');
+    assert.equal(selection?.details.modelAlias, 'auto');
+    assert.equal(typeof selection?.details.routeVersion, 'string');
+    assert.equal(JSON.stringify(events).includes('token-for-secret:jev-sanhouse'), false);
+    assert.equal(JSON.stringify(events).includes('private prompt'), false);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('owned gateway defaults to production gate (zero Jev calls or secret lookups) unless jevEnvironment=research', async () => {
+  const f = await setupOwnedJevFixture();
+  try {
+    const res = await f.postChat({
+      model: 'auto',
+      messages: [{ role: 'user', content: 'hello' }],
+    });
+    assert.equal(res.status, 200);
+    assert.equal(f.jevRequests.length, 0);
+    assert.equal(f.resolvedSecrets.includes('secret:jev-sanhouse'), false);
+    assert.equal(f.upstreamCalls[0]?.url, 'https://api.openai.com/v1/chat/completions');
+    const selection = (await f.auditEvents()).find((event) => event.kind === 'owned-selection');
+    assert.equal(selection?.details.candidateId, 'direct-fast');
+    assert.equal(selection?.details.selection, 'deterministic-fallback');
+    assert.equal(selection?.details.strategy, 'jev-research');
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('owned gateway enforces IAM before Jev and short-circuits single eligible candidate with zero Jev calls', async () => {
+  const f = await setupOwnedJevFixture({
+    jevEnvironment: 'research',
+    statements: [
+      { effect: 'Allow', actions: ['llm:InvokeModel'], resources: ['model:auto'] },
+      { effect: 'Allow', actions: ['llm:UseProvider'], resources: ['provider:direct'] },
+      { effect: 'Deny', actions: ['llm:UseProvider'], resources: ['provider:final-anthropic'] },
+    ],
+  });
+  try {
+    const res = await f.postChat({
+      model: 'auto',
+      messages: [{ role: 'user', content: 'hello' }],
+    });
+    assert.equal(res.status, 200);
+    assert.equal(f.jevRequests.length, 0);
+    assert.equal(f.resolvedSecrets.includes('secret:jev-sanhouse'), false);
+    assert.equal(f.upstreamCalls[0]?.body.model, 'gpt-fast');
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('owned gateway sends sanitized redacted messages when sharePrompt is true and falls back deterministically on Jev failure', async () => {
+  const apiKey = ['sk', 'liveSecretValue0123456789'].join('-');
+  const f = await setupOwnedJevFixture({
+    jevEnvironment: 'research',
+    sharePrompt: true,
+    jevHandler: async () => new Response('upstream failure', { status: 503 }),
+  });
+  try {
+    const res = await f.postChat({
+      model: 'auto',
+      messages: [{ role: 'user', content: `Debug error using ${apiKey}` }],
+    });
+    assert.equal(res.status, 200);
+    assert.equal(f.jevRequests.length, 1);
+    const state = f.jevRequests[0]?.body.state as { messages?: Array<{ text: string }> };
+    assert.ok(state.messages);
+    assert.equal(state.messages[0]?.text.includes('Debug error using'), true);
+    assert.equal(state.messages[0]?.text.includes(apiKey), false);
+    assert.equal(f.upstreamCalls[0]?.body.model, 'gpt-fast');
+    const selection = (await f.auditEvents()).find((event) => event.kind === 'owned-selection');
+    assert.equal(selection?.details.candidateId, 'direct-fast');
+    assert.equal(selection?.details.selection, 'deterministic-fallback');
+    assert.equal(selection?.details.strategy, 'jev-research');
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('gateway-service rejects invalid OPENGRANTER_JEV_ENVIRONMENT before loading bootstrap module', async () => {
+  const signals = new EventEmitter();
+  const messages: string[] = [];
+  const exits: number[] = [];
+  let imported = 0;
+  await runGatewayService({
+    env: {
+      OPENGRANTER_BOOTSTRAP_MODULE: '/trusted/bootstrap.ts',
+      OPENGRANTER_ROUTING_MODE: 'owned',
+      OPENGRANTER_JEV_ENVIRONMENT: 'staging',
+    },
+    signals,
+    report: (m) => messages.push(m),
+    exit: (code) => exits.push(code),
+    loadModule: async () => {
+      imported++;
+      return {};
+    },
+  });
+  assert.equal(imported, 0);
+  assert.deepEqual(exits, [1]);
+  assert.deepEqual(messages, ['Gateway configuration invalid']);
+});
+
+test('owned gateway applies per-route minProbability/minMargin thresholds without re-normalizing probabilities', async () => {
+  const f = await setupOwnedJevFixture({
+    jevEnvironment: 'research',
+    minProbability: 0.6,
+    minMargin: 0.2,
+    jevHandler: async () =>
+      new Response(JSON.stringify(sanhouseResponse('router-strong', 1, [0.38, 0.62])), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+  });
+  try {
+    const res = await f.postChat({
+      model: 'auto',
+      messages: [{ role: 'user', content: 'moderate confidence task' }],
+    });
+    assert.equal(res.status, 200);
+    assert.equal(f.upstreamCalls[0]?.body.model, 'anthropic/claude-strong');
+    const selection = (await f.auditEvents()).find((event) => event.kind === 'owned-selection');
+    assert.equal(selection?.details.selection, 'strategy');
+  } finally {
+    await f.db.close();
+  }
+});
