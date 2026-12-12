@@ -11,6 +11,15 @@ const reference = z
   .min(1)
   .max(1024)
   .regex(/^[^\s\p{Cc}]+$/u);
+const candidateDescription = z
+  .string()
+  .trim()
+  .min(1)
+  .max(256)
+  .refine((value) => !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(value));
+const unitInterval = z
+  .number()
+  .refine((value) => Number.isFinite(value) && value >= 0 && value <= 1);
 const providerSchema = z.strictObject({
   id,
   kind: z.enum(['openai', 'anthropic', 'google', 'openrouter']),
@@ -34,11 +43,15 @@ const candidateSchema = z.strictObject({
   upstreamModelId: id,
   providerSlug: id.nullable(),
   priority: z.number().int().min(Number.MIN_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER),
+  description: candidateDescription.optional(),
 });
 const researchSchema = z.strictObject({
-  enabled: z.literal(false),
+  enabled: z.boolean(),
   environment: z.literal('research'),
   sharePrompt: z.boolean(),
+  credentialRef: reference.optional(),
+  minProbability: unitInterval.optional(),
+  minMargin: unitInterval.optional(),
 });
 const configurationSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -48,7 +61,7 @@ const configurationSchema = z.strictObject({
       z.strictObject({
         id,
         alias: id,
-        strategy: z.literal('administrator-priority'),
+        strategy: z.enum(['administrator-priority', 'jev-research']),
         candidates: z.array(candidateSchema).min(1).max(128),
         research: researchSchema.default({
           enabled: false,
@@ -59,6 +72,10 @@ const configurationSchema = z.strictObject({
     )
     .min(1)
     .max(128),
+});
+const jevRegistrySchema = z.strictObject({
+  origin: z.literal('https://jev.sanhouse.kr'),
+  credentialRefs: z.array(reference).min(1).max(16),
 });
 const registrySchema = z.strictObject({
   version: id,
@@ -75,6 +92,7 @@ const registrySchema = z.strictObject({
       }),
     )
     .max(16384),
+  jev: jevRegistrySchema.optional(),
 });
 export type OwnedConfiguration = z.infer<typeof configurationSchema>;
 export type ApprovedConfigurationRegistry = z.infer<typeof registrySchema>;
@@ -105,6 +123,12 @@ export function parseOwnedConfiguration(value: unknown): OwnedConfiguration {
   )
     throw new InvalidOwnedConfiguration();
   for (const route of configuration.routes) {
+    if (route.strategy === 'administrator-priority') {
+      if (route.research.enabled || route.research.credentialRef !== undefined)
+        throw new InvalidOwnedConfiguration();
+    } else if (route.research.enabled && route.research.credentialRef === undefined) {
+      throw new InvalidOwnedConfiguration();
+    }
     if (
       !unique(route.candidates.map((item) => item.id)) ||
       !unique(
@@ -146,7 +170,9 @@ function parseApprovedRegistry(input: unknown): ApprovedConfigurationRegistry {
           item.upstreamModelId,
         ]),
       ),
-    ).size !== registry.mappings.length
+    ).size !== registry.mappings.length ||
+    (registry.jev !== undefined &&
+      new Set(registry.jev.credentialRefs).size !== registry.jev.credentialRefs.length)
   )
     throw new Error('Configuration registry unavailable');
   return registry;
@@ -205,7 +231,15 @@ export function attestOwnedConfiguration(
     )
       throw new InvalidOwnedConfiguration();
   }
-  for (const route of configuration.routes)
+  for (const route of configuration.routes) {
+    if (route.research.enabled || route.research.credentialRef !== undefined) {
+      if (
+        !registry.jev ||
+        !route.research.credentialRef ||
+        !registry.jev.credentialRefs.includes(route.research.credentialRef)
+      )
+        throw new InvalidOwnedConfiguration();
+    }
     for (const candidate of route.candidates) {
       if (
         !registry.mappings.some(
@@ -219,5 +253,6 @@ export function attestOwnedConfiguration(
       )
         throw new InvalidOwnedConfiguration();
     }
+  }
   return registry.version;
 }

@@ -79,7 +79,16 @@ function isOwnedRoutingBootstrapPorts(value: unknown): value is OwnedRoutingGate
     ].every((key) => typeof value[key] === 'function') &&
     isObject(value.bindingKey) &&
     typeof value.bindingKey.id === 'string' &&
-    value.bindingKey.key instanceof Uint8Array
+    value.bindingKey.key instanceof Uint8Array &&
+    (value.jevEnvironment === undefined ||
+      value.jevEnvironment === 'research' ||
+      value.jevEnvironment === 'production') &&
+    (value.jevFetcher === undefined || typeof value.jevFetcher === 'function') &&
+    (value.jevTimeoutMs === undefined ||
+      (typeof value.jevTimeoutMs === 'number' &&
+        Number.isSafeInteger(value.jevTimeoutMs) &&
+        value.jevTimeoutMs >= 1 &&
+        value.jevTimeoutMs <= 3000))
   );
 }
 
@@ -115,7 +124,11 @@ export interface OwnedGatewayProcessOptions<P extends object> {
 /** Existing proxy executable retains its own bootstrap contract. */
 export async function runGatewayService(options: ServiceOptions): Promise<void> {
   const mode = options.env.OPENGRANTER_ROUTING_MODE;
-  if (mode !== undefined && mode !== 'legacy' && mode !== 'owned') {
+  const jevEnv = options.env.OPENGRANTER_JEV_ENVIRONMENT;
+  if (
+    (mode !== undefined && mode !== 'legacy' && mode !== 'owned') ||
+    (jevEnv !== undefined && jevEnv !== 'research' && jevEnv !== 'production')
+  ) {
     options.report('Gateway configuration invalid');
     options.exit(1);
     return;
@@ -125,7 +138,20 @@ export async function runGatewayService(options: ServiceOptions): Promise<void> 
       ...options,
       factoryName: 'createOwnedGatewayPorts',
       validatePorts: isOwnedRoutingBootstrapPorts,
-      start: startPostgresOwnedRoutingGateway,
+      start: async (ports) => {
+        if (
+          jevEnv !== undefined &&
+          ports.jevEnvironment !== undefined &&
+          ports.jevEnvironment !== jevEnv
+        )
+          throw new Error('Invalid bootstrap');
+        return startPostgresOwnedRoutingGateway({
+          ...ports,
+          ...(ports.jevEnvironment === undefined && jevEnv !== undefined
+            ? { jevEnvironment: jevEnv }
+            : {}),
+        });
+      },
     });
   }
   return runOwnedGatewayProcess({

@@ -251,7 +251,7 @@ export function mountOwnedConfigurationPanel(root: CatalogElement, request: Cata
         candidates,
         element(
           'p',
-          `Jev disabled; research-only. Prompt-sharing consent: ${route.sharePrompt ? 'recorded' : 'not given'}. Consent grants no external-call or production/license authorization and is separate from content auditing. Settings are read-only.`,
+          `${route.jevEnabled ? 'Jev enabled' : 'Jev disabled'}; research-only. Prompt-sharing consent: ${route.sharePrompt ? 'recorded' : 'not given'}. Consent grants no external-call or production/license authorization and is separate from content auditing. Settings are read-only.`,
           'og-cfg-muted',
         ),
       );
