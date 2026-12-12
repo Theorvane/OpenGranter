@@ -5,50 +5,8 @@ import {
   type DashboardSession,
   mountManagementDashboard,
 } from '../src/management/builtin-management-dashboard.ts';
+import { all, FakeNode } from './helpers/management-dashboard-dom.ts';
 
-type Listener = (event: { preventDefault(): void; readonly key?: string }) => void;
-
-class FakeNode {
-  readonly tag: string;
-  readonly namespace: string | undefined;
-  textContent: string | null = null;
-  value = '';
-  disabled = false;
-  type = '';
-  attributes: Record<string, string> = {};
-  children: (FakeNode | string)[] = [];
-  listeners: Record<string, Listener[]> = {};
-  focused = false;
-  constructor(tag: string, namespace?: string) {
-    this.tag = tag;
-    this.namespace = namespace;
-  }
-  setAttribute(name: string, value: string) {
-    this.attributes[name] = value;
-  }
-  removeAttribute(name: string) {
-    delete this.attributes[name];
-  }
-  append(...nodes: (FakeNode | string)[]) {
-    this.children.push(...nodes);
-  }
-  replaceChildren(...nodes: FakeNode[]) {
-    this.children = nodes;
-  }
-  addEventListener(type: string, listener: Listener) {
-    this.listeners[type] = [...(this.listeners[type] ?? []), listener];
-  }
-  focus() {
-    this.focused = true;
-  }
-  fire(type: string) {
-    for (const listener of this.listeners[type] ?? []) listener({ preventDefault() {} });
-  }
-}
-
-function all(root: FakeNode): FakeNode[] {
-  return [root, ...root.children.flatMap((child) => (typeof child === 'string' ? [] : all(child)))];
-}
 function content(root: FakeNode): string {
   return all(root)
     .flatMap((node) => [
@@ -74,7 +32,7 @@ const flush = async () => {
 type Reply = { status: number; body?: unknown; text?: string };
 
 function harness(
-  routes: Record<string, Reply | ((body: unknown) => Reply)>,
+  routes: Record<string, Reply | ((body: unknown) => Reply | Promise<Reply>)>,
   capabilities: Partial<DashboardSession['capabilities']> = {},
 ) {
   const root = new FakeNode('div');
@@ -93,7 +51,8 @@ function harness(
         (route) => path === route || path.startsWith(`${route}?`),
       );
       const route = key === undefined ? { status: 404 } : routes[key];
-      const reply = typeof route === 'function' ? route(init?.body) : (route ?? { status: 404 });
+      const reply =
+        typeof route === 'function' ? await route(init?.body) : (route ?? { status: 404 });
       return {
         status: reply.status,
         ok: reply.status >= 200 && reply.status < 300,
@@ -307,4 +266,82 @@ test('the dashboard source serializes to plain JavaScript without unsafe DOM sin
   assert.doesNotThrow(() => new Function(`return (${source});`));
   assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|\.style\b|eval\(/);
   assert.doesNotMatch(source, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+});
+
+const issuedReply = { status: 201, body: { credentialId: 'cred-late', token: 'ogp_late_secret' } };
+
+/** Confirms an issuance whose response (or whose JSON body) stays pending until `release`. */
+async function pendingIssuance(stage: 'response' | 'decode') {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const h = harness(
+    {
+      ...baseRoutes,
+      '/management/v1/proxy-tokens': async () => {
+        if (stage === 'decode') return { status: 201, body: gate.then(() => issuedReply.body) };
+        await gate;
+        return issuedReply;
+      },
+    },
+    { tokenWrites: true },
+  );
+  h.dashboard.open(h.session);
+  await flush();
+  nav(h.root, 'tokens').fire('click');
+  const principal = all(h.root).find(
+    (node) => node.attributes.placeholder === 'principal ID, e.g. service:ci',
+  );
+  assert.ok(principal);
+  principal.value = 'service:ci';
+  all(h.root)
+    .find((node) => node.tag === 'form' && content(node).includes('Review issuance'))
+    ?.fire('submit');
+  byText(h.root, 'button', 'Confirm issuance').fire('click');
+  await flush();
+  assert.ok(h.calls.some((call) => call.path === '/management/v1/proxy-tokens'));
+  return { ...h, release };
+}
+
+for (const stage of ['response', 'decode'] as const) {
+  test(`navigation discards a one-time token still pending at ${stage}`, async () => {
+    const h = await pendingIssuance(stage);
+    nav(h.root, 'overview').fire('click');
+    nav(h.root, 'tokens').fire('click');
+    h.release();
+    await flush();
+    assert.doesNotMatch(content(h.root), /ogp_late_secret/);
+    // The credential is live, so its non-secret ID stays visible for revocation.
+    assert.match(content(h.root), /cred-late/);
+  });
+
+  test(`pagehide clearing discards a one-time token still pending at ${stage}`, async () => {
+    const h = await pendingIssuance(stage);
+    h.dashboard.clearSecrets();
+    h.release();
+    await flush();
+    assert.doesNotMatch(content(h.root), /ogp_late_secret/);
+    assert.match(content(h.root), /cred-late/);
+  });
+
+  test(`a new session never receives issuance state pending at ${stage}`, async () => {
+    const h = await pendingIssuance(stage);
+    h.dashboard.close();
+    h.dashboard.open(h.session);
+    nav(h.root, 'tokens').fire('click');
+    h.release();
+    await flush();
+    assert.doesNotMatch(content(h.root), /ogp_late_secret|cred-late/);
+  });
+}
+
+test('a late issuance result seen from another view leaves the credential ID for revocation', async () => {
+  const h = await pendingIssuance('response');
+  nav(h.root, 'overview').fire('click');
+  h.release();
+  await flush();
+  nav(h.root, 'tokens').fire('click');
+  assert.doesNotMatch(content(h.root), /ogp_late_secret/);
+  assert.match(content(h.root), /cred-late/);
 });

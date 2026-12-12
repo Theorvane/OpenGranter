@@ -290,7 +290,7 @@ const script = `(function () {
       cache:'no-store',
       headers:{
         'x-opengranter-management':'1',
-        accept: path.includes('format=csv') ? 'text/csv' : 'application/json',
+        accept:'application/json',
         ...(post?{'content-type':'application/json','x-csrf-token':csrf}:{}),
       },
       ...(post?{body:JSON.stringify(init.body)}:{}),

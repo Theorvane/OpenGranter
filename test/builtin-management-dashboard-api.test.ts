@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request as nodeRequest } from 'node:http';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { PGlite } from '@electric-sql/pglite';
 import { createPostgresGatewayAuditStore } from '../src/audit/postgres-gateway-audit.ts';
 import { createBuiltinManagementHandler } from '../src/gateway/builtin-management-http.ts';
 import { createBuiltinManagementServer } from '../src/gateway/builtin-management-server.ts';
 import { hashManagementPassword } from '../src/identity/builtin-management-password.ts';
 import { createBuiltinManagementStore } from '../src/identity/postgres-builtin-management.ts';
+import { managementBrowserResponse } from '../src/management/builtin-management-browser.ts';
 import type { MigrationConnection } from '../src/storage/postgres-migrations.ts';
 import { createPostgresUsageLedger } from '../src/usage/postgres-ledger.ts';
 import { buildUsageRecord } from '../src/usage/record-usage.ts';
 import { applyPgliteTestMigrations } from './helpers/apply-test-migrations.ts';
+import { all, FakeNode } from './helpers/management-dashboard-dom.ts';
 import { descriptiveModel } from './model-descriptive-metadata-fixture.ts';
 
 const origin = 'https://management.synthetic.test';
@@ -600,3 +603,104 @@ test('socket bridge admits only bounded query strings and canonical single-segme
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }
 });
+
+for (const mode of ['usage', 'audit'] as const) {
+  test(`the served browser script exports ${mode} CSV through the real session handler`, async () => {
+    const f = await fixture();
+    try {
+      const session = await f.login();
+      await f.grant([
+        {
+          effect: 'Allow',
+          actions: ['usage:ReadSelf', 'audit:Read'],
+          resources: [`principal:${human}`],
+        },
+      ]);
+      const asset = managementBrowserResponse(
+        new Request(`${origin}/management.js`, {
+          headers: {
+            host: new URL(origin).host,
+            'sec-fetch-site': 'same-origin',
+            'sec-fetch-mode': 'no-cors',
+            'sec-fetch-dest': 'script',
+          },
+        }),
+        origin,
+      );
+      assert.equal(asset?.status, 200);
+      const elements = new Map<string, FakeNode>();
+      const blobs: Blob[] = [];
+      const exports: number[] = [];
+      const root = new FakeNode('div');
+      elements.set('dashboard-root', root);
+      runInNewContext(await asset.text(), {
+        document: {
+          body: new FakeNode('body'),
+          createElement: (tag: string) => new FakeNode(tag),
+          createElementNS: (namespace: string, tag: string) => new FakeNode(tag, namespace),
+          createTextNode: (value: string) => value,
+          getElementById: (id: string) => {
+            const node = elements.get(id) ?? new FakeNode('div');
+            elements.set(id, node);
+            return node;
+          },
+        },
+        window: { addEventListener() {} },
+        navigator: {},
+        TextEncoder,
+        Blob,
+        setTimeout,
+        URL: {
+          createObjectURL: (blob: Blob) => {
+            blobs.push(blob);
+            return 'blob:synthetic';
+          },
+          revokeObjectURL() {},
+        },
+        // Adds only what a browser adds itself; every script-chosen header passes unchanged.
+        fetch: async (path: string, init: RequestInit) => {
+          const headers = new Headers(init.headers);
+          headers.set('host', new URL(origin).host);
+          headers.set('cookie', session.cookie);
+          headers.set('sec-fetch-site', 'same-origin');
+          headers.set('sec-fetch-mode', String(init.mode));
+          headers.set('sec-fetch-dest', 'empty');
+          if (init.method === 'POST') headers.set('origin', origin);
+          const response = await f.handle(
+            new Request(`${origin}${path}`, {
+              method: init.method ?? 'GET',
+              headers,
+              ...(init.body ? { body: init.body } : {}),
+            }),
+          );
+          if (path.includes('format=csv')) exports.push(response.status);
+          return response;
+        },
+      });
+      const find = async (accept: (node: FakeNode) => boolean) => {
+        const deadline = Date.now() + 5000;
+        for (;;) {
+          const node = all(root).find(accept);
+          if (node) return node;
+          assert.ok(Date.now() < deadline, 'dashboard control did not appear');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      };
+      (await find((node) => node.attributes['data-view'] === 'history')).fire('click');
+      if (mode === 'audit') (await find((node) => node.textContent === 'Audit')).fire('click');
+      (await find((node) => node.textContent === 'Export current page CSV')).fire('click');
+      const deadline = Date.now() + 5000;
+      while (exports.length === 0 && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.deepEqual(exports, [200]);
+      assert.equal(blobs.length, 1);
+      assert.match(
+        (await blobs[0]?.text()) ?? '',
+        mode === 'usage' ? /attempt-a/u : /gateway-first/u,
+      );
+    } finally {
+      await f.db.close();
+    }
+  });
+}

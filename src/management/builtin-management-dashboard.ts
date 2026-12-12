@@ -136,6 +136,8 @@ export function mountManagementDashboard(env: DashboardEnv): DashboardController
   let revisions: Load<Json[]> = { state: 'idle' };
   let inspected: { revision: number; load: Load<Json> } | undefined;
   let registry: Load<Json> = { state: 'idle' };
+  /** Advanced whenever secrets are cleared; a late issuance response must match to be shown. */
+  let secretEpoch = 0;
   let issuedSecret: { credentialId: string; token: string } | undefined;
   let tokenNotice: { tone: 'pass' | 'error' | 'info'; text: string } | undefined;
   let routingNotice: { tone: 'pass' | 'error' | 'info'; text: string } | undefined;
@@ -375,7 +377,8 @@ export function mountManagementDashboard(env: DashboardEnv): DashboardController
         return { state: 'idle' };
       }
       if (!response.ok) return { state: 'error', status: response.status };
-      return { state: 'ready', data: await response.json() };
+      const data = await response.json();
+      return started === epoch ? { state: 'ready', data } : { state: 'idle' };
     } catch {
       return started === epoch ? { state: 'error', status: 503 } : { state: 'idle' };
     }
@@ -614,11 +617,13 @@ export function mountManagementDashboard(env: DashboardEnv): DashboardController
 
   function navigate(next: ViewId) {
     if (next !== view) {
+      secretEpoch++;
       issuedSecret = undefined;
       pendingIssue = undefined;
       pendingRevoke = undefined;
       pendingPublish = undefined;
-      tokenNotice = undefined;
+      // Keep a notice produced while away until the tokens view has shown it.
+      if (view === 'tokens') tokenNotice = undefined;
       routingNotice = undefined;
     }
     view = next;
@@ -1613,14 +1618,20 @@ export function mountManagementDashboard(env: DashboardEnv): DashboardController
             button('Confirm issuance', 'btn-primary btn-compact', async () => {
               const body = pendingIssue;
               if (!body || busy) return;
+              const started = secretEpoch;
               const result = await mutate('/management/v1/proxy-tokens', body);
-              pendingIssue = undefined;
               if (result.state === 'idle') return;
+              if (pendingIssue === body) pendingIssue = undefined;
               if (result.state === 'ready') {
                 const data = obj(result.data);
                 const credentialId = str(data?.credentialId);
                 const token = str(data?.token);
-                if (credentialId && token) {
+                if (credentialId && started !== secretEpoch) {
+                  tokenNotice = {
+                    tone: 'info',
+                    text: `Credential ${credentialId} was issued after its one-time token was cleared, so the token was discarded. Revoke this credential and issue a new one.`,
+                  };
+                } else if (credentialId && token) {
                   issuedSecret = { credentialId, token };
                   tokenNotice = undefined;
                 } else tokenNotice = { tone: 'error', text: 'Unexpected issuance response.' };
@@ -2033,6 +2044,7 @@ export function mountManagementDashboard(env: DashboardEnv): DashboardController
 
   function reset() {
     epoch++;
+    secretEpoch++;
     session = undefined;
     view = 'overview';
     models = { state: 'idle' };
@@ -2077,6 +2089,7 @@ export function mountManagementDashboard(env: DashboardEnv): DashboardController
       env.root.replaceChildren();
     },
     clearSecrets() {
+      secretEpoch++;
       issuedSecret = undefined;
       pendingIssue = undefined;
       createDraft = '';
