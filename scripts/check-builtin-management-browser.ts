@@ -804,12 +804,16 @@ try {
     document.querySelector('#signin-btn').click();
   `);
   await waitCondition(
-    "!document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#principal-name').textContent === 'human:owner.bootstrap' && document.querySelector('#models-count-badge').textContent.trim() === '1 Model'",
+    "!document.querySelector('#session-view').classList.contains('is-hidden') && document.querySelector('#principal-name').textContent === 'human:owner.bootstrap' && document.querySelector('#console-content')?.textContent.includes('synthetic-owner-chat')",
   );
   await delay(500);
+  // Unified dashboard: six sections; runtimes without usage/routing ports state that honestly.
+  assert.equal(await cdp.evaluate("document.querySelectorAll('.console-nav-btn').length"), 6);
   assert.equal(
-    await cdp.evaluate("document.querySelector('#models-list .model-name')?.textContent.trim()"),
-    'synthetic-owner-chat',
+    await cdp.evaluate(
+      "document.querySelector('#console-content').textContent.includes('not configured on this runtime')",
+    ),
+    true,
   );
 
   if (screenshotDir) {
@@ -913,15 +917,10 @@ try {
       .length > bootstrapCountBeforeClick,
     'SSO submit must refresh /management/auth/bootstrap before native form submission',
   );
+  await waitCondition(
+    "document.querySelector('#console-content')?.textContent.includes('synthetic-sso-chat')",
+  );
   await delay(600);
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#models-count-badge').textContent.trim()"),
-    '1 Model',
-  );
-  assert.equal(
-    await cdp.evaluate("document.querySelector('#models-list .model-name')?.textContent.trim()"),
-    'synthetic-sso-chat',
-  );
 
   if (ssoScreenshotDir) {
     await cdp.screenshot(join(ssoScreenshotDir, '02-sso-signed-in-session.png'));

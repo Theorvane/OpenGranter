@@ -16,6 +16,10 @@ authentication/human binding and current dual IAM permissions retain their autho
 migrations, trust, grants, secrets, routes or listeners are created by the executable. See the
 [operator contract](../contracts/protected-import-operator.md).
 
+## Built-in management dashboard (#1135 / THE-183)
+
+The built-in management handler gains eight session-authorized domain routes. `builtin-management-operations.ts` adapts them to the existing usage history, audit history, model catalog projection, owned-configuration executor and token-management services through actor-based entry points, so the cookie session supplies the policy context instead of a Bearer token. Writes use optional separate writer ports. The browser dashboard is typed TypeScript serialized into `/management.js`; no build step or static path is added. Gateway activation of owned routing remains out of scope.
+
 ## Opt-in built-in private management (#1128 / THE-170)
 
 The separate private management executable chooses `builtin` by default and delegates explicit `oidc` to the unchanged bearer management service, labeled **Bearer API**. It imports none of draft #1127's interactive BFF code. Existing public/proxy and standalone SSO launchers retain their prior contracts. The new built-in composition owns one loopback socket and an autocommit PostgreSQL connection, validates installed credential/audit contracts before listening, and runs no DDL or enrollment at startup. Trusted configuration fixes its HTTPS origin and Host; forwarding headers are not authority.

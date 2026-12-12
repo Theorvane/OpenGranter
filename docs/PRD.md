@@ -1686,6 +1686,10 @@ Audit offers a separate six-column metadata download for the current page. It us
 
 The Models catalog can retry a temporarily unavailable list or the same model detail. The retry uses a fresh request under the current grant, and controls from earlier renders are disabled.
 
+## Unified built-in management dashboard (#1135 / THE-183)
+
+Operators signed in to `/management` get a six-section dashboard (Overview, Models, Providers & Routing, Proxy Tokens, Usage & Audit, Account) over the real management services: model metadata, usage and audit history with current-page CSV export, owned routing revisions and publication, and opt-in proxy-token issue/revoke. Every read and write keeps existing IAM, CSRF and durable audit. Quota/plan limits, provider health, proxy-token inventory, session inventory, owned-routing activation and offline import status have no backend; they are shown as not available. A trusted environment loader for the approved routing registry remains an open decision. See [plan](plans/1135-unified-management-dashboard.md).
+
 ## Private management built-in authentication (#1128 / THE-170)
 
 The separate `start-private-management.ts` launcher defaults to built-in browser authentication without an issuer or Keycloak. Operators enroll existing active human principals; no default credentials, public signup or IAM grants are created. Passwords use versioned salted scrypt; opaque sessions have bounded capacity, login throttling, idle/absolute expiry, logout and restart invalidation. Credentials and required audit are durable; each authenticated read resolves fresh IAM. The initial browser surface provides own identity and the IAM-filtered model catalog only.

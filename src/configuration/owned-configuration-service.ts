@@ -212,8 +212,39 @@ export function createOwnedConfigurationService(ports: {
   readonly verifyAccessToken: (token: string) => Promise<VerifiedSsoIdentity | undefined>;
   readonly loadRegistry: (tx: MigrationTransaction) => Promise<unknown>;
 }) {
+  const executor = createOwnedConfigurationExecutor(ports);
   return {
-    async execute(request: ExecuteInput): Promise<ConfigurationResult> {
+    execute(request: ExecuteInput): Promise<ConfigurationResult> {
+      const { accessToken, ...rest } = request;
+      return executor.execute({
+        ...rest,
+        authenticate: async (tx) => {
+          if (!accessToken) throw new SsoManagementUnauthenticated();
+          return createPostgresSsoHumanAuthenticator({
+            client: tx,
+            verifyAccessToken: ports.verifyAccessToken,
+          })(accessToken);
+        },
+      });
+    },
+  };
+}
+
+/** Same transaction, IAM, audit and validation with a caller-supplied trusted identity check.
+ * `authenticate` runs inside the configuration transaction and throws
+ * SsoManagementUnauthenticated when the caller is no longer authenticated.
+ */
+export function createOwnedConfigurationExecutor(ports: {
+  readonly connection: MigrationConnection;
+  readonly now: () => number;
+  readonly loadRegistry: (tx: MigrationTransaction) => Promise<unknown>;
+}) {
+  return {
+    async execute(
+      request: Omit<ExecuteInput, 'accessToken'> & {
+        readonly authenticate: (tx: MigrationTransaction) => Promise<string>;
+      },
+    ): Promise<ConfigurationResult> {
       const input = { ...request };
       if (
         !validConfigurationId(input.requestId) ||
@@ -250,13 +281,8 @@ export function createOwnedConfigurationService(ports: {
             if (rows.length !== 1) throw new Error('Configuration audit unavailable');
             integer(object(rows[0]).event_id, 1);
           };
-          const authenticate = createPostgresSsoHumanAuthenticator({
-            client: tx,
-            verifyAccessToken: ports.verifyAccessToken,
-          });
           try {
-            if (!input.accessToken) throw new SsoManagementUnauthenticated();
-            principalId = await authenticate(input.accessToken);
+            principalId = await input.authenticate(tx);
           } catch (error) {
             const denied = error instanceof SsoManagementUnauthenticated;
             await audit(denied ? 'unauthenticated' : 'unavailable');

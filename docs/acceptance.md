@@ -1,5 +1,16 @@
 # Acceptance and Verification Scenarios
 
+## Unified built-in management dashboard (#1135 / THE-183)
+
+- With a valid built-in session, usage, audit, model detail and routing read return the caller's data only under the existing IAM actions; explicit Deny wins and signing in grants nothing. Unauthenticated requests return `401` with no domain read or decision row.
+- New POSTs without or with a wrong `X-CSRF-Token`, cross-site Fetch Metadata, query strings outside usage/audit, oversize queries or bodies, and noncanonical model-detail segments are denied at the socket or handler.
+- Each domain request appends the admission row and its dedicated decision row with one request ID; `synchronous_commit=off` or audit failure returns `503` and releases no data. `credentialRef` never appears in routing responses.
+- Without writer ports the write routes return `404` and `capabilities` report `false`; with them, token issue/revoke and routing create/publish succeed under `iam:Manage`/routing grants, with `409` on a stale publication.
+- The browser assets stay at the three static paths, under 1 MiB, with no `innerHTML`, inline styles, inline handlers or external URLs. Fake-DOM tests prove per-card `403`/`503`, global `401` reset, honest not-available states, SVG-geometry-only provider bars and the one-time token clearing on view change. Issuance responses that arrive (or finish decoding) after a view change, `pagehide` clearing or sign-out never reveal the token. The served browser script exports usage and audit CSV through the real session handler.
+- The native Chrome regression signs in and verifies the six-section dashboard with zero CSP violations, console errors and page exceptions. Exact runtime and writer grants on native PostgreSQL and the reverse-proxy allowlist delta remain operator acceptance steps.
+
+See [plan](plans/1135-unified-management-dashboard.md) and [contract](../contracts/builtin-management-auth.md).
+
 ## Private built-in management authentication (#1128 / THE-170)
 
 - On disposable native PostgreSQL, prove runtime startup and cross-connection committed audit with only audit INSERT on appended columns, SELECT(event_id), sequence/schema USAGE and required credential/identity reads. Prove SQLSTATE 42501 for credential INSERT/UPDATE/DELETE/TRUNCATE, audit UPDATE/DELETE/TRUNCATE and audit payload/table-wide SELECT. Removing SELECT(event_id) must fail the append without a committed row. The startup probe must not require audit payload SELECT.

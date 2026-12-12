@@ -9,6 +9,7 @@ import {
 } from '../identity/rfc9068-sso-access-tokens.ts';
 import type { PolicyVersion } from '../policy/evaluate-attachments.ts';
 import { authorizeCandidates } from '../routing/authorize-candidates.ts';
+import type { PublishedModel } from './chat-handler.ts';
 import {
   createPostgresModelCatalogReader,
   type ModelCatalogSqlClient,
@@ -37,6 +38,49 @@ export interface SsoCatalogModel {
     readonly max_completion_tokens?: number | null;
   };
 }
+/** Published informational projection shared by the Bearer catalog and built-in sessions. */
+export function projectSsoCatalogModel(model: PublishedModel): SsoCatalogModel {
+  return Object.freeze({
+    id: model.alias,
+    object: 'model',
+    created: model.created,
+    owned_by: 'opengranter',
+    ...(model.openRouterMetadata === undefined
+      ? {}
+      : {
+          name: model.openRouterMetadata.name,
+          ...(model.openRouterMetadata.description === undefined
+            ? {}
+            : { description: model.openRouterMetadata.description }),
+          context_length: model.openRouterMetadata.context_length,
+          architecture: Object.freeze({
+            input_modalities: Object.freeze([
+              ...model.openRouterMetadata.architecture.input_modalities,
+            ]),
+            output_modalities: Object.freeze([
+              ...model.openRouterMetadata.architecture.output_modalities,
+            ]),
+          }),
+          supported_parameters: Object.freeze([...model.openRouterMetadata.supported_parameters]),
+          top_provider: Object.freeze({
+            ...(Object.hasOwn(model.openRouterMetadata.top_provider, 'context_length')
+              ? { context_length: model.openRouterMetadata.top_provider.context_length }
+              : {}),
+            ...(Object.hasOwn(model.openRouterMetadata.top_provider, 'max_completion_tokens')
+              ? {
+                  max_completion_tokens:
+                    model.openRouterMetadata.top_provider.max_completion_tokens,
+                }
+              : {}),
+          }),
+          pricing: Object.freeze({
+            prompt: model.openRouterMetadata.pricing.prompt,
+            completion: model.openRouterMetadata.pricing.completion,
+          }),
+        }),
+  });
+}
+
 export type SsoCatalogResult<T> =
   | { readonly state: 'ready'; readonly data: T }
   | { readonly state: 'missing' | 'unauthenticated' | 'unavailable' | 'audit_unavailable' };
@@ -113,53 +157,7 @@ export function createPostgresSsoModelCatalog(
                   }).candidates.length > 0,
               ),
           )
-          .map(
-            (model): SsoCatalogModel =>
-              Object.freeze({
-                id: model.alias,
-                object: 'model',
-                created: model.created,
-                owned_by: 'opengranter',
-                ...(model.openRouterMetadata === undefined
-                  ? {}
-                  : {
-                      name: model.openRouterMetadata.name,
-                      ...(model.openRouterMetadata.description === undefined
-                        ? {}
-                        : { description: model.openRouterMetadata.description }),
-                      context_length: model.openRouterMetadata.context_length,
-                      architecture: Object.freeze({
-                        input_modalities: Object.freeze([
-                          ...model.openRouterMetadata.architecture.input_modalities,
-                        ]),
-                        output_modalities: Object.freeze([
-                          ...model.openRouterMetadata.architecture.output_modalities,
-                        ]),
-                      }),
-                      supported_parameters: Object.freeze([
-                        ...model.openRouterMetadata.supported_parameters,
-                      ]),
-                      top_provider: Object.freeze({
-                        ...(Object.hasOwn(model.openRouterMetadata.top_provider, 'context_length')
-                          ? { context_length: model.openRouterMetadata.top_provider.context_length }
-                          : {}),
-                        ...(Object.hasOwn(
-                          model.openRouterMetadata.top_provider,
-                          'max_completion_tokens',
-                        )
-                          ? {
-                              max_completion_tokens:
-                                model.openRouterMetadata.top_provider.max_completion_tokens,
-                            }
-                          : {}),
-                      }),
-                      pricing: Object.freeze({
-                        prompt: model.openRouterMetadata.pricing.prompt,
-                        completion: model.openRouterMetadata.pricing.completion,
-                      }),
-                    }),
-              }),
-          ),
+          .map(projectSsoCatalogModel),
       );
       result =
         operation === 'detail' && data.length === 0
